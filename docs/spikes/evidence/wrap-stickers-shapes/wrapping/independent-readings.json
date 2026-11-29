@@ -1,0 +1,38 @@
+{
+  "front": {
+    "probes": 3717,
+    "rotationDegrees": -111.167,
+    "incoming": {
+      "errorsAbove15": 3668,
+      "meanChannelError": 227.005,
+      "outerSleeveIslands": 16,
+      "middleChestPixels": 9365,
+      "cuffIslands": 17
+    },
+    "rigid": {
+      "errorsAbove15": 23,
+      "meanChannelError": 0.404,
+      "outerSleeveIslands": 2,
+      "middleChestPixels": 0,
+      "cuffIslands": 1
+    }
+  },
+  "back": {
+    "probes": 4287,
+    "rotationDegrees": -111.398,
+    "incoming": {
+      "errorsAbove15": 4173,
+      "meanChannelError": 209.918,
+      "outerSleeveIslands": 14,
+      "middleChestPixels": 12033,
+      "cuffIslands": 21
+    },
+    "rigid": {
+      "errorsAbove15": 53,
+      "meanChannelError": 2.415,
+      "outerSleeveIslands": 1,
+      "middleChestPixels": 0,
+      "cuffIslands": 1
+    }
+  }
+}

@@ -1,0 +1,231 @@
+[
+  {
+    "w": 320,
+    "h": 568,
+    "lang": "ar",
+    "normal": {
+      "toolbar": [2, 371, 316, 46],
+      "overflow": 90,
+      "stage": [8, 64, 304, 247],
+      "view": [108, 315, 204, 52],
+      "garment": [16, 101, 288, 144],
+      "pointer": [229, 372, 44, 44],
+      "icon": [252, 384, 21, 21],
+      "viewCenters": [true, true, true]
+    },
+    "full": {
+      "toolbar": [0, 514, 320, 46],
+      "overflow": 42,
+      "stage": [0, 8, 320, 498],
+      "view": [17, 16, 295, 52],
+      "garment": [16, 185, 288, 144],
+      "pointer": [231, 515, 44, 44],
+      "icon": [254, 527, 21, 21],
+      "viewCenters": [true, true, true]
+    }
+  },
+  {
+    "w": 360,
+    "h": 740,
+    "lang": "en",
+    "normal": {
+      "toolbar": [8, 543, 344, 46],
+      "overflow": 62,
+      "stage": [8, 64, 344, 419],
+      "view": [8, 487, 244, 52],
+      "garment": [16, 177, 328, 164],
+      "pointer": [53, 544, 44, 44],
+      "icon": [53, 556, 21, 21],
+      "viewCenters": [true, true, true]
+    },
+    "full": {
+      "toolbar": [0, 686, 360, 46],
+      "overflow": 2,
+      "stage": [0, 8, 360, 670],
+      "view": [8, 16, 295, 52],
+      "garment": [16, 261, 328, 164],
+      "pointer": [43, 687, 44, 44],
+      "icon": [43, 699, 21, 21],
+      "viewCenters": [true, true, true]
+    }
+  },
+  {
+    "w": 375,
+    "h": 812,
+    "lang": "ar",
+    "normal": {
+      "toolbar": [8, 615, 359, 46],
+      "overflow": 47,
+      "stage": [8, 64, 359, 491],
+      "view": [108, 559, 259, 52],
+      "garment": [16, 209, 343, 172],
+      "pointer": [278, 616, 44, 44],
+      "icon": [301, 628, 21, 21],
+      "viewCenters": [true, true, true]
+    },
+    "full": {
+      "toolbar": [7, 758, 362, 46],
+      "overflow": 0,
+      "stage": [0, 8, 375, 742],
+      "view": [72, 16, 295, 52],
+      "garment": [16, 293, 343, 172],
+      "pointer": [280, 759, 44, 44],
+      "icon": [303, 771, 21, 21],
+      "viewCenters": [true, true, true]
+    }
+  },
+  {
+    "w": 390,
+    "h": 844,
+    "lang": "en",
+    "normal": {
+      "toolbar": [8, 647, 374, 46],
+      "overflow": 32,
+      "stage": [8, 64, 374, 523],
+      "view": [8, 591, 274, 52],
+      "garment": [16, 221, 358, 179],
+      "pointer": [53, 648, 44, 44],
+      "icon": [53, 660, 21, 21],
+      "viewCenters": [true, true, true]
+    },
+    "full": {
+      "toolbar": [14, 790, 362, 46],
+      "overflow": 0,
+      "stage": [0, 8, 390, 774],
+      "view": [8, 16, 295, 52],
+      "garment": [16, 306, 358, 179],
+      "pointer": [59, 791, 44, 44],
+      "icon": [59, 803, 21, 21],
+      "viewCenters": [true, true, true]
+    }
+  },
+  {
+    "w": 430,
+    "h": 932,
+    "lang": "ar",
+    "normal": {
+      "toolbar": [12, 735, 406, 46],
+      "overflow": 0,
+      "stage": [8, 64, 414, 611],
+      "view": [108, 679, 314, 52],
+      "garment": [16, 255, 398, 199],
+      "pointer": [329, 736, 44, 44],
+      "icon": [352, 748, 21, 21],
+      "viewCenters": [true, true, true]
+    },
+    "full": {
+      "toolbar": [34, 878, 362, 46],
+      "overflow": 0,
+      "stage": [0, 8, 430, 862],
+      "view": [127, 16, 295, 52],
+      "garment": [16, 340, 398, 199],
+      "pointer": [307, 879, 44, 44],
+      "icon": [330, 891, 21, 21],
+      "viewCenters": [true, true, true]
+    }
+  },
+  {
+    "w": 820,
+    "h": 1180,
+    "lang": "ar",
+    "normal": {
+      "toolbar": [189, 933, 442, 46],
+      "overflow": 0,
+      "stage": [8, 92, 804, 769],
+      "view": [280, 871, 360, 52],
+      "garment": [58, 286, 704, 352],
+      "pointer": [542, 934, 44, 44],
+      "icon": [565, 946, 21, 21],
+      "viewCenters": [true, true, true]
+    },
+    "full": {
+      "toolbar": [159, 1126, 503, 46],
+      "overflow": 0,
+      "stage": [8, 8, 804, 1110],
+      "view": [509, 16, 295, 52],
+      "garment": [60, 388, 699, 350],
+      "pointer": [572, 1127, 44, 44],
+      "icon": [595, 1139, 21, 21],
+      "viewCenters": [true, true, true]
+    }
+  },
+  {
+    "w": 844,
+    "h": 390,
+    "lang": "en",
+    "normal": {
+      "toolbar": [12, 277, 442, 46],
+      "overflow": 0,
+      "stage": [8, 71, 828, 142],
+      "view": [192, 218, 360, 52],
+      "garment": [328, 80, 187, 94],
+      "pointer": [57, 278, 44, 44],
+      "icon": [57, 290, 21, 21],
+      "viewCenters": [true, true, true]
+    },
+    "full": {
+      "toolbar": [185, 336, 474, 46],
+      "overflow": 0,
+      "stage": [8, 8, 828, 320],
+      "view": [16, 16, 295, 52],
+      "garment": [144, 29, 557, 278],
+      "pointer": [230, 337, 44, 44],
+      "icon": [230, 349, 21, 21],
+      "viewCenters": [true, true, true]
+    }
+  },
+  {
+    "w": 1180,
+    "h": 820,
+    "lang": "en",
+    "normal": {
+      "toolbar": [364, 638, 452, 50],
+      "overflow": 104,
+      "stage": [364, 156, 452, 472],
+      "view": [364, 94, 296, 52],
+      "garment": [372, 268, 436, 218],
+      "pointer": [499, 641, 44, 44],
+      "icon": [499, 653, 21, 21],
+      "viewCenters": [true, true, true]
+    },
+    "full": {
+      "toolbar": [340, 762, 500, 50],
+      "overflow": 0,
+      "stage": [8, 8, 1164, 746],
+      "view": [16, 16, 295, 52],
+      "garment": [380, 276, 420, 210],
+      "pointer": [387, 765, 44, 44],
+      "icon": [387, 777, 21, 21],
+      "viewCenters": [true, true, true]
+    }
+  },
+  {
+    "w": 1440,
+    "h": 900,
+    "lang": "en",
+    "normal": {
+      "toolbar": [442, 718, 556, 50],
+      "overflow": 0,
+      "stage": [368, 156, 703, 552],
+      "view": [368, 94, 296, 52],
+      "garment": [404, 259, 631, 316],
+      "pointer": [577, 721, 44, 44],
+      "icon": [577, 733, 21, 21],
+      "viewCenters": [true, true, true]
+    },
+    "full": {
+      "toolbar": [470, 842, 500, 50],
+      "overflow": 0,
+      "stage": [8, 8, 1424, 826],
+      "view": [16, 16, 295, 52],
+      "garment": [62, 92, 1317, 658],
+      "pointer": [517, 845, 44, 44],
+      "icon": [517, 857, 21, 21],
+      "viewCenters": [true, true, true]
+    },
+    "focus": [
+      ["ds-editor-surface", false, "none", "3px", "rgb(23, 55, 74)"],
+      ["ds-editor-surface", true, "solid", "3px", "rgb(100, 140, 167)"]
+    ]
+  }
+]

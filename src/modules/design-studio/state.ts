@@ -3,7 +3,6 @@ import type { ProjectDocument, WorkspaceState } from "./types";
 export function initialWorkspace(categoryId: string): WorkspaceState {
   return {
     view: "back",
-    grid: false,
     categoryId,
     section: "artwork",
     inspectedArtworkId: null,

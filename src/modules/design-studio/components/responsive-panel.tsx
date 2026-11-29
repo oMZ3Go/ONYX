@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useLayoutEffect,
   useEffectEvent,
   useRef,
   useSyncExternalStore,
@@ -7,8 +8,11 @@ import {
   type ReactNode,
 } from "react";
 import {
+  defaultPanels,
   floatingPanel,
+  floatingSheetSizes,
   nearestSheetSize,
+  sideSheetSizes,
   type PanelPreferences,
   type PanelSize,
   type PanelDock,
@@ -39,6 +43,9 @@ export function ResponsivePanel({
   onToggle,
   children,
   resize,
+  dockLabel,
+  empty,
+  leading,
 }: {
   id: Exclude<Panel, null>;
   title: string;
@@ -48,27 +55,34 @@ export function ResponsivePanel({
   onToggle: () => void;
   children: ReactNode;
   resize?: ReactNode;
+  dockLabel: string;
+  empty: boolean;
+  leading: ReactNode;
 }) {
   return (
     <aside
       className={`ds-panel-host ds-${id}-host`}
       dir={direction(locale)}
       data-collapsed={collapsed}
+      aria-label={dockLabel}
     >
-      <button
-        id={`ds-desktop-${id}`}
-        className="ds-desktop-toggle"
-        type="button"
-        onClick={onToggle}
-        aria-expanded={!collapsed}
-        aria-controls={`ds-${id}-panel`}
-        aria-label={collapsed ? title : `${collapseLabel}: ${title}`}
-        title={title}
-      >
-        <Icon name={id === "library" ? "image" : "adjustments"} />
-        <span>{title}</span>
-        <StudioIcon name="chevron" />
-      </button>
+      <div className="ds-column-heading">
+        <button
+          id={`ds-desktop-${id}`}
+          className="ds-desktop-toggle"
+          type="button"
+          onClick={onToggle}
+          disabled={empty}
+          aria-expanded={!collapsed}
+          aria-controls={`ds-${id}-panel`}
+          aria-label={collapsed ? title : `${collapseLabel}: ${title}`}
+          title={title}
+        >
+          {leading}
+          <span>{title}</span>
+          <StudioIcon name="chevron" />
+        </button>
+      </div>
       <div
         id={`ds-${id}-panel`}
         className="ds-panel-body"
@@ -93,11 +107,15 @@ export function MobileTools({
   inspector,
   preferences,
   onPreferences,
-  snaps,
+  snaps: dockedSnaps,
   onLiveHeight,
   liveHeight,
   onDragging,
   onPanelChange,
+  layersActive,
+  onDestination,
+  options,
+  setOptions,
   dock,
   rail,
   narrowSide,
@@ -119,6 +137,10 @@ export function MobileTools({
   liveHeight: number | null;
   onDragging: (dragging: boolean) => void;
   onPanelChange: (panel: Exclude<Panel, null>) => void;
+  layersActive: boolean;
+  onDestination: (destination: "properties" | "layers") => void;
+  options: boolean;
+  setOptions: (open: boolean) => void;
   dock: PanelDock;
   rail: boolean;
   narrowSide: boolean;
@@ -128,15 +150,13 @@ export function MobileTools({
   onLiveWidth: (width: number | null) => void;
   shortLandscape: boolean;
 }) {
-  const [options, setOptions] = useState(false);
   const [pinned, setPinned] = useState(false);
   // Pin belongs to this open panel session, independent of layout and content.
   if (panel === null && pinned) setPinned(false);
-  if (panel === null && options) setOptions(false);
   const sideDock = dock === "left" || dock === "right";
   const widthResizable = sideDock || dock === "floating";
   const [sizing, setSizing] = useState<"height" | "width">("height");
-  const [bounds, setBounds] = useState({ width: 390, height: 600 });
+  const [bounds, setBounds] = useState({ width: 390, height: 600, left: 0, top: 0 });
   const [floatingDrag, setFloatingDrag] = useState<{ x: number; y: number } | null>(null);
   const gesture = useRef<{
     kind: "size" | "width" | "move";
@@ -163,22 +183,57 @@ export function MobileTools({
   });
   const open = panel !== null && !suspended;
   const floating = dock === "floating";
+  const floatingSideBySide = floating && shortLandscape;
+  const floatX = floatingDrag?.x ?? preferences.floatX;
+  const alignLeft = floatX < 0.5 || (floatX === 0.5 && locale === "en");
+  const snaps = !floating
+    ? dockedSnaps
+    : floatingSideBySide
+      ? sideSheetSizes(Math.max(0, bounds.height - 16))
+      : floatingSheetSizes(bounds.height, dockedSnaps);
   const position = floatingPanel(
     bounds.width,
     bounds.height,
     liveHeight ?? snaps[preferences.size],
-    floatingDrag?.x ?? preferences.floatX,
+    floatingSideBySide ? (alignLeft ? 0 : 1) : floatX,
     floatingDrag?.y ?? preferences.floatY,
     liveWidth ?? mobileWidth.value,
   );
-  useEffect(() => {
+  useLayoutEffect(() => {
+    if (!open || !floating) return;
     const main = dialog.current!.parentElement!;
-    const observer = new ResizeObserver(() =>
-      setBounds({ width: main.clientWidth, height: main.clientHeight }),
-    );
+    const stage = main.querySelector<HTMLElement>(".ds-stage")!;
+    // A floating sheet may cover artwork. Reserve the actual controls and keep
+    // its travel rectangle in main-relative coordinates in both directions.
+    const measure = () => {
+      if (floatingSideBySide) {
+        setBounds({ width: main.clientWidth, height: main.clientHeight, left: 0, top: 0 });
+        return;
+      }
+      const outer = main.getBoundingClientRect();
+      const camera = stage.getBoundingClientRect();
+      const views = main.querySelector<HTMLElement>(".ds-canvas-controls")!.getBoundingClientRect();
+      const edit = main.querySelector<HTMLElement>(".ds-editing-rail")!.getBoundingClientRect();
+      const overlays = edit.right > camera.left && edit.left < camera.right;
+      // On a short landscape stage there is horizontal space between both tools.
+      // On a phone preserve usable sheet width by starting below the editing button.
+      const reserveAbove = overlays && camera.height >= 190;
+      const left = Math.max(outer.left, overlays && !reserveAbove ? edit.right : camera.left - 8);
+      const right = Math.min(camera.right + 8, views.left);
+      const top = reserveAbove ? edit.bottom : camera.top;
+      setBounds({
+        width: Math.max(0, right - left),
+        height: Math.max(0, camera.bottom - top),
+        left: Math.max(0, left - outer.left),
+        top: Math.max(0, top - outer.top),
+      });
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
     observer.observe(main);
+    observer.observe(stage);
     return () => observer.disconnect();
-  }, []);
+  }, [floating, floatingSideBySide, open]);
 
   useEffect(() => {
     const element = dialog.current!;
@@ -225,6 +280,14 @@ export function MobileTools({
     if (panel) announcePanel();
   }, [panel]);
   useEffect(() => {
+    if (open && options)
+      document.getElementById("ds-panel-options")?.focus({ preventScroll: true });
+  }, [open, options]);
+  function closeLayoutOptions() {
+    setOptions(false);
+    document.getElementById("ds-arrange-workspace")?.focus({ preventScroll: true });
+  }
+  useEffect(() => {
     const element = dialog.current!;
     if (!open) return;
     const down = (event: PointerEvent) => {
@@ -248,11 +311,17 @@ export function MobileTools({
       dismiss();
     };
     const escape = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
+      if (
+        event.key !== "Escape" ||
+        event.defaultPrevented ||
+        document.querySelector(".ds-canvas :popover-open") ||
+        event.composedPath().some((node) => node instanceof HTMLDialogElement && node !== element)
+      )
+        return;
       event.preventDefault();
       if (options) {
         setOptions(false);
-        element.querySelector<HTMLButtonElement>(".ds-sheet-settings")?.focus();
+        document.getElementById("ds-arrange-workspace")?.focus({ preventScroll: true });
       } else dismiss();
     };
     document.addEventListener("pointerdown", down, true);
@@ -263,7 +332,7 @@ export function MobileTools({
       document.removeEventListener("click", outside);
       document.removeEventListener("keydown", escape);
     };
-  }, [open, options, pinned]);
+  }, [open, options, pinned, setOptions]);
 
   const startDrag = (
     event: React.PointerEvent<HTMLButtonElement>,
@@ -277,7 +346,7 @@ export function MobileTools({
       y: event.clientY,
       height: dialog.current!.getBoundingClientRect().height,
       width: mobileWidth.value,
-      floatX: preferences.floatX,
+      floatX: floatingSideBySide ? (alignLeft ? 0 : 1) : preferences.floatX,
       floatY: preferences.floatY,
       moved: false,
       pointerId: event.pointerId,
@@ -350,10 +419,13 @@ export function MobileTools({
         });
       } else if (floating) {
         onPreferences({
-          floatX: Math.max(
-            0,
-            Math.min(1, start.floatX + (event.clientX - start.x) / (position.travelX || 1)),
-          ),
+          floatX:
+            event.clientX === start.x
+              ? preferences.floatX
+              : Math.max(
+                  0,
+                  Math.min(1, start.floatX + (event.clientX - start.x) / (position.travelX || 1)),
+                ),
           floatY: Math.max(
             0,
             Math.min(1, start.floatY + (event.clientY - start.y) / (position.travelY || 1)),
@@ -403,6 +475,7 @@ export function MobileTools({
       id="ds-mobile-tools"
       className="ds-panel-dialog"
       data-floating={floating}
+      data-floating-edge={floatingSideBySide ? (alignLeft ? "left" : "right") : undefined}
       data-pinned={pinned}
       data-options={options}
       data-rail={rail}
@@ -410,10 +483,10 @@ export function MobileTools({
       style={
         floating
           ? {
-              left: position.left,
-              top: position.top,
+              left: bounds.left + position.left,
+              top: bounds.top + position.top,
               width: position.width,
-              maxHeight: bounds.height - 16,
+              height: position.height,
             }
           : undefined
       }
@@ -423,6 +496,7 @@ export function MobileTools({
       aria-modal="false"
       inert={!open}
       onCancel={(event) => {
+        if (event.target !== event.currentTarget) return;
         event.preventDefault();
         onClose();
       }}
@@ -433,25 +507,46 @@ export function MobileTools({
         </h2>
         <div className="ds-sheet-navigation" role="group" aria-label={copy.panels}>
           {open &&
-            (["library", "inspector"] as const).map((id) => (
-              <button
-                key={id}
-                id={`ds-toggle-${id}`}
-                type="button"
-                aria-label={id === "library" ? copy.library.title : copy.properties.title}
-                title={id === "library" ? copy.library.title : copy.properties.title}
-                aria-controls={`ds-${id}-panel`}
-                aria-pressed={active === id}
-                aria-expanded={active === id && !rail}
-                onClick={() => {
-                  setOptions(false);
-                  if (rail) onSideExpanded(true);
-                  onPanelChange(id);
-                }}
-              >
-                <Icon name={id === "library" ? "image" : "adjustments"} />
-              </button>
-            ))}
+            (["library", "inspector", "layers"] as const).map((id) => {
+              const selected =
+                id === "library"
+                  ? active === "library"
+                  : active === "inspector" && (id === "layers") === layersActive;
+              const label =
+                id === "library"
+                  ? copy.library.title
+                  : id === "layers"
+                    ? copy.layers.title
+                    : copy.arrangement.properties;
+              return (
+                <button
+                  key={id}
+                  id={`ds-toggle-${id}`}
+                  type="button"
+                  aria-label={label}
+                  title={label}
+                  aria-controls={`ds-${id === "library" ? id : "inspector"}-panel`}
+                  aria-pressed={selected}
+                  aria-expanded={selected && !rail}
+                  onClick={() => {
+                    setOptions(false);
+                    if (narrowSide && selected && !options) {
+                      onSideExpanded(rail);
+                      return;
+                    }
+                    if (rail) onSideExpanded(true);
+                    if (id === "library") onPanelChange(id);
+                    else onDestination(id === "layers" ? "layers" : "properties");
+                  }}
+                >
+                  {id === "layers" ? (
+                    <StudioIcon name="layers" />
+                  ) : (
+                    <Icon name={id === "library" ? "image" : "adjustments"} />
+                  )}
+                </button>
+              );
+            })}
         </div>
         <div className="ds-sheet-layout-controls" role="group" aria-label={copy.panelControls}>
           <button
@@ -485,7 +580,11 @@ export function MobileTools({
                 floatX:
                   event.key === "Home"
                     ? 0.5
-                    : Math.max(0, Math.min(1, preferences.floatX + dx / (position.travelX || 1))),
+                    : floatingSideBySide && dx
+                      ? dx < 0
+                        ? 0
+                        : 1
+                      : Math.max(0, Math.min(1, preferences.floatX + dx / (position.travelX || 1))),
                 floatY:
                   event.key === "Home"
                     ? 0.5
@@ -494,19 +593,6 @@ export function MobileTools({
             }}
           >
             <StudioIcon name="move" />
-          </button>
-          <button
-            type="button"
-            className="ds-sheet-settings"
-            aria-label={copy.panelPosition}
-            aria-expanded={options}
-            aria-controls="ds-panel-options"
-            onClick={() => {
-              if (rail) onSideExpanded(true);
-              setOptions(!options);
-            }}
-          >
-            <StudioIcon name="panel" />
           </button>
           <button
             className="ds-sheet-close"
@@ -520,6 +606,7 @@ export function MobileTools({
       </div>
       <div
         id="ds-panel-options"
+        tabIndex={-1}
         className="ds-panel-options"
         hidden={!options}
         role="group"
@@ -619,7 +706,7 @@ export function MobileTools({
                 }
                 onClick={() => {
                   onPreferences({ dock: option });
-                  setOptions(false);
+                  closeLayoutOptions();
                 }}
               >
                 <StudioIcon
@@ -664,10 +751,10 @@ export function MobileTools({
               dock: "bottom",
               size: "compact",
               floatX: 0.5,
-              floatY: 0.85,
+              floatY: defaultPanels.floatY,
               mobileWidth: 320,
             });
-            setOptions(false);
+            closeLayoutOptions();
           }}
         >
           <StudioIcon name="reset" />
@@ -690,22 +777,6 @@ export function MobileTools({
       >
         {inspector}
       </div>
-      {narrowSide && (
-        <button
-          type="button"
-          className="ds-side-reveal"
-          aria-label={rail ? copy.expandSidePanel : copy.collapseSidePanel}
-          title={rail ? copy.expandSidePanel : copy.collapseSidePanel}
-          aria-expanded={!rail}
-          onClick={() => {
-            setOptions(false);
-            onSideExpanded(rail);
-          }}
-        >
-          <StudioIcon name={rail ? "expand" : "compact"} />
-          {!rail && <span>{copy.collapseSidePanel}</span>}
-        </button>
-      )}
     </dialog>
   );
 }

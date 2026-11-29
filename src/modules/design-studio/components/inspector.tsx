@@ -2,9 +2,13 @@ import Image from "next/image";
 import { Icon } from "@/components/icon";
 import { StudioIcon } from "./studio-icon";
 import { InspectorLayout } from "./inspector-layout";
-import { SideTarget, TransformControls, LayerControls } from "../editor/editor-controls";
+import { TransformControls } from "../editor/editor-controls";
+import { LayerControls } from "../editor/layer-controls";
 import type { Editor } from "../editor/use-editor";
-import { useState } from "react";
+import { useRef, useSyncExternalStore } from "react";
+import { PlacementInspector, type LibraryInspection } from "./placement-inspector";
+import { useStudioGuides } from "../use-studio-guides";
+import { hasSeamRegistration } from "../editor/seam-mapping";
 import type {
   AvailableVariant,
   CatalogArtwork,
@@ -15,12 +19,13 @@ import type {
 interface Props extends LocalizedStudioProps {
   editor: Editor;
   compact: boolean;
-  split: number;
-  onSplit: (ratio: number) => void;
+  section?: "properties" | "layers";
   product: GarmentProduct;
   variants: readonly AvailableVariant[];
   variant: AvailableVariant;
   artwork: CatalogArtwork | undefined;
+  category?: string;
+  extraInspection: LibraryInspection | null;
   tab: "element" | "garment" | "layers";
   onTab: (tab: "element" | "garment" | "layers") => void;
   onVariant: (id: string) => void;
@@ -33,48 +38,87 @@ export function Inspector({
   variants,
   variant,
   artwork,
+  category,
+  extraInspection,
   tab,
   onTab,
   onVariant,
   compact,
-  split,
-  onSplit,
+  section,
 }: Props) {
-  const [placementError, setPlacementError] = useState(false);
-  const count = editor.state.project.sides[editor.state.activeSide].layerOrder.length;
+  const content = useRef<HTMLDivElement>(null);
+  const uploads = editor.controller.uploads;
+  const collection = useSyncExternalStore(
+    uploads.subscribe,
+    uploads.getSnapshot,
+    uploads.getSnapshot,
+  );
+  const uploaded =
+    extraInspection?.kind === "upload"
+      ? collection.find((asset) => asset.record.id === extraInspection.id)
+      : undefined;
+  const item =
+    extraInspection?.kind === "upload"
+      ? uploaded && { kind: "upload" as const, upload: uploaded }
+      : (extraInspection ?? (artwork && { kind: "artwork" as const, artwork, category }));
+  const [guides, setGuide] = useStudioGuides();
+  const hasSelection = editor.state.selection[editor.state.activeSide].length > 0;
   return (
     <InspectorLayout
-      compact={compact}
-      ratio={split}
-      onRatio={onSplit}
-      label={copy.resizeSplit}
+      section={section}
       tab={tab}
       properties={
         <section className="ds-properties ds-surface" aria-label={copy.properties.title}>
-          <div className="ds-property-tabs" aria-label={copy.properties.title}>
-            <button type="button" aria-pressed={tab === "element"} onClick={() => onTab("element")}>
-              {copy.properties.element}
+          <div className="ds-property-tabs" role="group" aria-label={copy.properties.title}>
+            <button
+              type="button"
+              aria-label={copy.properties.element}
+              title={copy.properties.element}
+              aria-pressed={tab === "element"}
+              onClick={() => onTab("element")}
+            >
+              <span>
+                <StudioIcon name="move" />
+                {copy.elementPanel.elementTab}
+              </span>
             </button>
-            <button type="button" aria-pressed={tab === "garment"} onClick={() => onTab("garment")}>
-              {copy.properties.garment}
+            <button
+              type="button"
+              aria-label={copy.properties.garment}
+              title={copy.properties.garment}
+              aria-pressed={tab === "garment"}
+              onClick={() => onTab("garment")}
+            >
+              <span>
+                <StudioIcon name="front" />
+                {copy.elementPanel.garmentTab}
+              </span>
             </button>
             <button
               className="ds-layers-tab"
               type="button"
               aria-pressed={tab === "layers"}
+              title={copy.layers.title}
               onClick={() => onTab("layers")}
             >
-              {copy.layers.title}
+              <span>
+                <StudioIcon name="layers" />
+                {copy.layers.title}
+              </span>
             </button>
           </div>
-          <div className="ds-property-content" hidden={compact && tab === "layers"}>
+          <div ref={content} className="ds-property-content" hidden={compact && tab === "layers"}>
             {tab === "garment" || tab === "layers" ? (
               <div className="ds-garment-settings">
-                <div className="ds-product-heading">
-                  <Icon name="shirt" />
+                <div className="ds-garment-heading">
+                  <span className="ds-garment-icon">
+                    <StudioIcon name="front" />
+                  </span>
                   <div>
                     <h3>{product.name[locale]}</h3>
-                    <p>{copy.properties.mockup}</p>
+                    <p>
+                      {variant.name[locale]} · {copy.properties.mockup}
+                    </p>
                   </div>
                 </div>
                 <div className="ds-mini-views">
@@ -87,7 +131,10 @@ export function Inspector({
                         alt=""
                         sizes="150px"
                       />
-                      <figcaption>{copy.workspace[side]}</figcaption>
+                      <figcaption>
+                        <StudioIcon name={side} />
+                        {copy.workspace[side]}
+                      </figcaption>
                     </figure>
                   ))}
                 </div>
@@ -97,6 +144,7 @@ export function Inspector({
                     <button
                       key={item.id}
                       type="button"
+                      title={item.name[locale]}
                       aria-pressed={variant.id === item.id}
                       onClick={() => onVariant(item.id)}
                     >
@@ -107,64 +155,44 @@ export function Inspector({
                   ))}
                 </fieldset>
                 <p className="ds-subtle">{copy.properties.colorHint}</p>
+                {hasSeamRegistration(editor.state.project) && (
+                  <label className="ds-outline-option">
+                    <input
+                      type="checkbox"
+                      checked={guides.outline}
+                      onChange={(e) => setGuide("outline", e.target.checked)}
+                    />
+                    {copy.seams.outline}
+                  </label>
+                )}
               </div>
-            ) : artwork ? (
-              <div className="ds-artwork-detail">
-                <div className="ds-artwork-summary">
-                  <Image
-                    src={artwork.thumbnail.src}
-                    width={artwork.thumbnail.width}
-                    height={artwork.thumbnail.height}
-                    alt=""
-                    sizes="96px"
-                  />
-                  <div>
-                    <h3>{artwork.name[locale]}</h3>
-                    <p>{copy.properties.catalogPreview}</p>
-                  </div>
-                </div>
-                <dl>
-                  <div>
-                    <dt>{copy.properties.sourceSize}</dt>
-                    <dd>
-                      <bdi>
-                        {artwork.source.width} × {artwork.source.height} px
-                      </bdi>
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>{copy.properties.rights}</dt>
-                    <dd>
-                      {artwork.rights.status === "provisional"
-                        ? copy.properties.provisional
-                        : artwork.rights.status === "approved" && artwork.rights.commercialUse
-                          ? copy.properties.approved
-                          : copy.properties.unverified}
-                    </dd>
-                  </div>
-                </dl>
-                <p className="ds-subtle">{copy.editor.rightsNote}</p>
-                <SideTarget editor={editor} copy={copy} locale={locale} />
-                <button
-                  type="button"
-                  className="ds-disabled-action"
-                  onClick={() => {
-                    try {
-                      editor.controller.add(editor.state.activeSide, artwork.id);
-                      setPlacementError(false);
-                    } catch {
-                      setPlacementError(true);
-                    }
-                  }}
-                  aria-describedby="ds-placement-note"
-                >
-                  <Icon name="image" />
-                  {copy.properties.add}
-                </button>
-                <p className="ds-subtle" id="ds-placement-note">
-                  {placementError ? copy.editor.invalid : copy.editor.previewNote}
-                </p>
-              </div>
+            ) : hasSelection ? (
+              <TransformControls editor={editor} copy={copy} locale={locale} />
+            ) : item ? (
+              <PlacementInspector
+                key={
+                  item.kind +
+                  "/" +
+                  (item.kind === "artwork"
+                    ? item.artwork.id
+                    : item.kind === "upload"
+                      ? item.upload.record.id
+                      : item.kind === "shape"
+                        ? item.type
+                        : item.id)
+                }
+                item={item}
+                copy={copy}
+                locale={locale}
+                editor={editor}
+                onPlaced={() =>
+                  requestAnimationFrame(() =>
+                    content.current
+                      ?.querySelector<HTMLElement>(".ds-element-summary")
+                      ?.focus({ preventScroll: true }),
+                  )
+                }
+              />
             ) : (
               <div className="ds-empty">
                 <Icon name="image" />
@@ -172,29 +200,12 @@ export function Inspector({
                 <p>{copy.properties.selectHint}</p>
               </div>
             )}
-            {tab === "element" && editor.state.selection[editor.state.activeSide].length > 0 && (
-              <TransformControls editor={editor} copy={copy} locale={locale} />
-            )}
           </div>
         </section>
       }
       layers={
         <section className="ds-layers ds-surface" aria-labelledby="ds-layers-title">
-          <div className="ds-panel-title">
-            <h2 id="ds-layers-title">
-              {copy.layers.title} <span>({count})</span>
-            </h2>
-            <StudioIcon name="layers" />
-          </div>
-          {count > 0 ? (
-            <LayerControls editor={editor} copy={copy} locale={locale} />
-          ) : (
-            <div className="ds-empty">
-              <StudioIcon name="layers" />
-              <h3>{copy.layers.empty}</h3>
-              <p>{copy.layers.hint}</p>
-            </div>
-          )}
+          <LayerControls editor={editor} copy={copy} locale={locale} />
           <div className="ds-layer-footnote">
             <StudioIcon name="eye" />
             <span>{copy.layers.separateSides}</span>

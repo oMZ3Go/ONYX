@@ -1,0 +1,39 @@
+{
+  "date": "2026-11-25",
+  "branch": "feat/design-studio-editor",
+  "baseCommit": "f5a1f373cac0262d9dabc8eccd2ca9532848f47a",
+  "qualityGate": {
+    "command": "npm.cmd run check",
+    "format": "passed",
+    "eslint": "passed",
+    "typecheck": "passed",
+    "unitFiles": 17,
+    "unitPassed": 165,
+    "productionBuild": "passed"
+  },
+  "focusedProductionChromium": {
+    "passed": 88,
+    "failures": 0,
+    "skipped": 0,
+    "flaky": 0,
+    "retries": 0,
+    "globalErrors": 0,
+    "seconds": 275.07,
+    "startUTC": "2026-11-25T13:48:22.008Z"
+  },
+  "fullProductionChromium": {
+    "passed": 228,
+    "failures": 0,
+    "skipped": 0,
+    "flaky": 0,
+    "retries": 0,
+    "globalErrors": 0,
+    "seconds": 684.82,
+    "startUTC": "2026-11-25T13:52:58.938Z"
+  },
+  "originalCasesRetained": 206,
+  "newCases": 22,
+  "artworkPngHashesMatched": 4,
+  "hoodiePngHashesMatched": 2,
+  "deviceCoverage": "Desktop Chromium, including emulated touch. Physical iOS, Android, stylus and low-memory hardware remain unverified."
+}

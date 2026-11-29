@@ -1,0 +1,52 @@
+{
+  "meta": "width=device-width, initial-scale=1, interactive-widget=resizes-content",
+  "fullHeightField": {
+    "x": 198,
+    "y": 602.828125,
+    "width": 166,
+    "height": 44
+  },
+  "fullHeightSheet": {
+    "x": 8,
+    "y": 337.234375,
+    "width": 374,
+    "height": 445.765625
+  },
+  "shortenedContentViewport": {
+    "width": 390,
+    "height": 540
+  },
+  "field": {
+    "x": 198,
+    "y": 353.296875,
+    "width": 166,
+    "height": 44
+  },
+  "sheet": {
+    "x": 8,
+    "y": 221.703125,
+    "width": 374,
+    "height": 257.296875
+  },
+  "focused": true,
+  "valueStable": true,
+  "documentHorizontalOverflow": 0,
+  "zoomBefore": {
+    "cssWidth": 390,
+    "width": 390,
+    "height": 844,
+    "scale": 1
+  },
+  "zoomed": {
+    "cssWidth": 390,
+    "width": 260,
+    "height": 562.6666870117188,
+    "scale": 1.5
+  },
+  "restored": {
+    "cssWidth": 390,
+    "width": 390,
+    "height": 844,
+    "scale": 1
+  }
+}

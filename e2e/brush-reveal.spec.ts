@@ -13,18 +13,32 @@ for (const locale of ["en", "ar"]) {
         el.getAnimations({ subtree: true }).every((a) => a.playState === "paused"),
       ),
     ).toBe(true);
-    await page
-      .locator("#categories")
-      .evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
-    await expect(art).toHaveAttribute("data-reveal-state", "running");
     const first = art.locator(".brush-reveal-path").first();
-    const offset = await first.evaluate((el) => getComputedStyle(el).strokeDashoffset);
-    await expect
-      .poll(() => first.evaluate((el) => getComputedStyle(el).strokeDashoffset))
-      .not.toBe(offset);
-    await expect(art.locator("img")).not.toHaveCSS("mask-image", "none");
-    await expect(art).toHaveCSS("opacity", "0.2");
-    await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
+    // Sample the prepared stroke and its first moving paint in the page.
+    // Driver polling can start after a short native reveal has already settled.
+    const travel = await art.evaluate(async (root) => {
+      const path = root.querySelector(".brush-reveal-path")!;
+      const prepared = parseFloat(getComputedStyle(path).strokeDashoffset);
+      root.closest("#categories")!.scrollIntoView({ block: "center", behavior: "instant" });
+      while (root.getAttribute("data-reveal-state") !== "complete") {
+        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+        const state = root.getAttribute("data-reveal-state");
+        const drawing = parseFloat(getComputedStyle(path).strokeDashoffset);
+        if (state === "running" && drawing !== prepared && drawing !== 0) {
+          const mask = getComputedStyle(root.querySelector("img")!).maskImage;
+          const opacity = getComputedStyle(root).opacity;
+          scrollTo({ top: 0, behavior: "instant" });
+          return { prepared, drawing, mask, opacity };
+        }
+      }
+      throw new Error("The brush completed without a visible intermediate stroke.");
+    });
+    expect(Math.abs(travel.prepared)).toBe(1);
+    expect(Math.abs(travel.drawing)).toBeGreaterThan(0);
+    expect(Math.abs(travel.drawing)).toBeLessThan(1);
+    expect(Math.sign(travel.drawing)).toBe(Math.sign(travel.prepared));
+    expect(travel.mask).not.toBe("none");
+    expect(travel.opacity).toBe("0.2");
     await expect
       .poll(() =>
         art.evaluate(

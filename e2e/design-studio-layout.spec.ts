@@ -144,6 +144,8 @@ for (const locale of ["en", "ar"] as const) {
     page,
   }) => {
     test.setTimeout(90000);
+    const grid = page.locator(".ds-grid-toggle");
+    let gridEnabled = false;
     for (const [width, height] of [
       [320, 568],
       [390, 844],
@@ -152,7 +154,10 @@ for (const locale of ["en", "ar"] as const) {
       await page.setViewportSize({ width: width!, height: height! });
       await page.goto(`/${locale}/design-studio`);
       await setStudioTheme(page, "light");
-      await page.locator(".ds-grid-toggle").click();
+      await expect(grid).toHaveAttribute("aria-pressed", String(gridEnabled));
+      await grid.click();
+      gridEnabled = !gridEnabled;
+      await expect(grid).toHaveAttribute("aria-pressed", String(gridEnabled));
       if (width! >= 1000) await page.locator("#ds-desktop-library").click();
       else await page.locator("#ds-toggle-inspector").click();
       for (const view of ["front", "back", "both"] as const) {
@@ -160,6 +165,11 @@ for (const locale of ["en", "ar"] as const) {
         await settled(page);
         await page.locator("#ds-fullscreen").click();
         await expect(page.locator(".ds-page")).toHaveAttribute("data-focus", "true");
+        if (gridEnabled) await expect(page.locator(".ds-position-grid")).toBeVisible();
+        await expect(page.locator(".ds-position-grid")).toHaveCSS(
+          "opacity",
+          gridEnabled ? "1" : "0",
+        );
         await expect(page.locator("#ds-fullscreen")).toBeFocused();
         await expect(page.locator(".ds-header")).toBeHidden();
         await expect(page.locator(".ds-workflow")).toBeHidden();
@@ -181,18 +191,19 @@ for (const locale of ["en", "ar"] as const) {
         await contained(page);
         await page.locator("#ds-fullscreen").focus();
         await page.keyboard.press("Tab");
-        expect(
-          await page
-            .locator(".ds-canvas-bottom")
-            .evaluate((el) => el.contains(document.activeElement)),
-        ).toBe(true);
+        const nextCommand = (await page.locator(".ds-tools-trigger").isVisible())
+          ? page.locator(".ds-tools-trigger")
+          : page.locator(".ds-select-tool");
+        await expect(nextCommand).toBeFocused();
+        await page.keyboard.press("Shift+Tab");
+        await expect(page.locator("#ds-fullscreen")).toBeFocused();
         if (view === "back")
           await page.getByRole("button", { name: copy.exitFullscreen, exact: true }).click();
         else await page.keyboard.press("Escape");
         await expect(page.locator(".ds-page")).toHaveAttribute("data-focus", "false");
         await expect(page.locator("#ds-fullscreen")).toBeFocused();
         await expect(page.locator(".ds-save-status")).toContainText(copy.notSaved);
-        await expect(page.locator(".ds-grid-toggle")).toHaveAttribute("aria-pressed", "true");
+        await expect(grid).toHaveAttribute("aria-pressed", String(gridEnabled));
         if (width! >= 1000)
           await expect(page.locator("#ds-desktop-library")).toHaveAttribute(
             "aria-expanded",
@@ -239,14 +250,29 @@ for (const locale of ["en", "ar"] as const) {
       ).toBe(true);
       await capture(page, `${locale}-${width}-normal`);
       const closed = await garment(page);
+      const sheet = page.locator("#ds-mobile-tools");
+      const motion = await sheet.evaluateHandle((element) => {
+        const native = element.animate.bind(element);
+        const effects: { duration: number; first: number; last: number }[] = [];
+        element.animate = (...args) => {
+          const animation = native(...args);
+          const effect = animation.effect as KeyframeEffect;
+          const frames = effect.getKeyframes();
+          effects.push({
+            duration: Number(effect.getTiming().duration),
+            first: Number(frames[0]?.opacity),
+            last: Number(frames.at(-1)?.opacity),
+          });
+          return animation;
+        };
+        return effects;
+      });
       await page.locator("#ds-toggle-library").click();
       await expect
         .poll(() =>
-          page
-            .locator("#ds-mobile-tools")
-            .evaluate((el) =>
-              el.getAnimations().some((a) => a.effect?.getTiming().duration === 240),
-            ),
+          motion.evaluate((effects) =>
+            effects.some((e) => e.duration === 240 && e.first === 0 && e.last === 1),
+          ),
         )
         .toBe(true);
       await capture(page, `${locale}-${width}-library`);
@@ -254,7 +280,6 @@ for (const locale of ["en", "ar"] as const) {
       expect(open.image.height).toBeGreaterThanOrEqual(width === 320 ? 140 : 178);
       expect(open.silhouette.height).toBeGreaterThanOrEqual(width === 320 ? 135 : 168);
       measurements.push({ locale, width, height, closed, open });
-      const sheet = page.locator("#ds-mobile-tools");
       await sheet.evaluate((el) => el.setAttribute("data-retained", "yes"));
       for (const tool of ["text", "upload", "shapes", "saved", "artwork", "text", "artwork"])
         await page.locator(`#ds-tool-${tool}`).evaluate((el: HTMLButtonElement) => el.click());
@@ -284,7 +309,9 @@ for (const locale of ["en", "ar"] as const) {
       await page.getByRole("button", { name: copy.closePanel, exact: true }).click();
       await expect
         .poll(() =>
-          sheet.evaluate((el) => el.getAnimations().some((a) => a.playState === "running")),
+          motion.evaluate((effects) =>
+            effects.some((e) => e.duration > 0 && e.first === 1 && e.last === 0),
+          ),
         )
         .toBe(true);
       await expect(sheet).toBeHidden();
@@ -299,6 +326,7 @@ for (const locale of ["en", "ar"] as const) {
       ).toBe(0);
       await page.keyboard.press("Escape");
       await expect(sheet).toBeHidden();
+      await motion.dispose();
       await page.emulateMedia({ reducedMotion: "no-preference" });
     }
     await writeFile(

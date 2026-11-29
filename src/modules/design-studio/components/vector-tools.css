@@ -1,0 +1,246 @@
+.ds-vector-library {
+  display: grid;
+  gap: var(--ds-panel-gap, 8px);
+  padding: var(--ds-panel-pad, 10px);
+  min-width: 0;
+  container: vector-library / inline-size;
+}
+.ds-vector-modes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border-radius: 9px;
+  border: 1px solid var(--ds-line);
+  background: var(--ds-panel-inset);
+  padding: 2px;
+  gap: 2px;
+}
+.ds-vector-modes button,
+.ds-vector-preview {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: var(--ds-panel-control, 34px);
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 6px;
+  color: var(--ds-muted);
+  background: transparent;
+  font: inherit;
+  line-height: 1.2;
+  cursor: pointer;
+}
+.ds-vector-modes button[aria-pressed="true"] {
+  background: var(--ds-selected);
+  color: var(--ds-selected-ink);
+}
+.ds-vector-modes svg,
+.ds-vector-preview svg {
+  width: 17px;
+  height: 17px;
+  flex: 0 0 auto;
+}
+.ds-vector-choice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.ds-vector-choice strong {
+  font-size: 0.86rem;
+  overflow-wrap: anywhere;
+}
+.ds-vector-placement .ds-add-reference {
+  margin: 2px 0 0;
+}
+.ds-vector-preview {
+  color: var(--ds-icon-accent);
+  background: var(--ds-panel-inset);
+  min-width: 34px;
+}
+.ds-vector-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 86px), 1fr));
+  gap: 7px;
+}
+.ds-vector-card {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  min-width: 0;
+  padding: 4px 4px 7px;
+  border: 1px solid var(--ds-line);
+  border-radius: 8px;
+  background: var(--ds-control);
+  color: var(--ds-text);
+  font-weight: 600;
+  font-family: inherit;
+  font-size: 0.73rem;
+  line-height: 1.35;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.ds-vector-card[aria-pressed="true"] {
+  background: var(--ds-selection-fill);
+  border-color: var(--ds-selection-line);
+  box-shadow: inset 0 0 0 1px var(--ds-icon-accent);
+}
+.ds-vector-swatch {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1.4;
+  border-radius: 5px;
+  overflow: hidden;
+  background-color: color-mix(in srgb, var(--onyx-charcoal) 90%, var(--onyx-blue));
+  background-image: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--onyx-blue) 24%, transparent) 0.75px,
+    transparent 0.85px
+  );
+  background-size: 7px 7px;
+}
+.ds-vector-palette {
+  position: absolute;
+  inset-inline-end: 4px;
+  bottom: 4px;
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 5px;
+  background: var(--ds-panel);
+}
+.ds-vector-palette i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+.ds-vector-palette-label {
+  display: block;
+  color: var(--ds-muted);
+  font-size: 0.73rem;
+}
+.ds-geometry-anchor {
+  position: absolute;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.ds-geometry-anchor::before {
+  content: "";
+  position: absolute;
+  transform-origin: left center;
+  width: calc(var(--ds-leader-length) * var(--ds-handle-unit));
+  height: var(--ds-handle-unit);
+  background: var(--ds-canvas-selection);
+  box-shadow: 0 var(--ds-handle-unit) var(--ds-panel);
+  transform: rotate(var(--ds-leader-angle));
+}
+.ds-selection-box .ds-geometry-handle {
+  left: calc(var(--ds-grip-x) * var(--ds-handle-unit));
+  top: calc(var(--ds-grip-y) * var(--ds-handle-unit));
+  cursor: crosshair;
+}
+.ds-selection-box .ds-geometry-handle::before {
+  clip-path: none;
+}
+.ds-selection-box .ds-geometry-handle::after {
+  width: calc(10 * var(--ds-handle-unit));
+  height: calc(10 * var(--ds-handle-unit));
+  border-radius: 2px;
+  rotate: 45deg;
+  background: var(--ds-panel);
+  border: calc(2 * var(--ds-handle-unit)) solid var(--ds-canvas-selection);
+}
+.ds-page .ds-vector-library .ds-vector-card .ds-vector-swatch > svg {
+  width: 79%;
+  height: 77%;
+}
+.ds-vector-library .ds-preview-image > svg {
+  display: block;
+  width: 90%;
+  height: 90%;
+  max-height: 58dvh;
+}
+.ds-vector-fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+  display: grid;
+  gap: var(--ds-panel-gap, 8px);
+}
+.ds-vector-inspector {
+  display: grid;
+  gap: var(--ds-panel-gap, 8px);
+}
+.ds-vector-inspector .ds-ink-fields {
+  margin: 0;
+}
+.ds-vector-inspector details {
+  border-radius: 7px;
+}
+.ds-vector-inspector summary {
+  cursor: pointer;
+  padding-block: 4px;
+  color: var(--ds-text);
+  font-weight: 600;
+}
+.ds-vector-fields,
+.ds-vector-inspector details[open] > div {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.ds-vector-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.ds-vector-toggle {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--ds-text);
+}
+.ds-layer-thumbnail > svg.ds-vector-thumb,
+.ds-selection-thumbnail > svg.ds-vector-thumb {
+  width: 90%;
+  height: 90%;
+}
+.ds-vector-range {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 8px;
+  color: var(--ds-muted);
+}
+.ds-vector-range input {
+  min-width: 0;
+  width: 100%;
+  grid-column: 1/-1;
+  margin: 0;
+  accent-color: var(--ds-icon-accent);
+}
+.ds-vector-range output {
+  font-variant-numeric: tabular-nums;
+  color: var(--ds-text);
+}
+@media (hover: hover) {
+  .ds-vector-card:hover,
+  .ds-vector-preview:hover {
+    border-color: var(--ds-icon-accent);
+    background: var(--ds-hover);
+  }
+}
+@media (pointer: coarse), (max-width: 999px) {
+  .ds-vector-modes button,
+  .ds-vector-preview,
+  .ds-vector-toggle,
+  .ds-vector-range input {
+    min-height: 44px;
+  }
+  .ds-vector-preview {
+    min-width: 44px;
+  }
+}

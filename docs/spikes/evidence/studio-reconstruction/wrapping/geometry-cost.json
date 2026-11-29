@@ -1,0 +1,117 @@
+{
+  "flank": {
+    "v2": {
+      "samples": 150,
+      "p50ms": 0.05,
+      "p95ms": 0.178,
+      "finalPolygons": 35,
+      "finalPaints": 9
+    },
+    "v3": {
+      "samples": 150,
+      "p50ms": 0.064,
+      "p95ms": 0.19,
+      "finalPolygons": 63,
+      "finalPaints": 1
+    },
+    "v4": {
+      "samples": 150,
+      "p50ms": 0.12,
+      "p95ms": 0.323,
+      "finalPolygons": 87,
+      "finalPaints": 2
+    }
+  },
+  "sleeve": {
+    "v2": {
+      "samples": 100,
+      "p50ms": 0.142,
+      "p95ms": 0.455,
+      "finalPolygons": 272,
+      "finalPaints": 19
+    },
+    "v3": {
+      "samples": 100,
+      "p50ms": 0.621,
+      "p95ms": 1.629,
+      "finalPolygons": 158,
+      "finalPaints": 3
+    },
+    "v4": {
+      "samples": 100,
+      "p50ms": 0.345,
+      "p95ms": 1.685,
+      "finalPolygons": 207,
+      "finalPaints": 3
+    }
+  },
+  "corner": {
+    "v2": {
+      "samples": 100,
+      "p50ms": 0.133,
+      "p95ms": 0.346,
+      "finalPolygons": 367,
+      "finalPaints": 36
+    },
+    "v3": {
+      "samples": 100,
+      "p50ms": 0.256,
+      "p95ms": 0.517,
+      "finalPolygons": 120,
+      "finalPaints": 2
+    },
+    "v4": {
+      "samples": 100,
+      "p50ms": 0.247,
+      "p95ms": 0.509,
+      "finalPolygons": 142,
+      "finalPaints": 3
+    }
+  },
+  "large": {
+    "v2": {
+      "samples": 70,
+      "p50ms": 1.676,
+      "p95ms": 3.406,
+      "finalPolygons": 3535,
+      "finalPaints": 222
+    },
+    "v3": {
+      "samples": 70,
+      "p50ms": 24.595,
+      "p95ms": 31.097,
+      "finalPolygons": 1884,
+      "finalPaints": 10
+    },
+    "v4": {
+      "samples": 70,
+      "p50ms": 2.236,
+      "p95ms": 6.443,
+      "finalPolygons": 1507,
+      "finalPaints": 10
+    }
+  },
+  "giant": {
+    "v2": {
+      "samples": 18,
+      "p50ms": 8.237,
+      "p95ms": 25.297,
+      "finalPolygons": 6352,
+      "finalPaints": 290
+    },
+    "v3": {
+      "samples": 18,
+      "p50ms": 0.002,
+      "p95ms": 0.003,
+      "finalPolygons": 2030,
+      "finalPaints": 12
+    },
+    "v4": {
+      "samples": 18,
+      "p50ms": 0.006,
+      "p95ms": 0.009,
+      "finalPolygons": 1788,
+      "finalPaints": 12
+    }
+  }
+}

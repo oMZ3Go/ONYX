@@ -1,0 +1,113 @@
+{
+  "measurement": "Live unmasked artwork crossing its source edge; one 28px physical column drag in eight samples, followed by release, at 900 CSS pixels viewport height.",
+  "runs": [
+    {
+      "width": 1024,
+      "locale": "en",
+      "side": "left",
+      "previous": {
+        "cssWidthRange": [1023.390625, 1023.9375],
+        "backingWrites": 12,
+        "decodes": 0,
+        "canvasIdentityRetained": true,
+        "finalCanvasBounds": [0.203125, 0, 1023.390625, 900],
+        "finalBacking": [1023, 900],
+        "physicalInsets": [342.40625, 415.40625],
+        "minimumUnobstructedGarmentSamplesOf49": 37,
+        "allViewButtonsReachable": true
+      },
+      "corrected": {
+        "cssWidthRange": [1024, 1024],
+        "backingWrites": 0,
+        "decodes": 0,
+        "canvasIdentityRetained": true,
+        "finalCanvasBounds": [0, 0, 1024, 900],
+        "finalBacking": [1024, 900],
+        "physicalInsets": [342.40625, 415.40625],
+        "minimumUnobstructedGarmentSamplesOf49": 37,
+        "allViewButtonsReachable": true
+      }
+    },
+    {
+      "width": 1180,
+      "locale": "ar",
+      "side": "right",
+      "previous": {
+        "cssWidthRange": [1178.875, 1180.25],
+        "backingWrites": 16,
+        "decodes": 0,
+        "canvasIdentityRetained": true,
+        "finalCanvasBounds": [-0.078125, 0.0078125, 1180.25, 900],
+        "finalBacking": [1180, 900],
+        "physicalInsets": [364.046875, 446.046875],
+        "minimumUnobstructedGarmentSamplesOf49": 35,
+        "allViewButtonsReachable": true
+      },
+      "corrected": {
+        "cssWidthRange": [1180, 1180],
+        "backingWrites": 0,
+        "decodes": 0,
+        "canvasIdentityRetained": true,
+        "finalCanvasBounds": [0, 0.0078125, 1180, 900],
+        "finalBacking": [1180, 900],
+        "physicalInsets": [364.046875, 446.046875],
+        "minimumUnobstructedGarmentSamplesOf49": 35,
+        "allViewButtonsReachable": true
+      }
+    },
+    {
+      "width": 1440,
+      "locale": "en",
+      "side": "left",
+      "previous": {
+        "cssWidthRange": [1439.859375, 1440.921875],
+        "backingWrites": 16,
+        "decodes": 0,
+        "canvasIdentityRetained": true,
+        "finalCanvasBounds": [0.046875, 0, 1439.859375, 900],
+        "finalBacking": [1439, 900],
+        "physicalInsets": [396.46875, 422.46875],
+        "minimumUnobstructedGarmentSamplesOf49": 41,
+        "allViewButtonsReachable": true
+      },
+      "corrected": {
+        "cssWidthRange": [1440, 1440],
+        "backingWrites": 0,
+        "decodes": 0,
+        "canvasIdentityRetained": true,
+        "finalCanvasBounds": [0, 0, 1440, 900],
+        "finalBacking": [1440, 900],
+        "physicalInsets": [396.46875, 422.46875],
+        "minimumUnobstructedGarmentSamplesOf49": 41,
+        "allViewButtonsReachable": true
+      }
+    },
+    {
+      "width": 1920,
+      "locale": "ar",
+      "side": "right",
+      "previous": {
+        "cssWidthRange": [1920, 1920.828125],
+        "backingWrites": 16,
+        "decodes": 0,
+        "canvasIdentityRetained": true,
+        "finalCanvasBounds": [0.015625, 0.015625, 1920, 900],
+        "finalBacking": [1920, 900],
+        "physicalInsets": [372, 454],
+        "minimumUnobstructedGarmentSamplesOf49": 48,
+        "allViewButtonsReachable": true
+      },
+      "corrected": {
+        "cssWidthRange": [1920, 1920],
+        "backingWrites": 0,
+        "decodes": 0,
+        "canvasIdentityRetained": true,
+        "finalCanvasBounds": [0.015625, 0.015625, 1920, 900],
+        "finalBacking": [1920, 900],
+        "physicalInsets": [372, 454],
+        "minimumUnobstructedGarmentSamplesOf49": 48,
+        "allViewButtonsReachable": true
+      }
+    }
+  ]
+}

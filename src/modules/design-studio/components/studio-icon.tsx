@@ -1,10 +1,49 @@
 import type { SVGProps } from "react";
 
+// The highlighted square is the selected layer. The third plane denotes the end of the stack.
+const pair = "M15 9V3H3v12h6M9 9h12v12H9Z";
+const stack = "M12 6V2H2v10h4M16 10V6H6v10h4M10 10h12v12H10Z";
+const highlightedPlanes = {
+  forward: "M9 9h12v12H9Z",
+  backward: "M3 3h12v6H9v6H3Z",
+  toFront: "M10 10h12v12H10Z",
+  toBack: "M2 2h10v4H6v6H2Z",
+};
+
 const paths = {
+  garmentOutline:
+    "M8 6c0-5 8-5 8 0l3 2 3 8-3 1-2-5v9H7v-9l-2 5-3-1 3-8 3-2Zm0 0c1.2.6 2.6.9 4 .9s2.8-.3 4-.9",
+  workspaceTools: "M4 7h6m4 0h6M4 17h10m4 0h2M10 4v6m6 4v6",
+  typeText: "M3 6V4h14v2m-7-2v16m-4 0h8m1-9h7m-3.5 0v9",
+  editText: "M3 5h10M8 5v14M5 19h5m3-5 7-7 2 2-7 7-3 1Z",
+  previewImage: "M15.5 9a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0Zm-2 4.8L21 21M5.8 9h6.4M9 5.8v6.4",
+  smartAlignment: "M12 2v5m0 10v5M2 12h5m10 0h5M7 7h10v10H7Z",
+  closePreview: "m6 6 12 12M18 6 6 18",
+  selectPointer: "M5 3 20 12.5l-7 1.1 3.2 6.1-3.1 1.5-3.2-6.1-3.7 4.1Z",
+  magnet: "M4 4h5v9a3 3 0 0 0 6 0V4h5v9a8 8 0 0 1-16 0ZM4 8h5m6 0h5",
+  panelUp: "M12 19V5m-6 6 6-6 6 6",
+  panelDown: "M12 5v14m-6-6 6 6 6-6",
+  flipX: "M12 2v3m0 3v3m0 3v3m0 3v2M3 18l6-11v11H3Zm18 0L15 7v11h6Z",
+  flipY: "M2 12h3m3 0h3m3 0h3m3 0h2M6 3l11 6H6V3Zm0 18 11-6H6v6Z",
+  grip: "M9 5h.1M15 5h.1M9 12h.1M15 12h.1M9 19h.1M15 19h.1",
+  check: "m5 12 4.5 4.5L19 7",
+  eyeOff:
+    "m3 3 18 18M9.5 5.5A13 13 0 0 1 12 5c6 0 10 7 10 7a20 20 0 0 1-3.7 4.5M6.1 6.8A19 19 0 0 0 2 12s4 7 10 7c1.8 0 3.5-.6 5-1.4M10 10a3 3 0 0 0 4 4",
+  toFront: stack,
+  toBack: stack,
+  alignLeft: "M3 3v18M7 5h13v5H7zM7 14h8v5H7z",
+  alignRight: "M21 3v18M4 5h13v5H4zM9 14h8v5H9z",
+  alignTop: "M3 3h18M5 7h5v13H5zM14 7h5v8h-5z",
+  alignBottom: "M3 21h18M5 4h5v13H5zM14 9h5v8h-5z",
+  aspectRatio: "M14 4h6v6M20 4l-6 6M10 20H4v-6m0 6 6-6",
+  linked:
+    "m10 13.5 4-4m-6 3-1.5 1.5a3.5 3.5 0 0 0 5 5l3-3a3.5 3.5 0 0 0 0-5m1.5.5 1.5-1.5a3.5 3.5 0 1 0-5-5l-3 3a3.5 3.5 0 0 0 0 5",
+  unlinked: "M4 4l16 16M7.5 12.5l-1 1a3.5 3.5 0 0 0 5 5l2-2m-3-10 2-2a3.5 3.5 0 0 1 5 5l-1 1",
+  seamWrap: "M9 5H5v14h4m6-14h4v14h-4M8 12h8m-3-3 3 3-3 3",
   centerX: "M12 2v20M3 8h18v8H3V8Z",
   centerY: "M2 12h20M8 3h8v18H8V3Z",
-  forward: "M5 10h9v9H5V10Zm5-5h9v9M14 2v5m-3-3 3-3 3 3",
-  backward: "M10 5h9v9h-9V5ZM5 10v9h9M5 17v5m-3-3 3 3 3-3",
+  forward: pair,
+  backward: pair,
   duplicate: "M8 8h12v12H8V8ZM4 16H3V3h13v1",
   delete: "M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7",
   lock: "M5 10h14v11H5V10Zm3 0V6a4 4 0 0 1 8 0v4M12 14v3",
@@ -12,9 +51,10 @@ const paths = {
   clip: "m8 3-6 4 3 5 3-2v11h8V10l3 2 3-5-6-4M8 3l4 4 4-4M10 13l2 2 4-4",
   sun: "M12 8a4 4 0 1 1 0 8 4 4 0 0 1 0-8ZM12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5",
   moon: "M20 15.5A9 9 0 0 1 8.5 4a9 9 0 1 0 11.5 11.5Z",
-  front: "m8 3-6 4 3 5 3-2v11h8V10l3 2 3-5-6-4M8 3l4 4 4-4M10 15h4l1 3H9l1-3Z",
-  back: "m8 3-6 4 3 5 3-2v11h8V10l3 2 3-5-6-4M8 3q4 4 8 0M9 8h6",
-  both: "m6 4-5 3 2 4 3-2v11h7V9l3 2 2-4-5-3M6 4l3.5 3L13 4m4 0 6 3-2 4-3-2v11h-3",
+  front:
+    "M8 6c0-5.2 8-5.2 8 0l3 2 3 8-3 1-2-5v9H7v-9l-2 5-3-1 3-8 3-2Zm1-1 3 3 3-3m-4 4v3m2-3v3m-3 3h4l1.5 3h-7L10 15Z",
+  back: "M8 6c0-5.2 8-5.2 8 0l3 2 3 8-3 1-2-5v9H7v-9l-2 5-3-1 3-8 3-2Zm0 0c0 3 1.5 5 4 6 2.5-1 4-3 4-6m-7 13h6",
+  both: "M5 9c0-3.8 5.5-3.8 5.5 0l2.2 1.4 2 5.3-2.1.8-1.3-3v7h-7v-7l-1.4 3-2-.8 2.1-5.3L5 9Zm.5 0L8 11l2-2m2.2-3.4c.2-3.5 5.6-3.5 5.9 0l2.3 1.6 2.6 6.3-2 .8-1.6-3.8v7.8h-3.6M13 6c.2 2.2 1.4 3.6 2.8 4.1 1.5-.6 2.6-2 2.7-4.1",
   width: "M3 6v12M21 6v12M4 12h16M7 9l-3 3 3 3m10-6 3 3-3 3",
   pin: "m8 3 8 0-1 7 4 4v2H5v-2l4-4-1-7Zm4 13v6",
   compact: "M4 9h16v11H4V9Zm0 0V4h16v5M8 15h8",
@@ -42,6 +82,8 @@ const paths = {
   file: "M5 3h9l5 5v13H5V3Zm9 0v6h5",
   chevron: "m9 5 7 7-7 7",
   shapes: "M8 3 2 13h12L8 3Zm8 8a5 5 0 1 1-5 5m5-10h5v5",
+  sticker:
+    "M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v7L13 20H6.5A2.5 2.5 0 0 1 4 17.5Zm9 14v-5a2 2 0 0 1 2-2h5",
   eye: "M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Zm13 0a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z",
 } as const;
 export function StudioIcon({
@@ -61,6 +103,14 @@ export function StudioIcon({
       aria-hidden="true"
       {...props}
     >
+      {Object.hasOwn(highlightedPlanes, name) && (
+        <path
+          d={highlightedPlanes[name as keyof typeof highlightedPlanes]}
+          fill="currentColor"
+          fillOpacity=".55"
+          stroke="none"
+        />
+      )}
       <path d={paths[name]} />
     </svg>
   );

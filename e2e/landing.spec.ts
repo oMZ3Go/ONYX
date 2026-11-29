@@ -51,14 +51,16 @@ for (const locale of ["ar", "en"] as const)
 
 test("touch devices keep environmental layers static while links remain usable", async ({
   browser,
+  baseURL,
 }) => {
   const context = await browser.newContext({
+    baseURL,
     hasTouch: true,
     isMobile: true,
     viewport: { width: 390, height: 844 },
   });
   const page = await context.newPage();
-  await page.goto("http://127.0.0.1:3000/ar");
+  await page.goto("/ar");
   await expect(page.locator(".hero-copy")).not.toHaveAttribute("data-phase", "static");
   expect(
     await page
@@ -195,16 +197,11 @@ for (const locale of ["ar", "en"] as const) {
     await expect(page).toHaveURL(new RegExp(`/${locale}/design-studio$`));
     await expect(page.locator(".ds-canvas")).toBeVisible();
   });
-  test(`${locale}: responsive images, no overflow, no mirroring or browser errors`, async ({
-    page,
-  }) => {
-    const errors: string[] = [];
-    page.on("pageerror", (error) => errors.push(error.message));
-    page.on("console", (message) => {
-      if (message.type() === "error") errors.push(message.text());
-    });
-    await page.emulateMedia({ reducedMotion: "reduce" });
-    for (const width of [320, 390, 768, 1024, 1440, 1920]) {
+  for (const width of [320, 390, 768, 1024, 1440, 1920]) {
+    test(`${locale} ${width}px: responsive images, no overflow, no mirroring or browser errors`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ reducedMotion: "reduce" });
       await page.setViewportSize({ width, height: 950 });
       await page.goto(`/${locale}`);
       await hydrate(page);
@@ -231,9 +228,8 @@ for (const locale of ["ar", "en"] as const) {
         path: `.cache/phase-01.1/final-${locale}-${width}.png`,
         fullPage: true,
       });
-    }
-    expect(errors).toEqual([]);
-  });
+    });
+  }
   test(`${locale}: accessible mobile menu, Escape and navigation`, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`/${locale}`);
@@ -249,7 +245,11 @@ for (const locale of ["ar", "en"] as const) {
     await expect(page.locator(".mobile-navigation")).not.toHaveAttribute("open", "");
     await expect(page).toHaveURL(/#categories$/);
   });
-  test(`${locale}: reduced motion and no-JavaScript fallback`, async ({ browser, page }) => {
+  test(`${locale}: reduced motion and no-JavaScript fallback`, async ({
+    browser,
+    page,
+    baseURL,
+  }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto(`/${locale}`);
     await hydrate(page);
@@ -261,11 +261,12 @@ for (const locale of ["ar", "en"] as const) {
         .evaluateAll((elements) => elements.every((el) => el.getAnimations().length === 0)),
     ).toBe(true);
     const context = await browser.newContext({
+      baseURL,
       javaScriptEnabled: false,
       viewport: { width: 390, height: 844 },
     });
     const nojs = await context.newPage();
-    await nojs.goto(`http://127.0.0.1:3000/${locale}`);
+    await nojs.goto(`/${locale}`);
     await expect(nojs.locator("h1")).toHaveAccessibleName(`${m.hero.line1} ${m.hero.line2}`);
     await expect(nojs.locator(".headline-accent")).toHaveCSS("opacity", "1");
     await nojs.locator(".mobile-navigation summary").click();

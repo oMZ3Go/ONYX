@@ -1,4 +1,7 @@
-import type { EditorProject } from "./document";
+import { currentWrapMapping, documentNumberLimit, type EditorProject } from "./document";
+import { hasSeamRegistration } from "./seam-mapping";
+import { textLimits } from "./text-model";
+import { validateShapeData, validateStickerData, vectorLimits } from "./vector-model";
 
 /** Provisional defensive parsing limits, not measured editor or print capacity. */
 export const documentLimits = {
@@ -38,7 +41,12 @@ function id(value: unknown, path: string): asserts value is string {
   )
     fail(path);
 }
-function number(value: unknown, path: string, min = -1e7, max = 1e7): asserts value is number {
+function number(
+  value: unknown,
+  path: string,
+  min = -documentNumberLimit,
+  max = documentNumberLimit,
+): asserts value is number {
   if (typeof value !== "number" || !Number.isFinite(value) || value < min || value > max)
     fail(path);
 }
@@ -154,6 +162,7 @@ export function parseEditorProject(input: unknown): EditorProject {
   }
   const sides = exact(p.sides, ["front", "back"], "sides");
   const seen = new Set<string>();
+  let hasWrappedArtwork = false;
   for (const side of ["front", "back"]) {
     const s = exact(sides[side], ["space", "objectsById", "layerOrder"], `sides.${side}`);
     const space = record(s.space, "space");
@@ -180,12 +189,14 @@ export function parseEditorProject(input: unknown): EditorProject {
       id(key, "layerOrder.id");
       if (!Object.hasOwn(objects, key)) fail("layerOrder.missing");
     }
+    let vectorCount = 0;
     for (const [key, value] of Object.entries(objects)) {
       const o = record(value, `objects.${key}`);
       const fields = ["id", "kind", "name", "visible", "locked", "opacity", "transform"];
-      if (o.kind === "artwork") fields.push("artwork", "assetId", "rights");
-      else if (o.kind === "image") fields.push("assetId", "crop");
-      else if (o.kind === "text")
+      if (o.kind === "artwork" || o.kind === "image") {
+        if (o.kind === "artwork") fields.push("artwork", "assetId", "rights");
+        else fields.push("assetId", "crop");
+      } else if (o.kind === "text") {
         fields.push(
           "text",
           "fontId",
@@ -198,7 +209,27 @@ export function parseEditorProject(input: unknown): EditorProject {
           "language",
           "fill",
         );
-      else fail(`objects.${key}.kind`);
+        if (Object.hasOwn(o, "typography")) fields.push("typography");
+      } else if (o.kind === "shape" || o.kind === "sticker") {
+        if (++vectorCount > vectorLimits.objects) fail("vector count");
+        if (o.kind === "shape") fields.push("geometry", "fill", "stroke", "shadow");
+        else fields.push("sticker", "colors");
+      } else fail(`objects.${key}.kind`);
+      if (Object.hasOwn(o, "seamWrap")) {
+        fields.push("seamWrap");
+        const wrap = exact(o.seamWrap, ["mapping", "sourceSide"], "seamWrap");
+        if (
+          !(
+            wrap.mapping === currentWrapMapping ||
+            wrap.mapping === "black-hoodie-edges-v3" ||
+            wrap.mapping === "black-hoodie-edges-v2" ||
+            (o.kind === "artwork" && wrap.mapping === "black-hoodie-body-v1")
+          ) ||
+          wrap.sourceSide !== side
+        )
+          fail("seamWrap.registration");
+        hasWrappedArtwork = true;
+      }
       exact(o, fields, `objects.${key}`);
       if (o.id !== key || seen.has(key)) fail(`objects.${key}.id`);
       seen.add(key);
@@ -219,7 +250,9 @@ export function parseEditorProject(input: unknown): EditorProject {
       if (t.rotationDeg === 180) fail("rotationDeg uses [-180, 180)");
       boolean(t.flipX, "transform.flipX");
       boolean(t.flipY, "transform.flipY");
-      if (o.kind === "text") {
+      if (o.kind === "shape") validateShapeData(o.geometry, o.fill, o.stroke, o.shadow);
+      else if (o.kind === "sticker") validateStickerData(o.sticker, o.colors);
+      else if (o.kind === "text") {
         if (typeof o.text !== "string" || o.text.length > documentLimits.textLength) fail("text");
         id(o.fontId, "text.fontId");
         if (!Object.hasOwn(fonts, o.fontId)) fail("text.fontId");
@@ -229,7 +262,67 @@ export function parseEditorProject(input: unknown): EditorProject {
         number(o.weight, "text.weight", 1, 1000);
         enumeration(o.style, ["normal", "italic"], "text.style");
         enumeration(o.align, ["left", "center", "right"], "text.align");
-        enumeration(o.direction, ["ltr", "rtl"], "text.direction");
+        enumeration(o.direction, ["auto", "ltr", "rtl"], "text.direction");
+        if (Object.hasOwn(o, "typography")) {
+          const a = exact(
+            o.typography,
+            ["layoutWidth", "letterSpacing", "underline", "strike", "stroke", "shadow"],
+            "text.typography",
+          );
+          number(
+            a.layoutWidth,
+            "text.layoutWidth",
+            textLimits.layoutWidth.min,
+            textLimits.layoutWidth.max,
+          );
+          number(
+            a.letterSpacing,
+            "text.letterSpacing",
+            textLimits.letterSpacing.min,
+            textLimits.letterSpacing.max,
+          );
+          boolean(a.underline, "text.underline");
+          boolean(a.strike, "text.strike");
+          const color = (value: unknown, path: string) => {
+            if (typeof value !== "string" || !/^#[a-f\d]{6}$/iu.test(value)) fail(path);
+          };
+          if (a.stroke !== null) {
+            const stroke = exact(a.stroke, ["color", "width"], "text.stroke");
+            color(stroke.color, "text.stroke.color");
+            number(stroke.width, "text.stroke.width", 0, textLimits.strokeWidth.max);
+          }
+          if (a.shadow !== null) {
+            const shadow = exact(
+              a.shadow,
+              ["color", "opacity", "offsetX", "offsetY", "blur"],
+              "text.shadow",
+            );
+            color(shadow.color, "text.shadow.color");
+            number(shadow.opacity, "text.shadow.opacity", 0, 1);
+            number(shadow.blur, "text.shadow.blur", 0, textLimits.shadowBlur.max);
+            for (const k of ["offsetX", "offsetY"])
+              number(
+                shadow[k],
+                "text.shadow." + k,
+                textLimits.shadowOffset.min,
+                textLimits.shadowOffset.max,
+              );
+          }
+          number(o.fontSize, "text.fontSize", textLimits.fontSize.min, textLimits.fontSize.max);
+          number(
+            o.lineHeight,
+            "text.lineHeight",
+            textLimits.lineHeight.min,
+            textLimits.lineHeight.max,
+          );
+          if (
+            typeof o.text !== "string" ||
+            o.text.length > textLimits.length ||
+            !o.text.trim() ||
+            o.text.split("\n").length > textLimits.lines
+          )
+            fail("text.content");
+        }
         string(o.language, "text.language", 64);
         if (typeof o.fill !== "string" || !/^#[a-fA-F0-9]{6}$/.test(o.fill)) fail("text.fill");
       } else {
@@ -259,5 +352,7 @@ export function parseEditorProject(input: unknown): EditorProject {
       }
     }
   }
-  return structuredClone(input) as EditorProject;
+  const project = input as EditorProject;
+  if (hasWrappedArtwork && !hasSeamRegistration(project)) fail("seamWrap.mockups");
+  return structuredClone(project);
 }

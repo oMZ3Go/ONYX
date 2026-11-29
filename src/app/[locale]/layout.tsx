@@ -13,6 +13,16 @@ const inter = localFont({
   variable: "--font-inter",
   display: "swap",
   weight: "100 900",
+  preload: false,
+});
+const interfaceLatin = localFont({
+  src: "../../../public/fonts/dm-sans-latin-wght-normal.woff2",
+  variable: "--font-interface-latin",
+  weight: "100 1000",
+  display: "swap",
+  preload: false,
+  adjustFontFallback: false,
+  fallback: ["ONYX Latin Body Fallback"],
 });
 const arabic = localFont({
   src: "../../../node_modules/@fontsource-variable/noto-sans-arabic/files/noto-sans-arabic-arabic-wght-normal.woff2",
@@ -57,7 +67,7 @@ export default async function LocaleLayout({
     <html
       lang={locale}
       dir={direction(locale)}
-      className={`${inter.variable} ${arabic.variable} ${display.variable} ${arabicDisplay.variable}`}
+      className={`${interfaceLatin.variable} ${inter.variable} ${arabic.variable} ${display.variable} ${arabicDisplay.variable}`}
     >
       <body>
         <a className="skip-link" href="#main-content">

@@ -1,0 +1,171 @@
+{
+  "incoming": {
+    "chunks": {
+      "files": 13,
+      "allRoutesJsBytes": 1451516,
+      "allRoutesGzipBytes": 503862
+    },
+    "workload": {
+      "profile": "incoming",
+      "browser": "156.0.8078.4",
+      "viewport": "1440x1000 at DPR 1",
+      "coldJS": {
+        "requests": 9,
+        "encodedBytes": 341740
+      },
+      "initialHeapKiB": 4968,
+      "populated": {
+        "counts": {
+          "drawImage": 79,
+          "allocations": 28
+        },
+        "backingPixels": 138756,
+        "fragments": 0,
+        "objects": 10,
+        "undo": "10"
+      },
+      "populatedHeapKiB": 8490,
+      "beforePan": [0, 0],
+      "afterPan": [32, -16],
+      "after": {
+        "counts": {
+          "drawImage": 87,
+          "allocations": 28
+        },
+        "backingPixels": 138756,
+        "fragments": 0,
+        "objects": 10,
+        "undo": "10"
+      },
+      "samples": [41, 69, 79, 77, 66, 70, 63, 69, 59, 67, 48, 62, 52, 51, 75, 56],
+      "inputToTwoFramesMs": {
+        "median": 66,
+        "p95": 79
+      },
+      "errors": []
+    },
+    "layers": [
+      {
+        "locale": "en",
+        "mobile": false,
+        "panelWidth": 320,
+        "panelTop": 421.4375,
+        "listOffset": 162,
+        "visibleRows": 1,
+        "viewportHeight": 216
+      },
+      {
+        "locale": "en",
+        "mobile": true,
+        "panelWidth": 331,
+        "panelTop": 645.765625,
+        "listOffset": 174,
+        "visibleRows": 0,
+        "viewportHeight": 167
+      },
+      {
+        "locale": "ar",
+        "mobile": false,
+        "panelWidth": 320,
+        "panelTop": 421.4375,
+        "listOffset": 162,
+        "visibleRows": 1,
+        "viewportHeight": 216
+      },
+      {
+        "locale": "ar",
+        "mobile": true,
+        "panelWidth": 331,
+        "panelTop": 645.765625,
+        "listOffset": 174,
+        "visibleRows": 0,
+        "viewportHeight": 167
+      }
+    ]
+  },
+  "candidate": {
+    "chunks": {
+      "files": 13,
+      "allRoutesJsBytes": 1576599,
+      "allRoutesGzipBytes": 564320
+    },
+    "workload": {
+      "profile": "candidate",
+      "browser": "156.0.8078.4",
+      "viewport": "1440x1000 at DPR 1",
+      "coldJS": {
+        "requests": 9,
+        "encodedBytes": 401633
+      },
+      "initialHeapKiB": 5227,
+      "vectorResourceDelta": 0,
+      "populated": {
+        "counts": {
+          "drawImage": 49,
+          "allocations": 38
+        },
+        "backingPixels": 146306,
+        "fragments": 0,
+        "objects": 10,
+        "undo": "10"
+      },
+      "populatedHeapKiB": 9016,
+      "beforePan": [0, 0],
+      "afterPan": [32, -16],
+      "after": {
+        "counts": {
+          "drawImage": 53,
+          "allocations": 38
+        },
+        "backingPixels": 146306,
+        "fragments": 0,
+        "objects": 10,
+        "undo": "10"
+      },
+      "samples": [59, 42, 59, 57, 73, 47, 59, 66, 73, 56, 52, 65, 46, 47, 55, 45],
+      "inputToTwoFramesMs": {
+        "median": 57,
+        "p95": 73
+      },
+      "errors": []
+    },
+    "layers": [
+      {
+        "locale": "en",
+        "mobile": false,
+        "panelWidth": 320,
+        "panelTop": 421.4375,
+        "listOffset": 82,
+        "visibleRows": 2,
+        "viewportHeight": 216
+      },
+      {
+        "locale": "en",
+        "mobile": true,
+        "panelWidth": 331,
+        "panelTop": 588.765625,
+        "listOffset": 62,
+        "visibleRows": 2,
+        "viewportHeight": 167
+      },
+      {
+        "locale": "ar",
+        "mobile": false,
+        "panelWidth": 320,
+        "panelTop": 421.4375,
+        "listOffset": 82,
+        "visibleRows": 2,
+        "viewportHeight": 216
+      },
+      {
+        "locale": "ar",
+        "mobile": true,
+        "panelWidth": 331,
+        "panelTop": 588.765625,
+        "listOffset": 62,
+        "visibleRows": 2,
+        "viewportHeight": 167
+      }
+    ]
+  }
+}

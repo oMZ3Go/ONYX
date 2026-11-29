@@ -1,4 +1,4 @@
-import { setStudioTheme } from "./studio-controls";
+import { clickExposedWorkspace, setStudioTheme, showEditingTools } from "./studio-controls";
 import { mkdir } from "node:fs/promises";
 import { test, expect, type Page } from "./browser-test";
 import { studioImagesReady } from "./studio-images";
@@ -118,9 +118,9 @@ for (const locale of ["en", "ar"] as const) {
       for (const selector of [
         "#ds-toggle-library",
         "#ds-toggle-inspector",
+        "#ds-toggle-layers",
         ".ds-sheet-pin",
         ".ds-sheet-position",
-        ".ds-sheet-settings",
         ".ds-sheet-close",
       ]) {
         await page.keyboard.press("Tab");
@@ -492,6 +492,7 @@ for (const locale of ["en", "ar"] as const) {
       await expect
         .poll(async () => Number(await page.locator(".ds-viewport").getAttribute("data-zoom")))
         .toBeGreaterThan(125);
+      await showEditingTools(page);
       await page.locator(".ds-hand").click();
       const pan = Number(await page.locator(".ds-viewport").getAttribute("data-pan-x"));
       await page.mouse.move(point.x, point.y);
@@ -585,7 +586,7 @@ for (const locale of ["en", "ar"] as const) {
       await pin.click();
       await expect(pin).toHaveAttribute("aria-pressed", "false");
       expect((await panel.boundingBox())!.y).toBeCloseTo(afterTouch.y, 0);
-      await page.mouse.click(v.x + 12, v.y + 12);
+      await clickExposedWorkspace(page);
       await expect(panel).toBeHidden();
       await page.locator("#ds-toggle-library").click();
       await pin.click();
@@ -642,8 +643,7 @@ for (const locale of ["en", "ar"] as const) {
     expect((await page.locator("#ds-mobile-tools").boundingBox())!.y).toBeLessThan(before.y - 40);
     await page.locator("#ds-tool-text").click();
     await expect(page.locator("#ds-tool-text")).toHaveAttribute("aria-expanded", "true");
-    const viewport = (await page.locator(".ds-viewport").boundingBox())!;
-    await page.mouse.click(viewport.x + 10, viewport.y + 10);
+    await clickExposedWorkspace(page);
     await expect(page.locator("#ds-mobile-tools")).toBeHidden();
   });
 }

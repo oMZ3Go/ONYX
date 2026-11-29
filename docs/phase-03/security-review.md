@@ -1,5 +1,7 @@
 # Phase 03.1 dependency security review — 2026-11-18
 
+**Release recheck, 29 November 2026.** The installed graph still resolves Picomatch 4.0.7. GitHub withdrew GHSA-fc5q-39xc-vjpf on 18 November and updated its record on 19 November. Both `npm audit --json` and `npm audit --omit=dev --json` returned zero findings. The complete inventory contained 340 installed packages. The release uses the existing lockfile. The dated findings below preserve the earlier assessment. [GitHub advisory and withdrawal](https://github.com/advisories/GHSA-fc5q-39xc-vjpf)
+
 Release authorization update: the owner has approved proceeding with the Phase 03.1 Git release workflow with the residual Picomatch risk documented. Merge remains conditional on successful CI and confirmation that it does not trigger production deployment. This does not fix the advisory or grant a deployment exception. The [implementation document](implementation.md) records release preparation; the review and evidence below retain their original scope.
 
 This review continues the uncommitted UI foundation on `feat/design-studio-page`. Next.js **16.4.6** was already installed when this remediation began and remains unchanged. No production dependency, application source, browser assertion or timeout was changed by this remediation. Phase 03.2 remains planning only.

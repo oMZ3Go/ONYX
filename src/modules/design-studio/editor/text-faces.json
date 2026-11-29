@@ -1,0 +1,263 @@
+[
+  {
+    "family": "alexandria",
+    "script": "ar",
+    "style": "normal",
+    "weight": "100 900",
+    "url": "/fonts/alexandria-arabic-variable.woff2",
+    "bytes": 31348,
+    "sha256": "e8d8ca61d4da1a1a38b9454dbae92be589185efc7af0af6046f6a11c60476e99"
+  },
+  {
+    "family": "space-grotesk",
+    "script": "en",
+    "style": "normal",
+    "weight": "300 700",
+    "url": "/fonts/space-grotesk-latin-variable.woff2",
+    "bytes": 22288,
+    "sha256": "0640890476fc1198ab4de571fb658de443c4d85b66466ec09534a8737ab1ce9d"
+  },
+  {
+    "family": "amiri",
+    "script": "ar",
+    "style": "italic",
+    "weight": "400",
+    "url": "/fonts/studio/amiri-arabic-400-italic.woff2",
+    "bytes": 111720,
+    "sha256": "fa136cff7ec9ae56373abd2780a4fe24d96b958bd737e15898ee26b3cb1e7042"
+  },
+  {
+    "family": "amiri",
+    "script": "ar",
+    "style": "normal",
+    "weight": "400",
+    "url": "/fonts/studio/amiri-arabic-400-normal.woff2",
+    "bytes": 108560,
+    "sha256": "9abf8a10b4a2f27b698740522c9beec9ded7728aeef0738ac0d6e175bf6249d7"
+  },
+  {
+    "family": "amiri",
+    "script": "ar",
+    "style": "italic",
+    "weight": "700",
+    "url": "/fonts/studio/amiri-arabic-700-italic.woff2",
+    "bytes": 102488,
+    "sha256": "8f0a132295c9b1c7a5a1a54ffff92dbbb2a9860334e345c7e93c5b8ae95debec"
+  },
+  {
+    "family": "amiri",
+    "script": "ar",
+    "style": "normal",
+    "weight": "700",
+    "url": "/fonts/studio/amiri-arabic-700-normal.woff2",
+    "bytes": 99968,
+    "sha256": "c775d9f8c3a7cf0d0c2bb5246dd699e8c09bf6f8758e1be0b98939331b18bcce"
+  },
+  {
+    "family": "amiri",
+    "script": "en",
+    "style": "italic",
+    "weight": "400",
+    "url": "/fonts/studio/amiri-latin-400-italic.woff2",
+    "bytes": 19380,
+    "sha256": "16b81d5e6b7b7536f2c54c77b8f1527f32f516cee21f46919bede58bd64e435e"
+  },
+  {
+    "family": "amiri",
+    "script": "en",
+    "style": "normal",
+    "weight": "400",
+    "url": "/fonts/studio/amiri-latin-400-normal.woff2",
+    "bytes": 19544,
+    "sha256": "d600850a2b0f3d862559d0bb040bca877e0f75cf9ee71a893bbd5089a224e3cd"
+  },
+  {
+    "family": "amiri",
+    "script": "en",
+    "style": "italic",
+    "weight": "700",
+    "url": "/fonts/studio/amiri-latin-700-italic.woff2",
+    "bytes": 20224,
+    "sha256": "9da931ec723715b9f5b487200e8a73cf771656fed2c248b8a13617ea99c4c8f1"
+  },
+  {
+    "family": "amiri",
+    "script": "en",
+    "style": "normal",
+    "weight": "700",
+    "url": "/fonts/studio/amiri-latin-700-normal.woff2",
+    "bytes": 20300,
+    "sha256": "f53eb332acb23ec7e09e2487909c56cf841d649c970084d6a74d82aa9534f737"
+  },
+  {
+    "family": "ibm-plex-mono",
+    "script": "en",
+    "style": "italic",
+    "weight": "400",
+    "url": "/fonts/studio/ibm-plex-mono-latin-400-italic.woff2",
+    "bytes": 16448,
+    "sha256": "0840095faae86403735a8c04014b72cb29e7923646b222b360b7e8252932e4e3"
+  },
+  {
+    "family": "ibm-plex-mono",
+    "script": "en",
+    "style": "normal",
+    "weight": "400",
+    "url": "/fonts/studio/ibm-plex-mono-latin-400-normal.woff2",
+    "bytes": 14708,
+    "sha256": "08949f728dc52d528e69b1667d15c89a5686a4ee9a296ff90983985f99c380f7"
+  },
+  {
+    "family": "ibm-plex-mono",
+    "script": "en",
+    "style": "italic",
+    "weight": "700",
+    "url": "/fonts/studio/ibm-plex-mono-latin-700-italic.woff2",
+    "bytes": 16540,
+    "sha256": "2bb0d4c82652472446ed1a5a89a0553f2db1e4ea17cbda66a45e690899d83e91"
+  },
+  {
+    "family": "ibm-plex-mono",
+    "script": "en",
+    "style": "normal",
+    "weight": "700",
+    "url": "/fonts/studio/ibm-plex-mono-latin-700-normal.woff2",
+    "bytes": 14908,
+    "sha256": "4f84d86cfd060f4ded334358ff8a4c81d4db2ed5addd568359d693f44a87765a"
+  },
+  {
+    "family": "inter",
+    "script": "en",
+    "style": "italic",
+    "weight": "100 900",
+    "url": "/fonts/studio/inter-latin-wght-italic.woff2",
+    "bytes": 51832,
+    "sha256": "7291b5970da2237441273c03b424a504b70b18f09791473fab99687dcc314720"
+  },
+  {
+    "family": "inter",
+    "script": "en",
+    "style": "normal",
+    "weight": "100 900",
+    "url": "/fonts/studio/inter-latin-wght-normal.woff2",
+    "bytes": 48256,
+    "sha256": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62"
+  },
+  {
+    "family": "noto-sans-arabic",
+    "script": "ar",
+    "style": "normal",
+    "weight": "100 900",
+    "url": "/fonts/studio/noto-sans-arabic-arabic-wght-normal.woff2",
+    "bytes": 165960,
+    "sha256": "ce85091f020920b65762b387b194ef59457ea5b25b760f2dcc35240a94bb8669"
+  },
+  {
+    "family": "noto-sans-arabic",
+    "script": "en",
+    "style": "normal",
+    "weight": "100 900",
+    "url": "/fonts/studio/noto-sans-arabic-latin-wght-normal.woff2",
+    "bytes": 31416,
+    "sha256": "fed070abc960c5f214fcb02b7b178cdab751ef7facd79a899f571bc21d38b8f8"
+  },
+  {
+    "family": "oswald",
+    "script": "en",
+    "style": "normal",
+    "weight": "200 700",
+    "url": "/fonts/studio/oswald-latin-wght-normal.woff2",
+    "bytes": 28488,
+    "sha256": "bd73278ee0c50041b91b4c03d1229e35b501637f46b6409e7da2d3a758446ea5"
+  },
+  {
+    "family": "black-ops-one",
+    "script": "en",
+    "style": "normal",
+    "weight": "400",
+    "url": "/fonts/studio/black-ops-one-latin-400-normal.woff2",
+    "bytes": 31408,
+    "sha256": "6e4c5eb97c2b5a41ebe33f4462385d551dabef7aa28cae7b3d6b77e63529eee5"
+  },
+  {
+    "family": "playfair-display",
+    "script": "en",
+    "style": "normal",
+    "weight": "400 900",
+    "url": "/fonts/studio/playfair-display-latin-wght-normal.woff2",
+    "bytes": 38404,
+    "sha256": "e0c764a8e9e1cce92163c55bac4b2ad6cd4cf8c696ce2289ab5c41565e65b7e2"
+  },
+  {
+    "family": "playfair-display",
+    "script": "en",
+    "style": "italic",
+    "weight": "400 900",
+    "url": "/fonts/studio/playfair-display-latin-wght-italic.woff2",
+    "bytes": 38804,
+    "sha256": "54af24bd0f911f0fd7399d5445ea2023ff501d6a69f2d728f1213072f977ab14"
+  },
+  {
+    "family": "caveat",
+    "script": "en",
+    "style": "normal",
+    "weight": "400 700",
+    "url": "/fonts/studio/caveat-latin-wght-normal.woff2",
+    "bytes": 74932,
+    "sha256": "891951df5e8b5b0f0bc760d31375405e795c666b5add70437de12d4a6482b33f"
+  },
+  {
+    "family": "reem-kufi",
+    "script": "en",
+    "style": "normal",
+    "weight": "400 700",
+    "url": "/fonts/studio/reem-kufi-latin-wght-normal.woff2",
+    "bytes": 20356,
+    "sha256": "99554d5210754377fe095595168cd44ea16fa84c6c21b3a37157f58a5fd66e8a"
+  },
+  {
+    "family": "reem-kufi",
+    "script": "ar",
+    "style": "normal",
+    "weight": "400 700",
+    "url": "/fonts/studio/reem-kufi-arabic-wght-normal.woff2",
+    "bytes": 12348,
+    "sha256": "9eccd028ae6abe71116f7ae42cb227bc64e465d56099ffd1275f12fdce597486"
+  },
+  {
+    "family": "aref-ruqaa",
+    "script": "en",
+    "style": "normal",
+    "weight": "400",
+    "url": "/fonts/studio/aref-ruqaa-latin-400-normal.woff2",
+    "bytes": 14660,
+    "sha256": "76fa53c03565ea3dc5452dc5c93ad0d065fe05cb2a146f6c22b00d1912a43965"
+  },
+  {
+    "family": "aref-ruqaa",
+    "script": "en",
+    "style": "normal",
+    "weight": "700",
+    "url": "/fonts/studio/aref-ruqaa-latin-700-normal.woff2",
+    "bytes": 14492,
+    "sha256": "da291d8fd9d3404719a6a110fdb6d988c0fea3b10246934edd206bcef8741998"
+  },
+  {
+    "family": "aref-ruqaa",
+    "script": "ar",
+    "style": "normal",
+    "weight": "400",
+    "url": "/fonts/studio/aref-ruqaa-arabic-400-normal.woff2",
+    "bytes": 38132,
+    "sha256": "98156c60a0838ddb66303b31b3a048d46692e5e5fcafb04c17d44dac122b65f6"
+  },
+  {
+    "family": "aref-ruqaa",
+    "script": "ar",
+    "style": "normal",
+    "weight": "700",
+    "url": "/fonts/studio/aref-ruqaa-arabic-700-normal.woff2",
+    "bytes": 45936,
+    "sha256": "a2d18c431048642fd695211a9466364a3d7287942d701b4f21bce8969ed491ac"
+  }
+]

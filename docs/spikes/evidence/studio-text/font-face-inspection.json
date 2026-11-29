@@ -1,0 +1,173 @@
+[
+  {
+    "file": "alexandria-arabic-variable.woff2",
+    "version": "Version 5.100",
+    "weights": [["wght", 100.0, 900.0]],
+    "fsType": 0,
+    "hasArabic": true,
+    "hasLatin": false,
+    "italicAngle": 0.0
+  },
+  {
+    "file": "space-grotesk-latin-variable.woff2",
+    "version": "Version 2.000",
+    "weights": [["wght", 300.0, 700.0]],
+    "fsType": 0,
+    "hasArabic": false,
+    "hasLatin": true,
+    "italicAngle": 0.0
+  },
+  {
+    "file": "amiri-arabic-400-italic.woff2",
+    "version": "Version 1.002",
+    "weights": 400,
+    "fsType": 0,
+    "hasArabic": true,
+    "hasLatin": false,
+    "italicAngle": 10.0
+  },
+  {
+    "file": "amiri-arabic-400-normal.woff2",
+    "version": "Version 1.002",
+    "weights": 400,
+    "fsType": 0,
+    "hasArabic": true,
+    "hasLatin": false,
+    "italicAngle": 0.0
+  },
+  {
+    "file": "amiri-arabic-700-italic.woff2",
+    "version": "Version 1.002",
+    "weights": 700,
+    "fsType": 0,
+    "hasArabic": true,
+    "hasLatin": false,
+    "italicAngle": 10.0
+  },
+  {
+    "file": "amiri-arabic-700-normal.woff2",
+    "version": "Version 1.002",
+    "weights": 700,
+    "fsType": 0,
+    "hasArabic": true,
+    "hasLatin": false,
+    "italicAngle": 0.0
+  },
+  {
+    "file": "amiri-latin-400-italic.woff2",
+    "version": "Version 1.002",
+    "weights": 400,
+    "fsType": 0,
+    "hasArabic": false,
+    "hasLatin": true,
+    "italicAngle": 10.0
+  },
+  {
+    "file": "amiri-latin-400-normal.woff2",
+    "version": "Version 1.002",
+    "weights": 400,
+    "fsType": 0,
+    "hasArabic": false,
+    "hasLatin": true,
+    "italicAngle": 0.0
+  },
+  {
+    "file": "amiri-latin-700-italic.woff2",
+    "version": "Version 1.002",
+    "weights": 700,
+    "fsType": 0,
+    "hasArabic": false,
+    "hasLatin": true,
+    "italicAngle": 10.0
+  },
+  {
+    "file": "amiri-latin-700-normal.woff2",
+    "version": "Version 1.002",
+    "weights": 700,
+    "fsType": 0,
+    "hasArabic": false,
+    "hasLatin": true,
+    "italicAngle": 0.0
+  },
+  {
+    "file": "ibm-plex-mono-latin-400-italic.woff2",
+    "version": "Version 2.3",
+    "weights": 400,
+    "fsType": 0,
+    "hasArabic": false,
+    "hasLatin": true,
+    "italicAngle": -9.0
+  },
+  {
+    "file": "ibm-plex-mono-latin-400-normal.woff2",
+    "version": "Version 2.3",
+    "weights": 400,
+    "fsType": 0,
+    "hasArabic": false,
+    "hasLatin": true,
+    "italicAngle": 0.0
+  },
+  {
+    "file": "ibm-plex-mono-latin-700-italic.woff2",
+    "version": "Version 2.3",
+    "weights": 700,
+    "fsType": 0,
+    "hasArabic": false,
+    "hasLatin": true,
+    "italicAngle": -9.0
+  },
+  {
+    "file": "ibm-plex-mono-latin-700-normal.woff2",
+    "version": "Version 2.3",
+    "weights": 700,
+    "fsType": 0,
+    "hasArabic": false,
+    "hasLatin": true,
+    "italicAngle": 0.0
+  },
+  {
+    "file": "inter-latin-wght-italic.woff2",
+    "version": "Version 4.001;git-66647c0bb",
+    "weights": [["wght", 100.0, 900.0]],
+    "fsType": 0,
+    "hasArabic": false,
+    "hasLatin": true,
+    "italicAngle": -9.3988037109375
+  },
+  {
+    "file": "inter-latin-wght-normal.woff2",
+    "version": "Version 4.001;git-66647c0bb",
+    "weights": [["wght", 100.0, 900.0]],
+    "fsType": 0,
+    "hasArabic": false,
+    "hasLatin": true,
+    "italicAngle": 0.0
+  },
+  {
+    "file": "noto-sans-arabic-arabic-wght-normal.woff2",
+    "version": "Version 2.012",
+    "weights": [["wght", 100.0, 900.0]],
+    "fsType": 0,
+    "hasArabic": true,
+    "hasLatin": false,
+    "italicAngle": 0.0
+  },
+  {
+    "file": "noto-sans-arabic-latin-wght-normal.woff2",
+    "version": "Version 2.012",
+    "weights": [["wght", 100.0, 900.0]],
+    "fsType": 0,
+    "hasArabic": false,
+    "hasLatin": true,
+    "italicAngle": 0.0
+  },
+  {
+    "file": "oswald-latin-wght-normal.woff2",
+    "version": "Version 4.103;gftools[0.9.33.dev8+g029e19f]",
+    "weights": [["wght", 200.0, 700.0]],
+    "fsType": 0,
+    "hasArabic": false,
+    "hasLatin": true,
+    "italicAngle": 0.0
+  }
+]

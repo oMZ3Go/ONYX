@@ -1,0 +1,141 @@
+{
+  "scenario": "English desktop, Back, 1440 x 900 CSS pixels, DPR 1, clipping toggled at a fixed pan and 100% zoom. White pixels have every RGB channel above 160.",
+  "baseline": {
+    "region": {
+      "x": 345,
+      "y": 351,
+      "width": 22,
+      "height": 88
+    },
+    "viewport": {
+      "x": 368.46875,
+      "y": 156,
+      "width": 703.0625,
+      "height": 552
+    },
+    "side": {
+      "x": 24,
+      "y": 94,
+      "width": 320,
+      "height": 703
+    },
+    "initialHit": {
+      "x": 676.2890625,
+      "y": 350.7109375,
+      "width": 87.40625,
+      "height": 88.375
+    },
+    "pan": "-363.7578125",
+    "on": {
+      "white": 342,
+      "canvas": {
+        "x": 40.59375,
+        "y": 259.1796875,
+        "width": 631.296875,
+        "height": 315.640625
+      }
+    },
+    "off": {
+      "white": 0,
+      "canvas": {
+        "x": 368.46875,
+        "y": 156.0078125,
+        "width": 703.0625,
+        "height": 552
+      }
+    }
+  },
+  "fixed": {
+    "region": {
+      "x": 345,
+      "y": 351,
+      "width": 22,
+      "height": 88
+    },
+    "viewport": {
+      "x": 368.46875,
+      "y": 156,
+      "width": 703.0625,
+      "height": 552
+    },
+    "side": {
+      "x": 24,
+      "y": 94,
+      "width": 320,
+      "height": 703
+    },
+    "initialHit": {
+      "x": 676.2890625,
+      "y": 350.7109375,
+      "width": 87.40625,
+      "height": 88.375
+    },
+    "pan": "-363.7578125",
+    "on": {
+      "white": 342,
+      "canvas": {
+        "x": 40.59375,
+        "y": 259.1796875,
+        "width": 631.296875,
+        "height": 315.640625
+      }
+    },
+    "off": {
+      "white": 350,
+      "canvas": {
+        "x": 0.015625,
+        "y": 156.0078125,
+        "width": 1440,
+        "height": 552
+      }
+    }
+  },
+  "developmentViewCases": [
+    {
+      "side": "left",
+      "crop": {
+        "x": 345,
+        "y": 351,
+        "width": 22,
+        "height": 88
+      },
+      "readings": {
+        "on": 347,
+        "off": 343
+      },
+      "zoom": "100",
+      "pan": "-363.9921875"
+    },
+    {
+      "side": "right",
+      "crop": {
+        "x": 1057,
+        "y": 359,
+        "width": 22,
+        "height": 68
+      },
+      "readings": {
+        "on": 236,
+        "off": 240
+      },
+      "zoom": "150",
+      "pan": "96.85153198242188"
+    }
+  ],
+  "columnResize": {
+    "before": {
+      "width": 1440,
+      "height": 552,
+      "unchanged": true,
+      "decodes": 0,
+      "writes": 0
+    },
+    "after": {
+      "width": 1440,
+      "height": 552,
+      "unchanged": true,
+      "decodes": 0,
+      "writes": 0
+    }
+  }
+}

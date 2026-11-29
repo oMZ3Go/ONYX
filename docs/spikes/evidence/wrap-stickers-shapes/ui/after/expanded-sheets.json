@@ -1,0 +1,31 @@
+{
+  "units": "CSS pixels",
+  "boundsFormat": ["x", "y", "width", "height"],
+  "phase": "Final production, expanded dock; view popover closed during measurement",
+  "states": [
+    {
+      "presentation": "expanded-sheet",
+      "viewport": [320, 568],
+      "locale": "ar",
+      "bounds": {
+        ".ds-canvas": [4, 64, 312, 160.34375],
+        ".ds-stage": [4, 64, 312, 106.34375],
+        ".ds-garments img": [69.65625, 72, 180.6875, 90.34375],
+        ".ds-workspace-actions": [45.5, 176.34375, 229, 48],
+        ".ds-view-control": [270, 300.671875, 46, 138]
+      }
+    },
+    {
+      "presentation": "short-view-selector",
+      "viewport": [568, 320],
+      "locale": "en",
+      "bounds": {
+        ".ds-canvas": [8, 64, 552, 66.109375],
+        ".ds-stage": [8, 64, 223, 66.109375],
+        ".ds-garments img": [69.390625, 71.9921875, 100.21875, 50.109375],
+        ".ds-workspace-actions": [235, 73.046875, 271, 48],
+        ".ds-view-control": [0, 0, 0, 0]
+      }
+    }
+  ]
+}

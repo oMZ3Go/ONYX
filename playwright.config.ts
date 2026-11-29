@@ -1,6 +1,8 @@
 import { defineConfig } from "@playwright/test";
 const development = process.env.ONYX_E2E_DEV === "1";
-const baseURL = `http://127.0.0.1:${development ? 3002 : 3000}`;
+// Keep production verification independent of a developer's running Studio.
+const port = development ? 3002 : 3103;
+const baseURL = `http://127.0.0.1:${port}`;
 export default defineConfig({
   testDir: "./e2e",
   fullyParallel: false,
@@ -15,9 +17,9 @@ export default defineConfig({
     trace: "retain-on-failure",
   },
   webServer: {
-    command: development ? "npm run dev -- --port 3002" : "npm run start -- --port 3000",
+    command: `npm run ${development ? "dev" : "start"} -- --port ${port}`,
     url: `${baseURL}/ar`,
-    reuseExistingServer: !process.env.CI,
+    reuseExistingServer: development && !process.env.CI,
     timeout: 120000,
   },
 });

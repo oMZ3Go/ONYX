@@ -20,12 +20,15 @@
   --onyx-focus: #648ca7;
   --onyx-glow: rgb(138 169 186 / 28%);
   --onyx-shadow: rgb(14 32 43 / 14%);
-  --onyx-font-sans: var(--font-inter), Arial, sans-serif;
+  --onyx-font-sans: var(--font-interface-latin), Arial, sans-serif;
   --onyx-font-arabic: var(--font-arabic), var(--font-inter), Tahoma, Arial, sans-serif;
   --font-heading: var(--font-display), var(--onyx-font-sans);
   --font-heading-arabic: var(--font-display-arabic), var(--onyx-font-arabic);
   --font-body: var(--onyx-font-sans);
   --font-body-arabic: var(--onyx-font-arabic);
+  --onyx-type-caption: 0.75rem;
+  --onyx-type-control: 0.875rem;
+  --onyx-type-panel-title: 1rem;
   --onyx-radius: 12px;
   --onyx-max-width: 1256px;
   --onyx-ease: cubic-bezier(0.22, 1, 0.36, 1);

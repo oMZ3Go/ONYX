@@ -1,0 +1,586 @@
+{
+  "nativeSize": [1774, 887],
+  "alphaThreshold": 32,
+  "faces": {
+    "front": {
+      "detachment": {
+        "v3": {
+          "nativeArtwork": {
+            "painted": [49921, 50014, 50034, 56083, 55956],
+            "changed": [355, 388, 38475, 413]
+          },
+          "visibleOnPhoto": {
+            "painted": [49898, 49981, 49980, 56028, 55876],
+            "changed": [345, 367, 38454, 388]
+          }
+        },
+        "v4": {
+          "nativeArtwork": {
+            "painted": [51290, 51353, 51434, 51504, 51476],
+            "changed": [387, 367, 382, 338]
+          },
+          "visibleOnPhoto": {
+            "painted": [51255, 51305, 51379, 51399, 51333],
+            "changed": [374, 360, 330, 300]
+          }
+        }
+      },
+      "fiveStepVisibleCoverage": {
+        "left-flank": [
+          {
+            "front": 53656,
+            "back": 5886
+          },
+          {
+            "front": 42551,
+            "back": 17684
+          },
+          {
+            "front": 29327,
+            "back": 30748
+          },
+          {
+            "front": 17622,
+            "back": 42706
+          },
+          {
+            "front": 6869,
+            "back": 51350
+          }
+        ],
+        "right-flank": [
+          {
+            "front": 54054,
+            "back": 6167
+          },
+          {
+            "front": 42234,
+            "back": 17884
+          },
+          {
+            "front": 30388,
+            "back": 30404
+          },
+          {
+            "front": 17396,
+            "back": 42748
+          },
+          {
+            "front": 7256,
+            "back": 51357
+          }
+        ],
+        "hem": [
+          {
+            "front": 57393,
+            "back": 2084
+          },
+          {
+            "front": 44571,
+            "back": 14584
+          },
+          {
+            "front": 29564,
+            "back": 29427
+          },
+          {
+            "front": 16190,
+            "back": 42959
+          },
+          {
+            "front": 3301,
+            "back": 56239
+          }
+        ],
+        "crown": [
+          {
+            "front": 25172,
+            "back": 2343
+          },
+          {
+            "front": 12972,
+            "back": 15603
+          },
+          {
+            "front": 6924,
+            "back": 29149
+          },
+          {
+            "front": 6336,
+            "back": 43167
+          },
+          {
+            "front": 1929,
+            "back": 56428
+          }
+        ],
+        "left-hood": [
+          {
+            "front": 32812,
+            "back": 4837
+          },
+          {
+            "front": 27461,
+            "back": 16064
+          },
+          {
+            "front": 18324,
+            "back": 30087
+          },
+          {
+            "front": 11350,
+            "back": 35488
+          },
+          {
+            "front": 4651,
+            "back": 34247
+          }
+        ],
+        "right-hood": [
+          {
+            "front": 32665,
+            "back": 4321
+          },
+          {
+            "front": 26680,
+            "back": 15029
+          },
+          {
+            "front": 18467,
+            "back": 28134
+          },
+          {
+            "front": 11236,
+            "back": 34057
+          },
+          {
+            "front": 4868,
+            "back": 32985
+          }
+        ],
+        "left-shoulder": [
+          {
+            "front": 53900,
+            "back": 6456
+          },
+          {
+            "front": 46517,
+            "back": 14039
+          },
+          {
+            "front": 30900,
+            "back": 29603
+          },
+          {
+            "front": 14481,
+            "back": 41099
+          },
+          {
+            "front": 4399,
+            "back": 40742
+          }
+        ],
+        "right-shoulder": [
+          {
+            "front": 53968,
+            "back": 6657
+          },
+          {
+            "front": 46775,
+            "back": 13947
+          },
+          {
+            "front": 30640,
+            "back": 29541
+          },
+          {
+            "front": 14693,
+            "back": 41058
+          },
+          {
+            "front": 4364,
+            "back": 40872
+          }
+        ],
+        "left-underarm": [
+          {
+            "front": 46940,
+            "back": 13657
+          },
+          {
+            "front": 42430,
+            "back": 17468
+          },
+          {
+            "front": 29611,
+            "back": 30414
+          },
+          {
+            "front": 14416,
+            "back": 44880
+          },
+          {
+            "front": 3652,
+            "back": 51492
+          }
+        ],
+        "right-underarm": [
+          {
+            "front": 46815,
+            "back": 13967
+          },
+          {
+            "front": 42833,
+            "back": 17435
+          },
+          {
+            "front": 30343,
+            "back": 30325
+          },
+          {
+            "front": 14890,
+            "back": 44895
+          },
+          {
+            "front": 3727,
+            "back": 50996
+          }
+        ],
+        "left-cuff": [
+          {
+            "front": 30020,
+            "back": 23475
+          },
+          {
+            "front": 22851,
+            "back": 18022
+          },
+          {
+            "front": 15102,
+            "back": 14366
+          },
+          {
+            "front": 9151,
+            "back": 12266
+          },
+          {
+            "front": 4369,
+            "back": 11799
+          }
+        ],
+        "right-cuff": [
+          {
+            "front": 30407,
+            "back": 23221
+          },
+          {
+            "front": 22834,
+            "back": 17891
+          },
+          {
+            "front": 15626,
+            "back": 14559
+          },
+          {
+            "front": 9196,
+            "back": 12852
+          },
+          {
+            "front": 4307,
+            "back": 12415
+          }
+        ]
+      }
+    },
+    "back": {
+      "detachment": {
+        "v3": {
+          "nativeArtwork": {
+            "painted": [60138, 60356, 60552, 30206, 30332],
+            "changed": [300, 348, 47694, 264]
+          },
+          "visibleOnPhoto": {
+            "painted": [59825, 60041, 60275, 30186, 30312],
+            "changed": [288, 304, 47431, 264]
+          }
+        },
+        "v4": {
+          "nativeArtwork": {
+            "painted": [55907, 56054, 56213, 56290, 56264],
+            "changed": [237, 237, 349, 398]
+          },
+          "visibleOnPhoto": {
+            "painted": [55675, 55822, 55991, 56115, 56149],
+            "changed": [239, 227, 300, 338]
+          }
+        }
+      },
+      "fiveStepVisibleCoverage": {
+        "left-flank": [
+          {
+            "back": 54059,
+            "front": 5835
+          },
+          {
+            "back": 42284,
+            "front": 17736
+          },
+          {
+            "back": 29957,
+            "front": 30443
+          },
+          {
+            "back": 19487,
+            "front": 41159
+          },
+          {
+            "back": 10445,
+            "front": 49576
+          }
+        ],
+        "right-flank": [
+          {
+            "back": 53889,
+            "front": 5936
+          },
+          {
+            "back": 42126,
+            "front": 17768
+          },
+          {
+            "back": 30536,
+            "front": 29746
+          },
+          {
+            "back": 19621,
+            "front": 40719
+          },
+          {
+            "back": 10513,
+            "front": 49179
+          }
+        ],
+        "hem": [
+          {
+            "back": 56453,
+            "front": 1903
+          },
+          {
+            "back": 44492,
+            "front": 6215
+          },
+          {
+            "back": 29484,
+            "front": 6681
+          },
+          {
+            "back": 16078,
+            "front": 12091
+          },
+          {
+            "back": 3190,
+            "front": 24382
+          }
+        ],
+        "crown": [
+          {
+            "back": 56315,
+            "front": 2605
+          },
+          {
+            "back": 43621,
+            "front": 15865
+          },
+          {
+            "back": 29254,
+            "front": 29411
+          },
+          {
+            "back": 15302,
+            "front": 43430
+          },
+          {
+            "back": 2384,
+            "front": 56713
+          }
+        ],
+        "left-hood": [
+          {
+            "back": 55415,
+            "front": 3596
+          },
+          {
+            "back": 42441,
+            "front": 11855
+          },
+          {
+            "back": 26747,
+            "front": 22907
+          },
+          {
+            "back": 14545,
+            "front": 29018
+          },
+          {
+            "back": 5498,
+            "front": 28257
+          }
+        ],
+        "right-hood": [
+          {
+            "back": 55296,
+            "front": 3658
+          },
+          {
+            "back": 42101,
+            "front": 11619
+          },
+          {
+            "back": 26894,
+            "front": 22336
+          },
+          {
+            "back": 14338,
+            "front": 28674
+          },
+          {
+            "back": 4818,
+            "front": 27934
+          }
+        ],
+        "left-shoulder": [
+          {
+            "back": 55035,
+            "front": 5519
+          },
+          {
+            "back": 47143,
+            "front": 14005
+          },
+          {
+            "back": 30903,
+            "front": 29335
+          },
+          {
+            "back": 14846,
+            "front": 40874
+          },
+          {
+            "back": 4720,
+            "front": 40695
+          }
+        ],
+        "right-shoulder": [
+          {
+            "back": 55242,
+            "front": 5489
+          },
+          {
+            "back": 46651,
+            "front": 13922
+          },
+          {
+            "back": 31126,
+            "front": 29311
+          },
+          {
+            "back": 14563,
+            "front": 40846
+          },
+          {
+            "back": 4896,
+            "front": 40709
+          }
+        ],
+        "left-underarm": [
+          {
+            "back": 47329,
+            "front": 12591
+          },
+          {
+            "back": 43683,
+            "front": 16522
+          },
+          {
+            "back": 30128,
+            "front": 30519
+          },
+          {
+            "back": 14162,
+            "front": 46028
+          },
+          {
+            "back": 6758,
+            "front": 52899
+          }
+        ],
+        "right-underarm": [
+          {
+            "back": 48176,
+            "front": 12139
+          },
+          {
+            "back": 43772,
+            "front": 16173
+          },
+          {
+            "back": 30066,
+            "front": 30300
+          },
+          {
+            "back": 14465,
+            "front": 45551
+          },
+          {
+            "back": 8024,
+            "front": 51463
+          }
+        ],
+        "left-cuff": [
+          {
+            "back": 29525,
+            "front": 21448
+          },
+          {
+            "back": 22783,
+            "front": 16192
+          },
+          {
+            "back": 15186,
+            "front": 14361
+          },
+          {
+            "back": 9138,
+            "front": 13480
+          },
+          {
+            "back": 4611,
+            "front": 13340
+          }
+        ],
+        "right-cuff": [
+          {
+            "back": 30217,
+            "front": 21500
+          },
+          {
+            "back": 23009,
+            "front": 16223
+          },
+          {
+            "back": 15983,
+            "front": 14044
+          },
+          {
+            "back": 9289,
+            "front": 13303
+          },
+          {
+            "back": 4443,
+            "front": 13412
+          }
+        ]
+      }
+    }
+  }
+}

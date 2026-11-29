@@ -1,0 +1,231 @@
+[
+  {
+    "w": 320,
+    "h": 568,
+    "lang": "ar",
+    "normal": {
+      "toolbar": [16, 318, 288, 99],
+      "overflow": 0,
+      "stage": [8, 64, 250, 248],
+      "view": [262, 119, 50, 138],
+      "garment": [16, 115, 234, 117],
+      "pointer": [258, 320, 44, 44],
+      "icon": [270, 332, 20, 20],
+      "viewCenters": [true, true, true]
+    },
+    "full": {
+      "toolbar": [46, 512, 229, 48],
+      "overflow": 0,
+      "stage": [0, 8, 266, 498],
+      "view": [270, 188, 50, 138],
+      "garment": [16, 199, 234, 117],
+      "pointer": [0, 0, 0, 0],
+      "icon": [0, 0, 0, 0],
+      "viewCenters": [true, true, true]
+    }
+  },
+  {
+    "w": 360,
+    "h": 740,
+    "lang": "en",
+    "normal": {
+      "toolbar": [36, 490, 288, 99],
+      "overflow": 0,
+      "stage": [8, 64, 290, 420],
+      "view": [302, 205, 50, 138],
+      "garment": [16, 191, 274, 137],
+      "pointer": [38, 492, 44, 44],
+      "icon": [50, 504, 20, 20],
+      "viewCenters": [true, true, true]
+    },
+    "full": {
+      "toolbar": [66, 684, 229, 48],
+      "overflow": 0,
+      "stage": [0, 8, 306, 670],
+      "view": [310, 274, 50, 138],
+      "garment": [16, 275, 274, 137],
+      "pointer": [0, 0, 0, 0],
+      "icon": [0, 0, 0, 0],
+      "viewCenters": [true, true, true]
+    }
+  },
+  {
+    "w": 375,
+    "h": 812,
+    "lang": "ar",
+    "normal": {
+      "toolbar": [44, 562, 288, 99],
+      "overflow": 0,
+      "stage": [8, 64, 305, 492],
+      "view": [317, 241, 50, 138],
+      "garment": [16, 223, 289, 145],
+      "pointer": [286, 564, 44, 44],
+      "icon": [298, 576, 20, 20],
+      "viewCenters": [true, true, true]
+    },
+    "full": {
+      "toolbar": [73, 756, 229, 48],
+      "overflow": 0,
+      "stage": [0, 8, 321, 742],
+      "view": [325, 310, 50, 138],
+      "garment": [16, 307, 289, 145],
+      "pointer": [0, 0, 0, 0],
+      "icon": [0, 0, 0, 0],
+      "viewCenters": [true, true, true]
+    }
+  },
+  {
+    "w": 390,
+    "h": 844,
+    "lang": "en",
+    "normal": {
+      "toolbar": [51, 594, 288, 99],
+      "overflow": 0,
+      "stage": [8, 64, 320, 524],
+      "view": [332, 257, 50, 138],
+      "garment": [16, 235, 304, 152],
+      "pointer": [53, 596, 44, 44],
+      "icon": [65, 608, 20, 20],
+      "viewCenters": [true, true, true]
+    },
+    "full": {
+      "toolbar": [81, 788, 229, 48],
+      "overflow": 0,
+      "stage": [0, 8, 336, 774],
+      "view": [340, 326, 50, 138],
+      "garment": [16, 319, 304, 152],
+      "pointer": [0, 0, 0, 0],
+      "icon": [0, 0, 0, 0],
+      "viewCenters": [true, true, true]
+    }
+  },
+  {
+    "w": 430,
+    "h": 932,
+    "lang": "ar",
+    "normal": {
+      "toolbar": [71, 682, 288, 99],
+      "overflow": 0,
+      "stage": [8, 64, 360, 612],
+      "view": [372, 301, 50, 138],
+      "garment": [16, 269, 344, 172],
+      "pointer": [313, 684, 44, 44],
+      "icon": [325, 696, 20, 20],
+      "viewCenters": [true, true, true]
+    },
+    "full": {
+      "toolbar": [101, 876, 229, 48],
+      "overflow": 0,
+      "stage": [0, 8, 376, 862],
+      "view": [380, 370, 50, 138],
+      "garment": [16, 353, 344, 172],
+      "pointer": [0, 0, 0, 0],
+      "icon": [0, 0, 0, 0],
+      "viewCenters": [true, true, true]
+    }
+  },
+  {
+    "w": 820,
+    "h": 1180,
+    "lang": "ar",
+    "normal": {
+      "toolbar": [106, 935, 609, 48],
+      "overflow": 0,
+      "stage": [8, 92, 750, 837],
+      "view": [762, 442, 50, 138],
+      "garment": [57, 332, 653, 326],
+      "pointer": [669, 937, 44, 44],
+      "icon": [681, 949, 20, 20],
+      "viewCenters": [true, true, true]
+    },
+    "full": {
+      "toolbar": [106, 1124, 609, 48],
+      "overflow": 0,
+      "stage": [8, 8, 750, 1110],
+      "view": [762, 494, 50, 138],
+      "garment": [57, 400, 653, 326],
+      "pointer": [669, 1126, 44, 44],
+      "icon": [681, 1138, 20, 20],
+      "viewCenters": [true, true, true]
+    }
+  },
+  {
+    "w": 844,
+    "h": 390,
+    "lang": "en",
+    "normal": {
+      "toolbar": [118, 223, 609, 48],
+      "overflow": 0,
+      "stage": [8, 71, 774, 146],
+      "view": [786, 75, 50, 138],
+      "garment": [298, 80, 194, 97],
+      "pointer": [120, 225, 44, 44],
+      "icon": [132, 237, 20, 20],
+      "viewCenters": [true, true, true]
+    },
+    "full": {
+      "toolbar": [118, 334, 609, 48],
+      "overflow": 0,
+      "stage": [8, 8, 774, 320],
+      "view": [786, 99, 50, 138],
+      "garment": [117, 29, 557, 278],
+      "pointer": [120, 336, 44, 44],
+      "icon": [132, 348, 20, 20],
+      "viewCenters": [true, true, true]
+    }
+  },
+  {
+    "w": 1180,
+    "h": 820,
+    "lang": "en",
+    "normal": {
+      "toolbar": [431, 593, 319, 99],
+      "overflow": 0,
+      "stage": [364, 94, 398, 493],
+      "view": [766, 272, 50, 138],
+      "garment": [372, 230, 382, 191],
+      "pointer": [433, 595, 44, 44],
+      "icon": [445, 607, 20, 20],
+      "viewCenters": [true, true, true]
+    },
+    "full": {
+      "toolbar": [284, 764, 613, 48],
+      "overflow": 0,
+      "stage": [8, 8, 1110, 750],
+      "view": [1122, 314, 50, 138],
+      "garment": [57, 130, 1013, 506],
+      "pointer": [286, 766, 44, 44],
+      "icon": [298, 778, 20, 20],
+      "viewCenters": [true, true, true]
+    }
+  },
+  {
+    "w": 1440,
+    "h": 900,
+    "lang": "en",
+    "normal": {
+      "toolbar": [414, 724, 613, 48],
+      "overflow": 0,
+      "stage": [368, 94, 649, 624],
+      "view": [1022, 337, 50, 138],
+      "garment": [376, 233, 633, 317],
+      "pointer": [416, 726, 44, 44],
+      "icon": [428, 738, 20, 20],
+      "viewCenters": [true, true, true]
+    },
+    "full": {
+      "toolbar": [414, 844, 613, 48],
+      "overflow": 0,
+      "stage": [8, 8, 1370, 830],
+      "view": [1382, 354, 50, 138],
+      "garment": [62, 107, 1262, 631],
+      "pointer": [416, 846, 44, 44],
+      "icon": [428, 858, 20, 20],
+      "viewCenters": [true, true, true]
+    },
+    "focus": [
+      ["ds-editor-surface", false, "none", "3px", "rgb(23, 55, 74)"],
+      ["ds-editor-surface", true, "none", "3px", "rgb(23, 55, 74)"]
+    ]
+  }
+]

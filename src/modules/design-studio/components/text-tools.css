@@ -1,0 +1,303 @@
+.ds-text-library,
+.ds-text-inspector,
+.ds-type-field,
+.ds-font-picker,
+.ds-ink-fields {
+  display: grid;
+  gap: var(--ds-panel-gap, 8px);
+  min-width: 0;
+}
+.ds-text-library {
+  padding: var(--ds-panel-pad, 10px);
+}
+.ds-text-inspector {
+  margin-block: 4px;
+}
+.ds-type-field {
+  gap: 4px;
+  align-content: start;
+  font-size: 0.78rem;
+  color: var(--ds-muted);
+}
+.ds-type-field :is(input, textarea, select),
+.ds-ink-fields input[type="text"] {
+  width: 100%;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: var(--ds-panel-control, 34px);
+  padding: 5px 8px;
+  font: inherit;
+  font-size: 0.85rem;
+  color: var(--ds-text);
+  background: var(--ds-control);
+  border: 1px solid var(--ds-line);
+  border-radius: 5px;
+}
+.ds-type-field textarea {
+  resize: vertical;
+  max-height: 10rem;
+}
+.ds-type-label,
+.ds-type-filter summary {
+  font-size: 0.78rem;
+  color: var(--ds-muted);
+}
+.ds-type-filter summary {
+  cursor: pointer;
+  padding-block: 3px;
+}
+.ds-type-filter[open] summary {
+  margin-block-end: 4px;
+}
+.ds-text-segments,
+.ds-text-presets,
+.ds-text-emphasis,
+.ds-ink-palette {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+.ds-text-library button,
+.ds-text-inspector button {
+  touch-action: manipulation;
+}
+.ds-text-segments button,
+.ds-text-presets button,
+.ds-text-emphasis button,
+.ds-text-edit,
+.ds-font-specimen button {
+  border: 1px solid var(--ds-line);
+  border-radius: 5px;
+  background: var(--ds-control);
+  color: var(--ds-text);
+  padding: 4px 7px;
+  min-height: var(--ds-panel-control, 34px);
+  font: inherit;
+  font-size: 0.76rem;
+}
+.ds-text-emphasis button {
+  font-size: 1rem;
+  min-width: 32px;
+}
+.ds-text-segments [aria-pressed="true"],
+.ds-text-presets [aria-pressed="true"],
+.ds-text-emphasis [aria-pressed="true"] {
+  background: var(--ds-selected);
+  color: var(--ds-selected-ink);
+  border-color: var(--ds-selected);
+}
+.ds-font-specimen {
+  display: grid;
+  place-items: center;
+  padding: 12px 8px;
+  min-height: 74px;
+  max-height: 136px;
+  overflow: auto;
+  border-radius: 6px;
+  background: var(--ds-panel-inset);
+  color: var(--ds-text);
+  border: 1px solid var(--ds-line);
+  white-space: pre-wrap;
+  text-align: center;
+  overflow-wrap: anywhere;
+  font-synthesis: none;
+}
+.ds-text-add span {
+  margin-inline-start: auto;
+  font-size: 0.75rem;
+}
+.ds-text-add svg,
+.ds-text-edit svg {
+  width: 1rem;
+  height: 1rem;
+}
+.ds-text-edit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.ds-type-details {
+  min-width: 0;
+  padding: 7px 0;
+}
+.ds-type-details summary {
+  color: var(--ds-text);
+  font-weight: 600;
+  cursor: pointer;
+  margin-block-end: 6px;
+}
+.ds-type-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--ds-panel-gap, 8px);
+}
+.ds-ink-fields {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.ds-ink-fields legend {
+  font-size: 0.78rem;
+  color: var(--ds-muted);
+}
+.ds-ink-picker {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr);
+  align-items: stretch;
+  gap: 5px;
+}
+.ds-ink-picker input[type="color"] {
+  width: 100%;
+  min-height: 34px;
+  padding: 2px;
+  border: 1px solid var(--ds-line);
+  background: var(--ds-control);
+  border-radius: 5px;
+}
+.ds-ink-palette button {
+  width: 28px;
+  height: 28px;
+  padding: 5px;
+  background: transparent;
+  border-radius: 4px;
+  border: 1px solid transparent;
+}
+.ds-ink-palette button[aria-pressed="true"] {
+  border-color: var(--ds-accent);
+}
+.ds-ink-palette i {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 1px solid var(--ds-line);
+  border-radius: 50%;
+}
+.ds-type-error {
+  color: var(--ds-text);
+  font-size: 0.8rem;
+}
+.ds-type-section {
+  display: grid;
+  gap: var(--ds-panel-gap, 8px);
+  min-width: 0;
+}
+.ds-type-section:disabled,
+.ds-text-emphasis button:disabled,
+.ds-text-add:disabled {
+  opacity: 0.55;
+}
+@media (pointer: coarse) {
+  .ds-text-library,
+  .ds-text-inspector {
+    --ds-panel-control: 44px;
+  }
+  .ds-ink-palette button,
+  .ds-text-emphasis button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .ds-type-field :is(input, textarea, select) {
+    font-size: 1rem;
+  }
+}
+.ds-page .ds-type-heading {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 3px 0;
+  font-size: var(--onyx-type-control);
+  font-weight: 650;
+  color: var(--ds-text);
+}
+.ds-type-heading svg,
+.ds-font-browser summary svg {
+  width: 16px;
+  height: 16px;
+  color: var(--ds-icon-accent);
+}
+.ds-content-excerpt {
+  margin: 0;
+  padding: 7px 10px;
+  border-inline-start: 2px solid var(--ds-selection-line);
+  color: var(--ds-muted);
+  max-height: 4.5em;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.ds-font-browser {
+  margin-top: 5px;
+  min-width: 0;
+  border: 1px solid var(--ds-line);
+  border-radius: 7px;
+}
+.ds-font-browser > summary {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  padding: 8px;
+  cursor: pointer;
+  font-size: var(--onyx-type-control);
+  font-weight: 600;
+}
+.ds-font-browser > summary svg:last-child {
+  margin-inline-start: auto;
+}
+.ds-font-browser[open] > summary svg:last-child {
+  transform: rotate(180deg);
+}
+.ds-font-browser-content {
+  padding: 0 7px 7px;
+  display: grid;
+  gap: 7px;
+}
+.ds-font-results {
+  display: grid;
+  gap: 4px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  max-height: 210px;
+}
+.ds-font-results button {
+  display: grid;
+  text-align: start;
+  color: var(--ds-text);
+  padding: 8px;
+  background: var(--ds-control);
+  border: 1px solid var(--ds-line);
+  border-radius: 6px;
+}
+.ds-font-results button[aria-pressed="true"] {
+  background: var(--ds-selection-fill);
+  border-color: var(--ds-selection-line);
+}
+.ds-font-results small {
+  color: var(--ds-muted);
+  font-size: var(--onyx-type-caption);
+}
+.ds-font-example {
+  display: block;
+  align-self: center;
+  min-height: 29px;
+  font-size: 22px;
+  line-height: 1.5;
+  font-synthesis: none;
+}
+.ds-font-example:not([data-loaded="ready"]) {
+  font-size: var(--onyx-type-caption);
+  color: var(--ds-muted);
+}
+.ds-page .ds-type-field input[type="number"] {
+  font-variant-numeric: tabular-nums;
+}
+.ds-page .ds-text-presets {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(80px, 100%), 1fr));
+}
+@media (pointer: coarse) {
+  .ds-font-browser > summary,
+  .ds-upload-inspect-name {
+    min-height: 44px;
+  }
+}

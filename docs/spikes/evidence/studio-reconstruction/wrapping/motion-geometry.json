@@ -1,0 +1,563 @@
+﻿{
+  "sampleSpacing": 5,
+  "frame": [260, 230],
+  "stepLength": 1,
+  "faces": {
+    "front": {
+      "left-body": {
+        "v3": {
+          "poses": 117,
+          "assigned": 132141,
+          "rerouted": 650,
+          "changed": 894,
+          "maximumChanged": 894
+        },
+        "staticAtlas": {
+          "poses": 117,
+          "assigned": 98526,
+          "rerouted": 0,
+          "changed": 0,
+          "maximumChanged": 0
+        },
+        "v4": {
+          "poses": 117,
+          "assigned": 131194,
+          "rerouted": 0,
+          "changed": 0,
+          "maximumChanged": 0
+        }
+      },
+      "right-body": {
+        "v3": {
+          "poses": 117,
+          "assigned": 124730,
+          "rerouted": 657,
+          "changed": 923,
+          "maximumChanged": 923
+        },
+        "staticAtlas": {
+          "poses": 117,
+          "assigned": 98340,
+          "rerouted": 0,
+          "changed": 0,
+          "maximumChanged": 0
+        },
+        "v4": {
+          "poses": 117,
+          "assigned": 123637,
+          "rerouted": 0,
+          "changed": 0,
+          "maximumChanged": 0
+        }
+      },
+      "hem": {
+        "v3": {
+          "poses": 117,
+          "assigned": 91740,
+          "rerouted": 0,
+          "changed": 0,
+          "maximumChanged": 0
+        },
+        "staticAtlas": {
+          "poses": 117,
+          "assigned": 64857,
+          "rerouted": 0,
+          "changed": 0,
+          "maximumChanged": 0
+        },
+        "v4": {
+          "poses": 117,
+          "assigned": 91740,
+          "rerouted": 0,
+          "changed": 0,
+          "maximumChanged": 0
+        }
+      },
+      "crown": {
+        "v3": {
+          "poses": 117,
+          "assigned": 138453,
+          "rerouted": 0,
+          "changed": 7,
+          "maximumChanged": 7
+        },
+        "staticAtlas": {
+          "poses": 117,
+          "assigned": 132939,
+          "rerouted": 0,
+          "changed": 0,
+          "maximumChanged": 0
+        },
+        "v4": {
+          "poses": 117,
+          "assigned": 138481,
+          "rerouted": 0,
+          "changed": 0,
+          "maximumChanged": 0
+        }
+      },
+      "left-hood": {
+        "v3": {
+          "poses": 117,
+          "assigned": 107413,
+          "rerouted": 321,
+          "changed": 486,
+          "maximumChanged": 486
+        },
+        "staticAtlas": {
+          "poses": 117,
+          "assigned": 98430,
+          "rerouted": 0,
+          "changed": 0,
+          "maximumChanged": 0
+        },
+        "v4": {
+          "poses": 117,
+          "assigned": 108279,
+          "rerouted": 0,
+          "changed": 0,
+          "maximumChanged": 0
+        }
+      },
+      "right-hood": {
+        "v3": {
+          "poses": 117,
+          "assigned": 105792,
+          "rerouted": 314,
+          "changed": 559,
+          "maximumChanged": 559
+        },
+        "staticAtlas": {
+          "poses": 117,
+          "assigned": 91769,
+          "rerouted": 0,
+          "changed": 0,
+          "maximumChanged": 0
+        },
+        "v4": {
+          "poses": 117,
+          "assigned": 106098,
+          "rerouted": 0,
+          "changed": 0,
+          "maximumChanged": 0
+        }
+      },
+      "left-outer-sleeve": {
+        "v3": {
+          "poses": 117,
+          "assigned": 133423,
+          "rerouted": 0,
+          "changed": 33,
+          "maximumChanged": 3
+        },
+        "staticAtlas": {
+          "poses": 117,
+          "assigned": 79771,
+          "rerouted": 0,
+          "changed": 0,
+          "maximumChanged": 0
+        },
+        "v4": {
+          "poses": 117,
+          "assigned": 133424,
+          "rerouted": 0,
+          "changed": 33,
+          "maximumChanged": 3
+        }
+      },
+      "right-outer-sleeve": {
+        "v3": {
+          "poses": 117,
+          "assigned": 132980,
+          "rerouted": 0,
+          "changed": 36,
+          "maximumChanged": 4
+        },
+        "staticAtlas": {
+          "poses": 117,
+          "assigned": 79884,
+          "rerouted": 0,
+          "changed": 0,
+          "maximumChanged": 0
+        },
+        "v4": {
+          "poses": 117,
+          "assigned": 132982,
+          "rerouted": 0,
+          "changed": 36,
+          "maximumChanged": 4
+        }
+      },
+      "left-inner-sleeve": {
+        "v3": {
+          "poses": 117,
+          "assigned": 114920,
+          "rerouted": 0,
+          "changed": 202,
+          "maximumChanged": 8
+        },
+        "staticAtlas": {
+          "poses": 117,
+          "assigned": 73136,
+          "rerouted": 0,
+          "changed": 0,
+          "maximumChanged": 0
+        },
+        "v4": {
+          "poses": 117,
+          "assigned": 114920,
+          "rerouted": 0,
+          "changed": 202,
+          "maximumChanged": 8
+        }
+      },
+      "right-inner-sleeve": {
+        "v3": {
+          "poses": 117,
+          "assigned": 114466,
+          "rerouted": 0,
+          "changed": 229,
+          "maximumChanged": 8
+        },
+        "staticAtlas": {
+          "poses": 117,
+          "assigned": 71978,
+          "rerouted": 0,
+          "changed": 0,
+          "maximumChanged": 0
+        },
+        "v4": {
+          "poses": 117,
+          "assigned": 114466,
+          "rerouted": 0,
+          "changed": 229,
+          "maximumChanged": 8
+        }
+      },
+      "left-cuff": {
+        "v3": {
+          "poses": 117,
+          "assigned": 71059,
+          "rerouted": 0,
+          "changed": 254,
+          "maximumChanged": 10
+        },
+        "staticAtlas": {
+          "poses": 117,
+          "assigned": 48864,
+          "rerouted": 0,
+          "changed": 0,
+          "maximumChanged": 0
+        },
+        "v4": {
+          "poses": 117,
+          "assigned": 71059,
+          "rerouted": 0,
+          "changed": 254,
+          "maximumChanged": 10
+        }
+      },
+      "right-cuff": {
+        "v3": {
+          "poses": 117,
+          "assigned": 71151,
+          "rerouted": 0,
+          "changed": 253,
+          "maximumChanged": 8
+        },
+        "staticAtlas": {
+          "poses": 117,
+          "assigned": 48024,
+          "rerouted": 0,
+          "changed": 0,
+          "maximumChanged": 0
+        },
+        "v4": {
+          "poses": 117,
+          "assigned": 71151,
+          "rerouted": 0,
+          "changed": 253,
+          "maximumChanged": 8
+        }
+      }
+    },
+    "back": {
+      "left-body": {
+        "v3": {
+          "poses": 117,
+          "assigned": 125208,
+          "rerouted": 1164,
+          "changed": 2344,
+          "maximumChanged": 1543
+        },
+        "staticAtlas": {
+          "poses": 117,
+          "assigned": 105022,
+          "rerouted": 0,
+          "changed": 0,
+          "maximumChanged": 0
+        },
+        "v4": {
+          "poses": 117,
+          "assigned": 133071,
+          "rerouted": 0,
+          "changed": 0,
+          "maximumChanged": 0
+        }
+      },
+      "right-body": {
+        "v3": {
+          "poses": 117,
+          "assigned": 125210,
+          "rerouted": 0,
+          "changed": 0,
+          "maximumChanged": 0
+        },
+        "staticAtlas": {
+          "poses": 117,
+          "assigned": 106396,
+          "rerouted": 0,
+          "changed": 0,
+          "maximumChanged": 0
+        },
+        "v4": {
+          "poses": 117,
+          "assigned": 132087,
+          "rerouted": 0,
+          "changed": 0,
+          "maximumChanged": 0
+        }
+      },
+      "hem": {
+        "v3": {
+          "poses": 117,
+          "assigned": 97648,
+          "rerouted": 0,
+          "changed": 0,
+          "maximumChanged": 0
+        },
+        "staticAtlas": {
+          "poses": 117,
+          "assigned": 69048,
+          "rerouted": 0,
+          "changed": 0,
+          "maximumChanged": 0
+        },
+        "v4": {
+          "poses": 117,
+          "assigned": 97648,
+          "rerouted": 0,
+          "changed": 0,
+          "maximumChanged": 0
+        }
+      },
+      "crown": {
+        "v3": {
+          "poses": 117,
+          "assigned": 141165,
+          "rerouted": 0,
+          "changed": 0,
+          "maximumChanged": 0
+        },
+        "staticAtlas": {
+          "poses": 117,
+          "assigned": 137671,
+          "rerouted": 0,
+          "changed": 0,
+          "maximumChanged": 0
+        },
+        "v4": {
+          "poses": 117,
+          "assigned": 141184,
+          "rerouted": 0,
+          "changed": 0,
+          "maximumChanged": 0
+        }
+      },
+      "left-hood": {
+        "v3": {
+          "poses": 117,
+          "assigned": 99827,
+          "rerouted": 37,
+          "changed": 497,
+          "maximumChanged": 493
+        },
+        "staticAtlas": {
+          "poses": 117,
+          "assigned": 92302,
+          "rerouted": 0,
+          "changed": 0,
+          "maximumChanged": 0
+        },
+        "v4": {
+          "poses": 117,
+          "assigned": 101171,
+          "rerouted": 0,
+          "changed": 0,
+          "maximumChanged": 0
+        }
+      },
+      "right-hood": {
+        "v3": {
+          "poses": 117,
+          "assigned": 99973,
+          "rerouted": 0,
+          "changed": 2,
+          "maximumChanged": 1
+        },
+        "staticAtlas": {
+          "poses": 117,
+          "assigned": 96327,
+          "rerouted": 0,
+          "changed": 0,
+          "maximumChanged": 0
+        },
+        "v4": {
+          "poses": 117,
+          "assigned": 102244,
+          "rerouted": 0,
+          "changed": 0,
+          "maximumChanged": 0
+        }
+      },
+      "left-outer-sleeve": {
+        "v3": {
+          "poses": 117,
+          "assigned": 135455,
+          "rerouted": 0,
+          "changed": 0,
+          "maximumChanged": 0
+        },
+        "staticAtlas": {
+          "poses": 117,
+          "assigned": 84335,
+          "rerouted": 0,
+          "changed": 0,
+          "maximumChanged": 0
+        },
+        "v4": {
+          "poses": 117,
+          "assigned": 135726,
+          "rerouted": 0,
+          "changed": 0,
+          "maximumChanged": 0
+        }
+      },
+      "right-outer-sleeve": {
+        "v3": {
+          "poses": 117,
+          "assigned": 123994,
+          "rerouted": 116,
+          "changed": 122,
+          "maximumChanged": 122
+        },
+        "staticAtlas": {
+          "poses": 117,
+          "assigned": 102883,
+          "rerouted": 0,
+          "changed": 0,
+          "maximumChanged": 0
+        },
+        "v4": {
+          "poses": 117,
+          "assigned": 123892,
+          "rerouted": 0,
+          "changed": 0,
+          "maximumChanged": 0
+        }
+      },
+      "left-inner-sleeve": {
+        "v3": {
+          "poses": 117,
+          "assigned": 100853,
+          "rerouted": 0,
+          "changed": 189,
+          "maximumChanged": 7
+        },
+        "staticAtlas": {
+          "poses": 117,
+          "assigned": 63545,
+          "rerouted": 0,
+          "changed": 0,
+          "maximumChanged": 0
+        },
+        "v4": {
+          "poses": 117,
+          "assigned": 100853,
+          "rerouted": 0,
+          "changed": 189,
+          "maximumChanged": 7
+        }
+      },
+      "right-inner-sleeve": {
+        "v3": {
+          "poses": 117,
+          "assigned": 103370,
+          "rerouted": 0,
+          "changed": 185,
+          "maximumChanged": 11
+        },
+        "staticAtlas": {
+          "poses": 117,
+          "assigned": 64661,
+          "rerouted": 0,
+          "changed": 0,
+          "maximumChanged": 0
+        },
+        "v4": {
+          "poses": 117,
+          "assigned": 103370,
+          "rerouted": 0,
+          "changed": 185,
+          "maximumChanged": 11
+        }
+      },
+      "left-cuff": {
+        "v3": {
+          "poses": 117,
+          "assigned": 69564,
+          "rerouted": 0,
+          "changed": 235,
+          "maximumChanged": 6
+        },
+        "staticAtlas": {
+          "poses": 117,
+          "assigned": 42337,
+          "rerouted": 0,
+          "changed": 0,
+          "maximumChanged": 0
+        },
+        "v4": {
+          "poses": 117,
+          "assigned": 69564,
+          "rerouted": 0,
+          "changed": 235,
+          "maximumChanged": 6
+        }
+      },
+      "right-cuff": {
+        "v3": {
+          "poses": 117,
+          "assigned": 68890,
+          "rerouted": 0,
+          "changed": 212,
+          "maximumChanged": 8
+        },
+        "staticAtlas": {
+          "poses": 117,
+          "assigned": 42560,
+          "rerouted": 0,
+          "changed": 0,
+          "maximumChanged": 0
+        },
+        "v4": {
+          "poses": 117,
+          "assigned": 68890,
+          "rerouted": 0,
+          "changed": 212,
+          "maximumChanged": 8
+        }
+      }
+    }
+  }
+}

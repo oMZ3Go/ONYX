@@ -1,0 +1,143 @@
+{
+  "units": "CSS pixels for pointer geometry and mean absolute alpha difference on a 0–255 scale for reflection checks.",
+  "before": {
+    "configuration": "Previous production build, Chromium mouse, 1440×900, Back, 100% zoom.",
+    "matrix": [
+      {
+        "locale": "en",
+        "corners": [
+          {
+            "handle": "nw",
+            "downDeltaX": 12,
+            "downDeltaY": 12,
+            "releaseDeltaX": 0,
+            "releaseDeltaY": 0
+          },
+          {
+            "handle": "ne",
+            "downDeltaX": 12,
+            "downDeltaY": 12,
+            "releaseDeltaX": 0,
+            "releaseDeltaY": 0
+          },
+          {
+            "handle": "sw",
+            "downDeltaX": 12,
+            "downDeltaY": 12,
+            "releaseDeltaX": 0.0010986328125,
+            "releaseDeltaY": 0.0010986328125
+          },
+          {
+            "handle": "se",
+            "downDeltaX": 11.9989013671875,
+            "downDeltaY": 11.998916625976562,
+            "releaseDeltaX": 0,
+            "releaseDeltaY": 0
+          }
+        ],
+        "rest": "matrix(1, 0, 0, 1, -12, -12)",
+        "pressed": "matrix(0.97, 0, 0, 0.97, -6.66653e-11, -6.66653e-11)",
+        "rotation37Frame": "none"
+      },
+      {
+        "locale": "ar",
+        "corners": [
+          {
+            "handle": "nw",
+            "downDeltaX": 11.9989013671875,
+            "downDeltaY": 11.998886108398438,
+            "releaseDeltaX": 0,
+            "releaseDeltaY": 0
+          },
+          {
+            "handle": "ne",
+            "downDeltaX": 12,
+            "downDeltaY": 12,
+            "releaseDeltaX": 0.0010986328125,
+            "releaseDeltaY": 0.0010986328125
+          },
+          {
+            "handle": "sw",
+            "downDeltaX": 11.9989013671875,
+            "downDeltaY": 11.998916625976562,
+            "releaseDeltaX": 0.009735107421875,
+            "releaseDeltaY": 0.0097503662109375
+          },
+          {
+            "handle": "se",
+            "downDeltaX": 11.99017333984375,
+            "downDeltaY": 11.990188598632812,
+            "releaseDeltaX": 0,
+            "releaseDeltaY": 0
+          }
+        ],
+        "rest": "matrix(1, 0, 0, 1, -12, -12)",
+        "pressed": "matrix(0.970003, 0, 0, 0.970003, -0.00110473, -0.00110473)",
+        "rotation37Frame": "none"
+      }
+    ],
+    "rotation": "At 37° the object rotated but the selection frame remained aligned to the world axes."
+  },
+  "after": {
+    "configuration": "Development build, Chromium mouse, 1440×1000. Each locale and side exercised eight handles. Each per-row maximum spans all eight handles.",
+    "matrix": [
+      {
+        "locale": "ar",
+        "side": "front",
+        "zoomPercent": 100,
+        "rotationDeg": 31,
+        "mirror": "horizontal",
+        "maxStationaryDisplacement": 0,
+        "maxOppositeAnchorDrift": 0.007048239315784067,
+        "meanAlphaDifferenceCorrectAxis": 17.954632833525565,
+        "meanAlphaDifferenceOtherAxis": 50.589773164167624,
+        "unflippedSha256": "afc06ee56f1eca51b9a5bb03ad8acb08728c4cfa0936d96bf1626a6c173e5b13",
+        "flippedSha256": "c535ee02863c336d51d947b0fc53279ab0896f7839bd12198eef71e90197cc34"
+      },
+      {
+        "locale": "ar",
+        "side": "back",
+        "zoomPercent": 125,
+        "rotationDeg": -54,
+        "mirror": "vertical",
+        "maxStationaryDisplacement": 0,
+        "maxOppositeAnchorDrift": 0.012748496820157761,
+        "meanAlphaDifferenceCorrectAxis": 12.66897347174164,
+        "meanAlphaDifferenceOtherAxis": 52.55901576316801,
+        "unflippedSha256": "03b35c9a978a7840bb91a994ccec6ff67f297d3ec92eb9a281ac4bd6715a6376",
+        "flippedSha256": "f00f049b8b9f3dd26dab6d4223ca4ef4287d1b056cde72927eeede4753f98daf"
+      },
+      {
+        "locale": "en",
+        "side": "front",
+        "zoomPercent": 100,
+        "rotationDeg": 31,
+        "mirror": "horizontal",
+        "maxStationaryDisplacement": 0,
+        "maxOppositeAnchorDrift": 0.007048239315784067,
+        "meanAlphaDifferenceCorrectAxis": 17.954632833525565,
+        "meanAlphaDifferenceOtherAxis": 50.589773164167624,
+        "unflippedSha256": "afc06ee56f1eca51b9a5bb03ad8acb08728c4cfa0936d96bf1626a6c173e5b13",
+        "flippedSha256": "c535ee02863c336d51d947b0fc53279ab0896f7839bd12198eef71e90197cc34"
+      },
+      {
+        "locale": "en",
+        "side": "back",
+        "zoomPercent": 125,
+        "rotationDeg": -54,
+        "mirror": "vertical",
+        "maxStationaryDisplacement": 0,
+        "maxOppositeAnchorDrift": 0.012748496820157761,
+        "meanAlphaDifferenceCorrectAxis": 12.66897347174164,
+        "meanAlphaDifferenceOtherAxis": 52.55901576316801,
+        "unflippedSha256": "03b35c9a978a7840bb91a994ccec6ff67f297d3ec92eb9a281ac4bd6715a6376",
+        "flippedSha256": "f00f049b8b9f3dd26dab6d4223ca4ef4287d1b056cde72927eeede4753f98daf"
+      }
+    ],
+    "method": "Reference sample grid on a rotated asymmetric dragon. Each of the 289 points uses a 3×3 pixel average. Compare the flipped image against original coverage reflected on each local axis. Undo/redo restored exact canvas SHA-256 values."
+  },
+  "compactHitOwnership": {
+    "before": "After local-axis geometry was corrected, overlapping fixed-size targets still captured a neighbor's pointer at low zoom. At 25% the default crown measured 21.40 × 21.64 CSS pixels and only one of its eight resize centers received its own target. At Fit, the 120 × 40 preview-pixel selection measured 41.81 × 13.94 CSS pixels and four of its eight centers received their own target.",
+    "after": "A real pointer hit the correct center for all eight 27° mirrored grips on the crown at 25%, and all eight on 120 × 40 artwork at Fit. All sixteen drags retained their opposite anchor and restored the previous transform on Undo. In a 390-pixel touch viewport at 25%, the rotated artwork's eight resize grips and its rotation grip all received their physical centers. A captured touch edge drag cancelled cleanly, and its next completed drag changed width only and committed once."
+  }
+}

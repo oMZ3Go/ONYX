@@ -1,0 +1,106 @@
+.ds-page .ds-placement {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.ds-page .ds-placement-title {
+  margin: 0;
+}
+.ds-placement-title small {
+  color: var(--ds-muted);
+  font-size: var(--onyx-type-caption);
+}
+.ds-page .ds-placement-title h3 {
+  margin: 2px 0 0;
+  font-size: var(--onyx-type-panel-title);
+  line-height: 1.35;
+}
+.ds-placement-proof {
+  position: relative;
+  width: 100%;
+  height: clamp(75px, 14vh, 138px);
+  display: grid;
+  place-items: center;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  overflow: hidden;
+  border: 1px solid var(--ds-line);
+  border-radius: 9px;
+  background: repeating-conic-gradient(#98a3ab 0 25%, #86929c 0 50%) 50% / 14px 14px;
+  cursor: zoom-in;
+}
+.ds-page .ds-placement-proof > :is(img, svg) {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  padding: 7px;
+  object-fit: contain;
+}
+.ds-placement-proof > span {
+  position: absolute;
+  inset-inline-end: 5px;
+  inset-block-end: 5px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 6px;
+  color: var(--ds-text);
+  background: var(--ds-control);
+}
+.ds-placement-proof > span svg {
+  width: 17px;
+  height: 17px;
+}
+.ds-placement-actions {
+  display: grid;
+  gap: 7px;
+}
+.ds-placement-actions .ds-editor-side {
+  margin-block: 2px;
+}
+.ds-placement-side-name {
+  margin-inline-start: auto;
+  font-size: var(--onyx-type-caption);
+}
+.ds-panel-dialog .ds-placement {
+  grid-template-columns: minmax(0, 1fr) 58px;
+  gap: 6px 8px;
+}
+.ds-panel-dialog .ds-placement-title {
+  grid-row: 1;
+  grid-column: 1;
+}
+.ds-panel-dialog .ds-placement-proof {
+  grid-row: 1;
+  grid-column: 2;
+  height: 58px;
+}
+.ds-panel-dialog .ds-placement-proof > span {
+  width: 18px;
+  height: 18px;
+  inset-inline-end: 1px;
+  inset-block-end: 1px;
+}
+.ds-panel-dialog .ds-placement-proof > span svg {
+  width: 12px;
+  height: 12px;
+}
+.ds-panel-dialog .ds-placement > :is(.ds-placement-actions, dl, p) {
+  grid-column: 1/-1;
+}
+.ds-page .ds-placement dl {
+  margin: 0;
+}
+.ds-upload-inspect-name {
+  display: block;
+  max-width: 100%;
+  padding: 4px 0;
+  background: transparent;
+  color: var(--ds-text);
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.ds-upload-inspect-name:hover {
+  text-decoration: underline;
+}

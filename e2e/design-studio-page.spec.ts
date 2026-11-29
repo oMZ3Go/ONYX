@@ -1,10 +1,11 @@
-import { setStudioTheme } from "./studio-controls";
+import { clickExposedWorkspace, setStudioTheme } from "./studio-controls";
 import { mkdir } from "node:fs/promises";
 import { test, expect, type Page } from "./browser-test";
 import { studioImagesReady } from "./studio-images";
 import en from "../messages/en.json";
 import ar from "../messages/ar.json";
 import { fixtureStudioCatalog } from "../src/modules/design-studio/catalog/fixtures";
+import { gridSpacing } from "../src/modules/design-studio/grid";
 
 const dictionaries = { en, ar };
 const captures = ".cache/phase-03/motion";
@@ -286,7 +287,9 @@ for (const locale of ["ar", "en"] as const) {
     const gridSize = await page
       .locator(".ds-position-grid")
       .evaluate((el) => parseFloat(getComputedStyle(el).backgroundSize));
-    expect(gridSize).toBeCloseTo((32 * zoom) / 100);
+    expect(gridSize).toBeCloseTo(gridSpacing(zoom));
+    expect(gridSize).toBeGreaterThanOrEqual(20);
+    expect(gridSize).toBeLessThan(40);
     await page.setViewportSize({ width: 1920, height: 1080 });
     await expect
       .poll(async () =>
@@ -352,7 +355,16 @@ for (const locale of ["ar", "en"] as const) {
         await expect(closed).toHaveAttribute("inert", "");
       }
       await expect(page.locator(".ds-tool-content:visible")).toHaveCount(1);
-      await expect(page.locator(".ds-tool-content:visible")).toContainText(copy.deferred[section]);
+      if (section === "upload")
+        await expect(page.locator(".ds-tool-content:visible input[type=file]")).toHaveCount(1);
+      else if (section === "text")
+        await expect(page.locator(".ds-tool-content:visible .ds-text-add")).toBeEnabled();
+      else if (section === "shapes")
+        await expect(page.locator(".ds-tool-content:visible .ds-vector-add")).toBeEnabled();
+      else
+        await expect(page.locator(".ds-tool-content:visible")).toContainText(
+          copy.deferred[section],
+        );
       await expect.poll(() => page.locator(".ds-library").boundingBox()).toEqual(panelBefore);
       await contained(page);
     }
@@ -372,27 +384,31 @@ for (const locale of ["ar", "en"] as const) {
     expect(await page.evaluate(() => Object.keys(localStorage))).toHaveLength(0);
   });
 
-  test(`${locale}: viewport matrix, short screens, both modes and visual captures`, async ({
-    page,
-  }) => {
-    test.setTimeout(180000);
-    // 1800×1125 and 1152×720 represent the CSS space of a 1440×900 window at 80% / 125%.
-    // These are reflow checks, not claims of native browser-toolbar zoom testing.
-    const sizes = [
-      [320, 568],
-      [390, 844],
-      [768, 1024],
-      [1024, 768],
-      [1280, 600],
-      [1440, 900],
-      [1920, 1080],
-      [1024, 576],
-      [1800, 1125],
-      [1152, 720],
-    ];
-    await page.goto(`/${locale}/design-studio`);
-    for (const [width, height] of sizes) {
-      await page.setViewportSize({ width: width!, height: height! });
+  // Each case resizes the live Studio from the preceding viewport. Keeping the
+  // captures per size also bounds trace memory for the two locales and themes.
+  // 1800×1125 and 1152×720 exercise the CSS space of 1440×900 at 80% and 125%.
+  const sizes = [
+    [320, 568],
+    [390, 844],
+    [768, 1024],
+    [1024, 768],
+    [1280, 600],
+    [1440, 900],
+    [1920, 1080],
+    [1024, 576],
+    [1800, 1125],
+    [1152, 720],
+  ] as const;
+  for (const [index, [width, height]] of sizes.entries()) {
+    test(`${locale}: viewport matrix ${width}×${height}, both modes and visual captures`, async ({
+      page,
+    }) => {
+      test.setTimeout(90000);
+      const [previousWidth, previousHeight] = sizes[index - 1] ?? [1440, 1000];
+      await page.setViewportSize({ width: previousWidth, height: previousHeight });
+      await page.goto(`/${locale}/design-studio`);
+      await ready(page);
+      await page.setViewportSize({ width, height });
       await ready(page);
       for (const theme of ["dark", "light"] as const) {
         await setStudioTheme(page, theme);
@@ -470,8 +486,8 @@ for (const locale of ["ar", "en"] as const) {
           expect(b!.height).toBeGreaterThanOrEqual(43);
         }
       }
-    }
-  });
+    });
+  }
 
   test(`${locale}: section-scroll entry, localized studio route and centered home link`, async ({
     page,
@@ -486,7 +502,10 @@ for (const locale of ["ar", "en"] as const) {
     await expect(page).toHaveURL(new RegExp(`/${locale}/design-studio$`));
     const home = page.getByRole("link", { name: copy.backHome, exact: true });
     await expect(home).toHaveAttribute("href", `/${locale}`);
-    const box = await home.boundingBox();
+    const group = page.locator(".ds-header-workspace");
+    await expect(group.getByRole("link", { name: copy.backHome })).toHaveCount(1);
+    await expect(group.getByRole("button", { name: copy.arrangement.title })).toHaveCount(1);
+    const box = await group.boundingBox();
     expect(box!.x + box!.width / 2).toBeCloseTo(page.viewportSize()!.width / 2, 0);
     const other = locale === "ar" ? "en" : "ar";
     await page.locator(`.ds-header a[lang="${other}"]`).click();
@@ -611,8 +630,10 @@ for (const locale of ["en", "ar"] as const) {
     const copy = dictionaries[locale].designStudio;
     await page
       .locator(".ds-panel-toggles")
-      .getByRole("button", { name: copy.tools.text, exact: true })
+      .getByRole("button", { name: copy.tools.upload, exact: true })
       .click();
+    await expect(page.locator("#ds-tool-upload")).toHaveAttribute("aria-expanded", "true");
+    await page.locator("#ds-tool-text").click();
     await expect(page.locator("#ds-tool-text")).toHaveAttribute("aria-expanded", "true");
     await page.locator("#ds-tool-upload").click();
     await expect(page.locator("#ds-tool-upload")).toHaveAttribute("aria-expanded", "true");
@@ -636,7 +657,7 @@ for (const locale of ["en", "ar"] as const) {
     await page.keyboard.press("Escape");
     await expect(page.locator("#ds-toggle-inspector")).toBeFocused();
     await page.locator("#ds-toggle-library").click();
-    await page.locator(".ds-viewport").click({ position: { x: 4, y: 4 } });
+    await clickExposedWorkspace(page);
     await expect(page.locator("dialog[open]")).toHaveCount(0);
     await page.locator("#ds-toggle-library").click();
     await page.locator("dialog[open]").getByRole("button", { name: copy.closePanel }).click();

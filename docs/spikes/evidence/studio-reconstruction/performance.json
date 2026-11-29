@@ -1,0 +1,180 @@
+{
+  "date": "2026-11-29",
+  "scenario": {
+    "runtime": "Production Next.js, headless Chromium 156.0.8078.4, English, 1440 × 1000 CSS pixels, DPR 1, reduced motion",
+    "document": "Both views, two copies of the first catalog item, two bilingual text objects, two instances of one 110 × 85 local PNG, two Afterburn stickers, one ring and one star. All ten placements use the Front side.",
+    "interaction": "Open and close the sticker preview, zoom in one step, then drag the hand tool 16 times by (2, -1) CSS pixels. For each move, measure wall time from Playwright input dispatch through the second requestAnimationFrame in the page. Median uses the upper middle sample, p95 the largest of 16, matching the archived harness.",
+    "baseline": "../wrap-stickers-shapes/studio-comparison.json#/candidate",
+    "wrappingStressMeasurements": "wrapping/geometry-cost.json"
+  },
+  "javascriptBytes": {
+    "v3": {
+      "allRouteChunks": 13,
+      "raw": 1576599,
+      "gzip": 564320,
+      "coldStudioRequests": 9,
+      "coldStudioEncoded": 401633
+    },
+    "v4Final": {
+      "allRouteChunks": 13,
+      "raw": 1659699,
+      "gzip": 604215,
+      "coldStudioRequests": 10,
+      "coldStudioEncoded": 551589,
+      "populatedStudioRequests": 12,
+      "populatedStudioEncoded": 564588
+    },
+    "deltaAllRoutes": {
+      "raw": 83100,
+      "gzip": 39895
+    },
+    "v4EarlierBuildAtCatalogReady": {
+      "coldStudioRequests": 9,
+      "coldStudioEncoded": 441164
+    },
+    "method": "All-route gzip is the sum of separately compressed production .js chunks. Cold Studio uses Resource Timing encodedBodySize at the first visible catalog Add control. The earlier V4 build transferred nine completed chunks at that point. The final run already included the asynchronously loaded tenth chunk. The 12-chunk populated total includes later editor code. Different request completion counts limit direct comparisons of the cold samples."
+  },
+  "mixedScene": {
+    "v3Archived": {
+      "objects": 10,
+      "undoEntries": 10,
+      "fragmentHitRegions": 0,
+      "backingPixels": 146306,
+      "afterGcHeapKiB": {
+        "empty": 5227,
+        "populated": 9016
+      },
+      "canvasSizeWritesThroughSetup": 38,
+      "drawImageCallsThroughSetup": 49,
+      "vectorImageOrFetchRequests": 0,
+      "pan": {
+        "deltaCssPx": [32, -16],
+        "canvasSizeWrites": 0,
+        "drawImageCalls": 4,
+        "historyChanges": 0,
+        "inputToTwoFramesMs": {
+          "median": 57,
+          "p95": 73
+        }
+      },
+      "pageErrors": 0
+    },
+    "v4DuringFocusedBrowserSuite": {
+      "objects": 10,
+      "undoEntries": 10,
+      "fragmentHitRegions": 0,
+      "backingPixels": 121452,
+      "afterGcHeapKiB": {
+        "empty": 5119,
+        "populated": 9428
+      },
+      "canvasSizeWritesThroughSetup": 40,
+      "drawImageCallsThroughSetup": 61,
+      "vectorImageOrFetchRequests": 0,
+      "pan": {
+        "deltaCssPx": [32, -16],
+        "canvasSizeWrites": 0,
+        "drawImageCalls": 4,
+        "historyChanges": 0,
+        "requests": 0,
+        "inputToTwoFramesMs": {
+          "median": 101,
+          "p95": 137
+        }
+      },
+      "designFontRequests": {
+        "empty": 0,
+        "afterMixedText": 2
+      },
+      "pageErrors": 0,
+      "build": "fAudDbPAAi9sbxms-ua9B"
+    },
+    "v4FinalQuiet": {
+      "build": "zELPZKtVvVOBlWgc03fJL",
+      "objects": 10,
+      "undoEntries": 10,
+      "fragmentHitRegions": 0,
+      "backingPixels": 121452,
+      "afterGcHeapKiB": {
+        "empty": 5744,
+        "populated": 9347
+      },
+      "canvasSizeWritesThroughSetup": 46,
+      "drawImageCallsThroughSetup": 61,
+      "vectorImageOrFetchRequests": 0,
+      "pan": {
+        "deltaCssPx": [32, -16],
+        "canvasSizeWrites": 0,
+        "drawImageCalls": 4,
+        "historyChanges": 0,
+        "requests": 0,
+        "imageDecodeCalls": 0,
+        "inputToTwoFramesMs": {
+          "median": 84,
+          "p95": 92
+        }
+      },
+      "secondPanAfterImagesSettled": {
+        "panDelta": [32, -16],
+        "paintCalls": 4,
+        "canvasSizeWrites": 0,
+        "decodeCalls": 0,
+        "requests": 0,
+        "objects": 10,
+        "historyChange": 0,
+        "inputToTwoFramesMs": {
+          "median": 68,
+          "p95": 103
+        }
+      },
+      "designFontRequests": {
+        "empty": 0,
+        "afterMixedText": 2
+      },
+      "pageErrors": 0
+    }
+  },
+  "interpretation": [
+    "The Inter Latin and Noto Sans Arabic subsets loaded for the bilingual text. Browsing and placing the four vector instances triggered zero network requests.",
+    "On the corrected build both camera pans incurred zero network requests and zero explicit image decode() calls. The two original hoodie images each received one decode() call during the earlier concurrent build's post-zoom pan. These counters do not measure the browser's native decoder threads.",
+    "Centered objects produce zero opposite-side fragments in this scenario. The linked wrap study moves art across flank, sleeve, corner and large crossing poses.",
+    "Visible backing pixels sum active garment canvases. Canvas-size writes count changes to width or height. Heap is Chromium's collected JavaScript heap, excluding GPU and native decode memory.",
+    "The archived V3 run was collected separately. The earlier V4 run shared CPU with the focused suite. The corrected desktop and phone runs ran sequentially with ONYX browser suites paused. Both quiet V4 desktop timing samples were slower than the archive. Single-machine wall time includes automation, scheduling and display synchronization.",
+    "The throttled phone showed perceptible window-transition delays: the library took 539–864 ms to open over five measured cycles. No canvas resizing or additional network requests occurred during these cycles. Chromium CPU throttling simulates CPU pressure only. Physical low-memory phones, iOS GPU behavior, and native screen readers were not measured."
+  ],
+  "phone": {
+    "emulation": "touch + mobile viewport, Arabic RTL, normal motion, Chromium 4x CPU throttling",
+    "viewport": "390 × 844, DPR 2",
+    "procedure": "Five cycles opening the Design Library sheet and a vector preview, closing the preview with Escape, then closing the sheet by touch. Time from the page's pointerdown or keydown capture through the harness visibility checks, completion of finite subtree animations and next animation frame. Measurements include automation polling and browser scheduling.",
+    "firstLibraryOpenMs": 476,
+    "repeatedTransitionMs": {
+      "sheetOpenMs": {
+        "median": 668,
+        "range": [539, 864]
+      },
+      "previewOpenMs": {
+        "median": 490,
+        "range": [458, 628]
+      },
+      "previewCloseMs": {
+        "median": 279,
+        "range": [233, 335]
+      },
+      "sheetCloseMs": {
+        "median": 658,
+        "range": [590, 810]
+      }
+    },
+    "additionalNetworkRequests": 0,
+    "backingSizeWrites": 0,
+    "horizontalOverflowPx": 0,
+    "activeBackingPixels": 256328,
+    "undoEntries": 0,
+    "backdropFilter": "none",
+    "afterGcHeapKiB": {
+      "empty": 6356,
+      "afterRepeatedWindows": 8598
+    },
+    "pageErrors": 0
+  }
+}

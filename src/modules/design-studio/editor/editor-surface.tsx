@@ -1,23 +1,63 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type PointerEvent,
+} from "react";
 import { Stage, Layer, Image as KonvaImage } from "react-konva";
 import type Konva from "konva";
 import type { DesignObject, Transform } from "./document";
 import type { Editor } from "./use-editor";
 import type { LocalizedStudioProps, Side } from "../types";
-import { clientToPreview } from "./coordinates";
-import { angle, bounds } from "./controller";
+import { clientToPreview, apply, objectToDocument } from "./coordinates";
+import { StudioIcon } from "../components/studio-icon";
+import {
+  magneticMove,
+  garmentCenter,
+  noSnapLines,
+  registerGrid,
+  type GridRegistration,
+  type SnapLines,
+} from "../grid";
+import { angle } from "./controller";
+import { needsViewportPaint } from "./paint-extent";
+import {
+  selectionFrame,
+  handleDirections,
+  resizeSelection,
+  resizeCursor,
+  resizeHandles,
+  rotationHandleOffset,
+  type ResizeHandle,
+} from "./resize";
 import { resolveCatalogSource } from "./catalog-assets";
 import { decodeOriginal } from "./decoded-image";
+import { TextPaint, useSurfaceFonts } from "./text-paint";
+import { VectorPaint } from "./vector-paint";
+import { dragShapeHandle, shapeHandles, type ShapeHandle } from "./shape-handles";
+import { vectorName } from "./vector-catalog";
+import { NativeTextEditor } from "./native-text-editor";
+import { hasSeamRegistration, seamScene } from "./seam-mapping";
+import { decorationMask, SurfaceHits } from "./decoration-surface";
+import { FragmentHits } from "./seam-controls";
+import { ProjectedFragment, SourceRemainder } from "./seam-paint";
 import { renderPixelRatio } from "./render-quality";
+import type { artworkViewport } from "../viewport";
 
 export interface SurfaceProps extends LocalizedStudioProps {
+  resizingColumns?: boolean;
+  snapStep?: number;
+  smartAlignment?: boolean;
   editor: Editor;
   side: Side;
   interactive: boolean;
   zoom: number;
   maskSrc: string;
+  viewportFrame?: ReturnType<typeof artworkViewport>;
 }
 function Artwork({
   object,
@@ -25,18 +65,25 @@ function Artwork({
   transform,
   onError,
 }: {
-  object: DesignObject;
+  object: Extract<DesignObject, { kind: "artwork" | "image" }>;
   editor: Editor;
   transform: Transform;
   onError: () => void;
 }) {
   const [image, setImage] = useState<HTMLImageElement>();
-  const asset = object.kind !== "text" ? editor.state.project.assets[object.assetId] : undefined;
-  const src = asset ? resolveCatalogSource(asset) : undefined;
+  const asset = editor.state.project.assets[object.assetId];
+  const src =
+    asset?.source.kind === "local"
+      ? editor.controller.uploads.resolve(asset.id)?.url
+      : asset && resolveCatalogSource(asset);
+  const assetId = asset?.id;
   const sourceWidth = asset?.pixels?.width,
     sourceHeight = asset?.pixels?.height;
   useEffect(() => {
-    if (!src) return;
+    if (!src) {
+      if (assetId) onError();
+      return;
+    }
     let active = true;
     void decodeOriginal(src)
       .then((img) => {
@@ -51,10 +98,11 @@ function Artwork({
     return () => {
       active = false;
     };
-  }, [src, sourceWidth, sourceHeight, onError]);
+  }, [src, sourceWidth, sourceHeight, onError, assetId]);
   return (
     <KonvaImage
       image={image}
+      crop={object.kind === "image" ? object.crop : undefined}
       x={transform.centerX}
       y={transform.centerY}
       width={transform.width}
@@ -72,16 +120,23 @@ function Artwork({
 
 export default function EditorSurface({
   editor,
+  resizingColumns = false,
   side,
   interactive,
+  snapStep,
+  smartAlignment,
   zoom,
   maskSrc,
+  viewportFrame,
   copy,
   locale,
 }: SurfaceProps) {
   const { state, controller } = editor,
     doc = state.project.sides[side];
+  const center = garmentCenter(side, doc.space);
   const host = useRef<HTMLDivElement>(null);
+  const lastTextPress = useRef<{ id: string; time: number; x: number; y: number } | null>(null);
+  const fonts = useSurfaceFonts(state.project);
   const suppressClick = useRef(false);
   const layer = useRef<Konva.Layer>(null);
   const [dpr, setDpr] = useState(() => window.devicePixelRatio || 1);
@@ -91,19 +146,39 @@ export default function EditorSurface({
   const gesture = useRef<{
     id: number;
     pointer: number;
+    startedAt: number;
     start: { x: number; y: number };
     before: Readonly<Record<string, Transform>>;
-    box: ReturnType<typeof bounds>;
-    operation: string;
+    box: ReturnType<typeof selectionFrame>;
+    operation: "move" | "rotate" | ResizeHandle | ShapeHandle;
     rect: DOMRect;
+    grid?: GridRegistration;
+    lines: SnapLines;
   } | null>(null);
   const frame = useRef(0),
-    sample = useRef<{ x: number; y: number } | null>(null);
+    sample = useRef<{ x: number; y: number; bypass: boolean } | null>(null);
+  useEffect(() => {
+    const element = host.current!;
+    const claimArtworkMove = (event: TouchEvent) => {
+      // Chromium can consume the next button tap as a fling stop after an unclaimed drag.
+      const active = gesture.current;
+      if (
+        event.cancelable &&
+        event.touches.length === 1 &&
+        active &&
+        controller.getGesture()?.id === active.id
+      )
+        event.preventDefault();
+    };
+    element.addEventListener("touchmove", claimArtworkMove, { passive: false });
+    return () => element.removeEventListener("touchmove", claimArtworkMove);
+  }, [controller]);
   useEffect(() => {
     const observer = new ResizeObserver(([entry]) => {
       if (entry) {
         controller.cancel();
-        setSize({ width: entry.contentRect.width, height: entry.contentRect.height });
+        const { width, height } = entry.contentRect;
+        setSize({ width, height });
       }
     });
     observer.observe(host.current!);
@@ -127,29 +202,114 @@ export default function EditorSurface({
     update();
     return () => query.removeEventListener("change", update);
   }, []);
-  const pixelRatio = renderPixelRatio(size.width, size.height, dpr, zoom);
+  const transforms = (object: DesignObject) =>
+    side === state.activeSide ? (state.transient[object.id] ?? object.transform) : object.transform;
+  const paint = (object: DesignObject, transform: Transform) => {
+    if (object.kind === "sticker" || object.kind === "shape")
+      return (
+        <VectorPaint
+          key={object.id}
+          object={state.vectorPreview?.id === object.id ? state.vectorPreview : object}
+          transform={transform}
+        />
+      );
+    if (object.kind !== "text")
+      return (
+        <Artwork
+          key={object.id}
+          object={object}
+          transform={transform}
+          editor={editor}
+          onError={onError}
+        />
+      );
+    const text = state.transientText[object.id] ?? object;
+    return fonts.ready(text) ? (
+      <TextPaint
+        key={object.id}
+        object={text}
+        transform={transform}
+        appearance={state.textAppearance?.id === object.id ? state.textAppearance : undefined}
+      />
+    ) : null;
+  };
+  const editing =
+    state.editingText?.side === side ? doc.objectsById[state.editingText.id] : undefined;
+  // A mask toggle must not move the sampling grid or change the backing density.
+  // Art wholly in its native plane uses the compact garment bitmap in both modes.
+  // Extending beyond that plane uses the same bounded screen bitmap in both modes.
+  const overflow = needsViewportPaint(doc, side === state.activeSide ? state.transient : undefined);
+  const expanded = overflow ? viewportFrame : undefined;
+  const registered = hasSeamRegistration(state.project);
+  const mask = registered ? decorationMask(side, maskSrc) : maskSrc;
+  // Fix the compact coordinate system to the document. Remembering the first
+  // measured host size introduces slightly different X/Y sampling after a
+  // panel resize or remount because CSS rounds each physical axis separately.
+  // Bound the bootstrap canvas as well, before Konva receives its fit density.
+  const compactUnits = Math.min(1, 512 / Math.max(doc.space.width, doc.space.height));
+  const stageWidth = expanded?.width ?? doc.space.width * compactUnits;
+  const stageHeight = expanded?.height ?? doc.space.height * compactUnits;
+  // The expanded stage draws in screen CSS pixels so zooming out never allocates
+  // a canvas larger than the viewport. Its origin still follows this garment side.
+  const stageScale = expanded ? zoom / 100 : 1;
+  const pixelRatio = expanded
+    ? renderPixelRatio(stageWidth, stageHeight, dpr, 100)
+    : renderPixelRatio(stageWidth, stageHeight, dpr * (size.width / stageWidth), zoom);
+  const deferDensity = resizingColumns && !expanded;
+  const settlingColumn = useRef(false);
   useLayoutEffect(() => {
     const current = layer.current;
     if (!current) return;
-    current.getCanvas().setPixelRatio(pixelRatio);
+    const canvas = current.getCanvas();
+    const refresh = () => {
+      // Konva reallocates the bitmap even for a previously assigned density.
+      if (canvas.getPixelRatio() !== pixelRatio) canvas.setPixelRatio(pixelRatio);
+      current.draw();
+    };
     const smooth = () => {
       current.getContext().imageSmoothingEnabled = true;
       current.getContext().imageSmoothingQuality = "high";
     };
     current.on("beforeDraw.onyx-quality", smooth);
-    current.draw();
+    let frame = 0;
+    if (deferDensity) settlingColumn.current = true;
+    else if (settlingColumn.current) {
+      // The grid's final fit arrives through ResizeObserver. Coalesce its
+      // release sample with pointer-up before replacing the bitmap once.
+      frame = requestAnimationFrame(() => {
+        frame = requestAnimationFrame(() => {
+          settlingColumn.current = false;
+          refresh();
+        });
+      });
+    } else refresh();
     return () => {
+      cancelAnimationFrame(frame);
       current.off("beforeDraw.onyx-quality", smooth);
     };
-  }, [pixelRatio, size.width, size.height]);
-  const transforms = (object: DesignObject) =>
-    side === state.activeSide ? (state.transient[object.id] ?? object.transform) : object.transform;
+  }, [pixelRatio, stageWidth, stageHeight, deferDensity]);
+  const unmaskedX = expanded?.originX,
+    unmaskedY = expanded?.originY;
+  // React commits the garment and the viewport-sized canvas offset together.
+  // Flush Konva's new origin before that frame is painted, instead of on the next frame.
+  useLayoutEffect(() => {
+    if (unmaskedX !== undefined && unmaskedY !== undefined) layer.current?.draw();
+  }, [unmaskedX, unmaskedY]);
+  const { incoming, outgoing } = seamScene(state.project, side, state.transient);
   const selected = state.selection[side]
     .map((id) => doc.objectsById[id]!)
     .filter((o) => o?.visible && !o.locked);
-  const box = selected.length ? bounds(selected.map(transforms)) : null;
+  const box = selected.length ? selectionFrame(selected.map(transforms)) : null;
   const scaleX = size.width / doc.space.width,
     scaleY = size.height / doc.space.height;
+  const selectedShape =
+    state.selection[side].length === 1 && selected[0]?.kind === "shape" ? selected[0] : undefined;
+  const liveShape =
+    selectedShape &&
+    state.vectorPreview?.id === selectedShape.id &&
+    state.vectorPreview.kind === "shape"
+      ? state.vectorPreview
+      : selectedShape;
   const flush = () => {
     cancelAnimationFrame(frame.current);
     frame.current = 0;
@@ -160,45 +320,67 @@ export default function EditorSurface({
     const p = clientToPreview(point, g.rect, doc.space),
       dx = p.x - g.start.x,
       dy = p.y - g.start.y;
+    if (typeof g.operation === "object") {
+      if (selectedShape)
+        controller.previewShape(selectedShape.id, {
+          geometry: dragShapeHandle(selectedShape.geometry, g.operation, { x: dx, y: dy }),
+        });
+      return;
+    }
+    if (dx === 0 && dy === 0) {
+      g.lines = noSnapLines;
+      host.current?.removeAttribute("data-snap-x");
+      host.current?.removeAttribute("data-snap-y");
+      host.current?.removeAttribute("data-smart-x");
+      host.current?.removeAttribute("data-smart-y");
+      controller.preview(g.before, g.id);
+      return;
+    }
+    if (g.operation !== "rotate" && g.operation !== "move") {
+      controller.preview(resizeSelection(g.before, g.box, g.operation, { x: dx, y: dy }), g.id);
+      return;
+    }
+    let delta = { x: dx, y: dy };
+    if (g.operation === "move") {
+      if (g.grid && !point.bypass) {
+        const snapped = magneticMove(
+          { x: g.box.centerX, y: g.box.centerY },
+          delta,
+          g.grid,
+          g.lines,
+          { grid: Boolean(snapStep), garment: smartAlignment ? center : undefined },
+        );
+        g.lines = snapped.lines;
+        delta = snapped.delta;
+      } else g.lines = noSnapLines;
+      host.current?.toggleAttribute("data-snap-x", g.lines.x !== null);
+      host.current?.toggleAttribute("data-snap-y", g.lines.y !== null);
+      host.current?.toggleAttribute(
+        "data-smart-x",
+        smartAlignment === true && g.lines.x === center.x,
+      );
+      host.current?.toggleAttribute(
+        "data-smart-y",
+        smartAlignment === true && g.lines.y === center.y,
+      );
+    }
     const rotation =
       Math.atan2(p.y - g.box.centerY, p.x - g.box.centerX) -
       Math.atan2(g.start.y - g.box.centerY, g.start.x - g.box.centerX);
-    const anchor = {
-      x: g.operation.includes("w") ? g.box.right : g.box.left,
-      y: g.operation.includes("n") ? g.box.bottom : g.box.top,
-    };
-    const a = { x: g.start.x - anchor.x, y: g.start.y - anchor.y },
-      b = { x: p.x - anchor.x, y: p.y - anchor.y };
-    const factor = Math.max(
-      0.02,
-      Math.min(50, (a.x * b.x + a.y * b.y) / Math.max(1, a.x * a.x + a.y * a.y)),
-    );
     controller.preview(
       Object.fromEntries(
         Object.entries(g.before).map(([id, t]) => {
           if (g.operation === "move")
-            return [id, { ...t, centerX: t.centerX + dx, centerY: t.centerY + dy }];
-          if (g.operation === "rotate") {
-            const x = t.centerX - g.box.centerX,
-              y = t.centerY - g.box.centerY;
-            return [
-              id,
-              {
-                ...t,
-                centerX: g.box.centerX + x * Math.cos(rotation) - y * Math.sin(rotation),
-                centerY: g.box.centerY + x * Math.sin(rotation) + y * Math.cos(rotation),
-                rotationDeg: angle(t.rotationDeg + (rotation * 180) / Math.PI),
-              },
-            ];
-          }
+            return [id, { ...t, centerX: t.centerX + delta.x, centerY: t.centerY + delta.y }];
+          const x = t.centerX - g.box.centerX,
+            y = t.centerY - g.box.centerY;
           return [
             id,
             {
               ...t,
-              centerX: anchor.x + (t.centerX - anchor.x) * factor,
-              centerY: anchor.y + (t.centerY - anchor.y) * factor,
-              width: t.width * factor,
-              height: t.height * factor,
+              centerX: g.box.centerX + x * Math.cos(rotation) - y * Math.sin(rotation),
+              centerY: g.box.centerY + x * Math.sin(rotation) + y * Math.cos(rotation),
+              rotationDeg: angle(t.rotationDeg + (rotation * 180) / Math.PI),
             },
           ];
         }),
@@ -206,8 +388,27 @@ export default function EditorSurface({
       g.id,
     );
   };
-  const start = (event: PointerEvent, id?: string, operation = "move") => {
+  const start = (
+    event: PointerEvent,
+    id?: string,
+    operation: "move" | "rotate" | ResizeHandle | ShapeHandle = "move",
+  ) => {
     if (!interactive || event.button !== 0) return;
+    if (id && doc.objectsById[id]?.kind === "text" && !event.shiftKey) {
+      const previous = lastTextPress.current;
+      lastTextPress.current = { id, time: event.timeStamp, x: event.clientX, y: event.clientY };
+      if (
+        previous?.id === id &&
+        event.timeStamp - previous.time < 400 &&
+        Math.hypot(event.clientX - previous.x, event.clientY - previous.y) < 7
+      ) {
+        lastTextPress.current = null;
+        event.preventDefault();
+        event.stopPropagation();
+        controller.beginTextEdit(id);
+        return;
+      }
+    } else lastTextPress.current = null;
     if (id) {
       if (event.shiftKey) {
         controller.select(side, [id], true);
@@ -216,30 +417,56 @@ export default function EditorSurface({
       if (!state.selection[side].includes(id)) controller.select(side, [id]);
       else controller.setSide(side);
     } else controller.setSide(side);
-    if (!controller.begin()) return;
+    if (!controller.begin(typeof operation === "object" ? selectedShape?.id : undefined)) return;
+    host.current?.removeAttribute("data-snap-x");
+    host.current?.removeAttribute("data-snap-y");
+    host.current?.removeAttribute("data-smart-x");
+    host.current?.removeAttribute("data-smart-y");
     event.preventDefault();
     host.current!.focus({ preventScroll: true });
+    cancelAnimationFrame(frame.current);
+    frame.current = 0;
+    sample.current = null;
     const before = controller.getGesture()!.before,
       rect = host.current!.getBoundingClientRect();
     gesture.current = {
       id: controller.getGesture()!.id,
       pointer: event.pointerId,
+      startedAt: event.timeStamp,
       start: clientToPreview({ x: event.clientX, y: event.clientY }, rect, doc.space),
       before,
-      box: bounds(Object.values(before)),
+      box: !id && box ? box : selectionFrame(Object.values(before)),
       operation,
       rect,
+      grid:
+        (snapStep || smartAlignment) && operation === "move"
+          ? registerGrid(
+              rect,
+              host.current!.closest(".ds-layout")!.getBoundingClientRect(),
+              doc.space,
+              snapStep ?? 1,
+            )
+          : undefined,
+      lines: noSnapLines,
     };
     host.current!.setPointerCapture(event.pointerId);
   };
-  const cancel = () => {
-    const id = gesture.current?.id;
-    if (gesture.current) suppressClick.current = true;
+  const pointerGesture = (event: PointerEvent) => {
+    const active = gesture.current;
+    // A mouse or pen can reuse its pointer ID after cancellation.
+    return active?.pointer === event.pointerId && event.timeStamp >= active.startedAt
+      ? active
+      : null;
+  };
+  const cancel = (event: PointerEvent) => {
+    const active = pointerGesture(event);
+    if (!active) return;
+    suppressClick.current = true;
     gesture.current = null;
     sample.current = null;
     cancelAnimationFrame(frame.current);
     frame.current = 0;
-    if (id === controller.getGesture()?.id) controller.cancel();
+    if (active.id === controller.getGesture()?.id) controller.cancel();
   };
   return (
     <div
@@ -253,6 +480,13 @@ export default function EditorSurface({
       data-revision={state.project.revision}
       data-selected={state.selection[side].join(",")}
       data-interactive={interactive}
+      data-transforming={
+        (smartAlignment || snapStep) &&
+        side === state.activeSide &&
+        Object.keys(state.transient).length > 0
+          ? true
+          : undefined
+      }
       onPointerDown={() => {
         suppressClick.current = false;
       }}
@@ -264,123 +498,286 @@ export default function EditorSurface({
         if (event.target === event.currentTarget && interactive) controller.select(side, []);
       }}
       onPointerMove={(event) => {
-        if (gesture.current?.pointer !== event.pointerId) return;
-        sample.current = { x: event.clientX, y: event.clientY };
+        if (!pointerGesture(event)) return;
+        sample.current = { x: event.clientX, y: event.clientY, bypass: event.altKey };
         if (!frame.current) frame.current = requestAnimationFrame(flush);
       }}
       onPointerUp={(event) => {
-        if (gesture.current?.pointer !== event.pointerId) return;
-        sample.current = { x: event.clientX, y: event.clientY };
+        const active = pointerGesture(event);
+        if (!active) return;
+        sample.current = { x: event.clientX, y: event.clientY, bypass: event.altKey };
         flush();
         suppressClick.current = true;
-        const id = gesture.current.id;
         gesture.current = null;
-        controller.finish(id);
+        controller.finish(active.id);
         if (host.current?.hasPointerCapture(event.pointerId))
           host.current.releasePointerCapture(event.pointerId);
       }}
       onPointerCancel={cancel}
-      onLostPointerCapture={() => {
-        if (gesture.current) cancel();
+      onLostPointerCapture={(event) => {
+        if (
+          event.target === event.currentTarget &&
+          !event.currentTarget.hasPointerCapture(event.pointerId)
+        )
+          cancel(event);
       }}
     >
       <div
         className="ds-artwork-render"
         aria-hidden="true"
-        style={
-          state.clipGarment
-            ? {
-                maskImage: `url("${maskSrc}")`,
-                WebkitMaskImage: `url("${maskSrc}")`,
-                maskMode: "alpha",
-                maskSize: "100% 100%",
-                maskRepeat: "no-repeat",
-              }
-            : undefined
-        }
+        data-compact-plane={!expanded}
+        data-mask-active={state.clipGarment}
+        style={{
+          ...(expanded && {
+            left: -expanded.originX / stageScale,
+            top: -expanded.originY / stageScale,
+            width: stageWidth,
+            height: stageHeight,
+            transformOrigin: "top left",
+            transform: `scale(${1 / stageScale})`,
+          }),
+          maskImage: state.clipGarment ? `url("${mask}")` : "linear-gradient(white, white)",
+          maskMode: "alpha",
+          maskSize:
+            expanded && state.clipGarment
+              ? `${size.width * stageScale}px ${size.height * stageScale}px`
+              : "100% 100%",
+          maskPosition:
+            expanded && state.clipGarment ? `${expanded.originX}px ${expanded.originY}px` : "0 0",
+          maskRepeat: "no-repeat",
+        }}
       >
         {size.width > 0 && (
           <Stage
-            width={size.width}
-            height={size.height}
-            scaleX={scaleX}
-            scaleY={scaleY}
+            width={stageWidth}
+            height={stageHeight}
+            x={expanded?.originX ?? 0}
+            y={expanded?.originY ?? 0}
+            scaleX={expanded ? scaleX * stageScale : stageWidth / doc.space.width}
+            scaleY={expanded ? scaleY * stageScale : stageHeight / doc.space.height}
             listening={false}
           >
             <Layer ref={layer} listening={false} imageSmoothingEnabled>
+              {incoming.map((part) => (
+                <ProjectedFragment key={part.object.id + part.sourceEdge} part={part}>
+                  {paint(part.object, part.transform)}
+                </ProjectedFragment>
+              ))}
               {doc.layerOrder.map((id) => {
                 const object = doc.objectsById[id]!;
-                return object.visible ? (
-                  <Artwork
-                    key={id}
-                    object={object}
-                    transform={transforms(object)}
-                    editor={editor}
-                    onError={onError}
-                  />
-                ) : null;
+                if (!object.visible) return null;
+                const artwork = paint(object, transforms(object));
+                const parts = outgoing.get(id);
+                return parts ? (
+                  <SourceRemainder key={id} parts={parts}>
+                    {artwork}
+                  </SourceRemainder>
+                ) : (
+                  artwork
+                );
               })}
             </Layer>
           </Stage>
         )}
       </div>
-      {interactive &&
-        doc.layerOrder.map((id) => {
-          const object = doc.objectsById[id]!,
-            t = transforms(object);
-          if (!object.visible || object.locked) return null;
-          const name =
-            copy.editor.select +
-            ": " +
-            (object.kind === "artwork"
-              ? (editor.catalog.artworks.find((a) => a.id === object.artwork.id)?.name[locale] ??
-                object.name)
-              : object.name);
-          return (
-            <button
-              key={id}
-              type="button"
-              className="ds-object-hit"
-              aria-label={name}
-              aria-pressed={state.selection[side].includes(id)}
-              data-object-id={id}
-              data-transform={JSON.stringify(object.transform)}
-              style={{
-                left: `${(t.centerX / doc.space.width) * 100}%`,
-                top: `${(t.centerY / doc.space.height) * 100}%`,
-                width: t.width * scaleX,
-                height: t.height * scaleY,
-                transform: `translate(-50%, -50%) rotate(${t.rotationDeg}deg)`,
-              }}
-              onPointerDown={(event) => start(event, id)}
-              onClick={(event) => {
-                if (event.detail === 0) controller.select(side, [id], event.shiftKey);
-              }}
-            />
-          );
-        })}
+      <SurfaceHits side={side} clipped={registered && state.clipGarment}>
+        {interactive && (
+          <FragmentHits parts={incoming} side={side} editor={editor} copy={copy} locale={locale} />
+        )}
+        {interactive &&
+          doc.layerOrder.map((id) => {
+            const object = doc.objectsById[id]!,
+              t = transforms(object);
+            if (!object.visible || object.locked) return null;
+            const name =
+              copy.editor.select +
+              ": " +
+              (object.kind === "artwork"
+                ? (editor.catalog.artworks.find((a) => a.id === object.artwork.id)?.name[locale] ??
+                  object.name)
+                : object.kind === "shape" || object.kind === "sticker"
+                  ? vectorName(object, locale)
+                  : object.name);
+            return (
+              <button
+                key={id}
+                type="button"
+                className="ds-object-hit"
+                aria-label={name}
+                aria-pressed={state.selection[side].includes(id)}
+                data-object-id={id}
+                data-transform={JSON.stringify(object.transform)}
+                style={{
+                  left: `${(t.centerX / doc.space.width) * 100}%`,
+                  top: `${(t.centerY / doc.space.height) * 100}%`,
+                  width: t.width * scaleX,
+                  height: t.height * scaleY,
+                  transform: `translate(-50%, -50%) rotate(${t.rotationDeg}deg)`,
+                }}
+                onPointerDown={(event) => start(event, id)}
+                onClick={(event) => {
+                  if (event.detail === 0) controller.select(side, [id], event.shiftKey);
+                }}
+              />
+            );
+          })}
+      </SurfaceHits>
       {interactive && box && state.activeSide === side && (
         <div
+          key={selected.map((object) => object.id).join(",")}
           className="ds-selection-box"
-          style={{
-            left: box.left * scaleX,
-            top: box.top * scaleY,
-            width: box.width * scaleX,
-            height: box.height * scaleY,
-          }}
+          style={
+            {
+              "--ds-handle-unit": `${100 / zoom}px`,
+              "--ds-rotation-offset": `${(-rotationHandleOffset * 100) / zoom}px`,
+              "--ds-frame-width": `${box.width * scaleX}px`,
+              "--ds-frame-height": `${box.height * scaleY}px`,
+              left: box.centerX * scaleX,
+              top: box.centerY * scaleY,
+              width: "var(--ds-frame-width)",
+              height: "var(--ds-frame-height)",
+              transform: `translate(-50%, -50%) rotate(${box.rotationDeg}deg)`,
+            } as CSSProperties
+          }
         >
-          {(["nw", "ne", "sw", "se", "rotate"] as const).map((handle) => (
-            <button
-              key={handle}
-              className="ds-transform-handle"
-              data-handle={handle}
-              type="button"
-              tabIndex={-1}
-              aria-label={handle === "rotate" ? copy.editor.rotate : copy.editor.resize}
-              style={{ width: (24 * 100) / zoom, height: (24 * 100) / zoom }}
-              onPointerDown={(event) => start(event, undefined, handle)}
-            />
-          ))}
+          {([...resizeHandles, "rotate"] as const)
+            .filter((handle) => handle === "rotate" || box.independent || handle.length === 2)
+            .map((handle) => (
+              <button
+                key={handle}
+                className="ds-transform-handle"
+                data-handle={handle}
+                type="button"
+                tabIndex={-1}
+                aria-label={handle === "rotate" ? copy.editor.rotate : copy.editor.handles[handle]}
+                style={
+                  handle === "rotate"
+                    ? undefined
+                    : {
+                        left: `${(handleDirections[handle][0] + 1) * 50}%`,
+                        top: `${(handleDirections[handle][1] + 1) * 50}%`,
+                        cursor: resizeCursor(handle, box.rotationDeg),
+                      }
+                }
+                onPointerDown={(event) => start(event, undefined, handle)}
+              />
+            ))}
+          {liveShape &&
+            shapeHandles(
+              liveShape,
+              (box.width * scaleX * zoom) / 100,
+              (box.height * scaleY * zoom) / 100,
+            ).map((handle) => {
+              const label =
+                handle.property === "radius" &&
+                "corners" in liveShape.geometry &&
+                liveShape.geometry.corners
+                  ? copy.vectors.cornerNames[handle.corner]!
+                  : copy.vectors[handle.property];
+              return (
+                <span
+                  key={handle.property + handle.corner}
+                  className="ds-geometry-anchor"
+                  style={
+                    {
+                      left: `${handle.position.x * 100}%`,
+                      top: `${handle.position.y * 100}%`,
+                      "--ds-grip-x": handle.inset.x,
+                      "--ds-grip-y": handle.inset.y,
+                      "--ds-leader-length": Math.hypot(handle.inset.x, handle.inset.y),
+                      "--ds-leader-angle": `${Math.atan2(handle.inset.y, handle.inset.x)}rad`,
+                    } as CSSProperties
+                  }
+                >
+                  <button
+                    type="button"
+                    className="ds-transform-handle ds-geometry-handle"
+                    tabIndex={-1}
+                    data-geometry={handle.property}
+                    data-corner={handle.corner}
+                    aria-label={label}
+                    title={label}
+                    onPointerDown={(event) => start(event, undefined, handle)}
+                  />
+                </span>
+              );
+            })}
+        </div>
+      )}
+      {smartAlignment && interactive && side === state.activeSide && (
+        <>
+          <i
+            aria-hidden="true"
+            className="ds-center-guide ds-center-guide-x"
+            style={{ left: center.x * scaleX, width: 100 / zoom }}
+          />
+          <i
+            aria-hidden="true"
+            className="ds-center-guide ds-center-guide-y"
+            style={{ top: center.y * scaleY, height: 100 / zoom }}
+          />
+        </>
+      )}
+      {box && snapStep && interactive && side === state.activeSide && (
+        <i
+          aria-hidden="true"
+          className="ds-snap-marker"
+          style={{
+            left: box.centerX * scaleX,
+            top: box.centerY * scaleY,
+            transform: `translate(-50%,-50%) scale(${100 / zoom})`,
+          }}
+        />
+      )}
+      {interactive &&
+        side === state.activeSide &&
+        state.selection[side].map((id) => {
+          const object = doc.objectsById[id];
+          if (!object?.visible || !object.seamWrap) return null;
+          const t = transforms(object);
+          const p = apply(objectToDocument({ ...t, flipX: false, flipY: false }), {
+            x: 0.28,
+            y: -0.5,
+          });
+          return (
+            <span
+              key={id}
+              className="ds-selected-wrap"
+              role="img"
+              title={copy.seams.enabled}
+              aria-label={copy.seams.enabled}
+              data-wrap-source={id}
+              style={{
+                left: p.x * scaleX,
+                top: p.y * scaleY,
+                transform: "scale(" + 100 / zoom + ") translate(-50%,-125%)",
+              }}
+            >
+              <StudioIcon name="seamWrap" />
+            </span>
+          );
+        })}
+      {interactive && editing?.kind === "text" && (
+        <NativeTextEditor
+          key={"editing-" + editing.id}
+          host={host}
+          object={editing}
+          editor={editor}
+          copy={copy}
+          locale={locale}
+        />
+      )}
+      {fonts.error && interactive && (
+        <div className="ds-render-error ds-font-error" role="alert">
+          {copy.textEditing.fontError}{" "}
+          <button type="button" onClick={fonts.retry}>
+            {copy.textEditing.retry}
+          </button>
+        </div>
+      )}
+      {fonts.layoutError && interactive && (
+        <div className="ds-render-error ds-text-layout-error" role="alert">
+          {copy.textEditing.layoutError}
         </div>
       )}
       {failed && (

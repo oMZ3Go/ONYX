@@ -199,3 +199,31 @@ for (const width of [390, 1440]) {
     });
   }
 }
+
+test("English hero preserves its two lines while the interface font loads", async ({ page }) => {
+  await page.setViewportSize({ width: 1100, height: 900 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  let resumeFont!: () => void;
+  const hold = new Promise<void>((resolve) => (resumeFont = resolve));
+  let requested = false;
+  await page.route(/\/dm[_-]sans[^/]*\.woff2$/, async (route) => {
+    requested = true;
+    await hold;
+    await route.continue();
+  });
+  try {
+    await page.goto("/en", { waitUntil: "domcontentloaded" });
+    await expect.poll(() => requested).toBe(true);
+    const paragraph = page.locator(".hero-description");
+    const lineCount = () =>
+      paragraph.evaluate(
+        (el) => el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight),
+      );
+    await expect.poll(lineCount).toBeCloseTo(2, 2);
+    resumeFont();
+    await page.evaluate(() => document.fonts.ready);
+    await expect.poll(lineCount).toBeCloseTo(2, 2);
+  } finally {
+    resumeFont();
+  }
+});

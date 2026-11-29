@@ -1,0 +1,421 @@
+{
+  "date": "2026-11-26",
+  "method": "Original 8-bit alpha checks in native PNG coordinates. Chromium final screen RGB compares the same scene with the artwork hidden, masked, unmasked and restored. Ordinary interior and exterior samples exclude curved antialiased boundaries. The text flank reference measures source and destination alpha edges from the original PNGs independently of the projection table.",
+  "registration": {
+    "front": {
+      "native": [1774, 887],
+      "webp": [1600, 800],
+      "originalSHA256": "8941eb1c20963453aeb4df94eade6be4a0da372231e4e2b06455e2b555fe5f3b",
+      "maskSHA256": "ca9290187d8ea2e689eb9df9c7b4ec9f57c7ed7b4625ec976d1bcfd16f5fe6ee",
+      "maskBytes": 49435,
+      "modePhotoAlpha": 253,
+      "modePhotoCount": 615236,
+      "opaqueMaskSamples": 646373,
+      "partialMaskSamples": 19853,
+      "bodyAndSleeveThresholdCrossings": 3561,
+      "maxNativeEdgeAlphaDifference": 2
+    },
+    "back": {
+      "native": [1774, 887],
+      "webp": [1600, 800],
+      "originalSHA256": "348204391d2cd0183e7c6a2d412a837b653b2c73e70b5974c05e1dd54d687e5b",
+      "maskSHA256": "1faba91b868a48bb08d8a6a9b182099e11b473822195bf635f42528199f1563c",
+      "maskBytes": 48842,
+      "modePhotoAlpha": 253,
+      "modePhotoCount": 620030,
+      "opaqueMaskSamples": 669182,
+      "partialMaskSamples": 18882,
+      "bodyAndSleeveThresholdCrossings": 4186,
+      "maxNativeEdgeAlphaDifference": 2
+    }
+  },
+  "productionBefore": [
+    {
+      "state": "hood-on",
+      "canvasTop": 259.1796875,
+      "canvasHeight": 315.640625,
+      "samples": [
+        {
+          "native": [887, 92],
+          "screen": [720, 291.9180612316798],
+          "rgb": [239, 41, 169],
+          "hit": "ds-object-hit"
+        },
+        {
+          "native": [887, 310],
+          "screen": [720, 369.4937729002255],
+          "rgb": [239, 41, 169],
+          "hit": "ds-object-hit"
+        }
+      ]
+    },
+    {
+      "state": "hood-off",
+      "canvasTop": 156.0078125,
+      "canvasHeight": 552,
+      "samples": [
+        {
+          "native": [887, 92],
+          "screen": [720, 291.9180612316798],
+          "rgb": [241, 41, 170],
+          "hit": "ds-object-hit"
+        },
+        {
+          "native": [887, 310],
+          "screen": [720, 369.4937729002255],
+          "rgb": [241, 41, 170],
+          "hit": "ds-object-hit"
+        }
+      ]
+    },
+    {
+      "state": "top-off",
+      "canvasTop": 155.99468994140625,
+      "canvasHeight": 552,
+      "samples": [
+        {
+          "native": [887, 660],
+          "screen": [720, 141.21631127737015],
+          "rgb": [10, 25, 34],
+          "hit": null
+        }
+      ]
+    },
+    {
+      "state": "bottom-off",
+      "canvasTop": 156.00531005859375,
+      "canvasHeight": 552,
+      "samples": [
+        {
+          "native": [887, 310],
+          "screen": [720, 722.3193954588193],
+          "rgb": [10, 25, 34],
+          "hit": "ds-canvas-tools"
+        }
+      ]
+    }
+  ],
+  "developmentAfter": [
+    {
+      "state": "hood-on",
+      "canvasTop": 0.0078125,
+      "canvasHeight": 900,
+      "samples": [
+        {
+          "native": [887, 92],
+          "screen": [720, 291.9180612316798],
+          "rgb": [13, 13, 14],
+          "hit": null
+        },
+        {
+          "native": [887, 310],
+          "screen": [720, 369.4937729002255],
+          "rgb": [241, 41, 170],
+          "hit": "ds-object-hit"
+        }
+      ]
+    },
+    {
+      "state": "hood-off",
+      "canvasTop": 0.0078125,
+      "canvasHeight": 900,
+      "samples": [
+        {
+          "native": [887, 92],
+          "screen": [720, 291.9180612316798],
+          "rgb": [241, 41, 170],
+          "hit": "ds-object-hit"
+        },
+        {
+          "native": [887, 310],
+          "screen": [720, 369.4937729002255],
+          "rgb": [241, 41, 170],
+          "hit": "ds-object-hit"
+        }
+      ]
+    },
+    {
+      "state": "top-off",
+      "canvasTop": -0.00531005859375,
+      "canvasHeight": 900,
+      "samples": [
+        {
+          "native": [887, 660],
+          "screen": [720, 141.21631127737015],
+          "rgb": [65, 31, 72],
+          "hit": null
+        }
+      ]
+    },
+    {
+      "state": "bottom-off",
+      "canvasTop": 0.00531005859375,
+      "canvasHeight": 900,
+      "samples": [
+        {
+          "native": [887, 310],
+          "screen": [720, 722.3193954588193],
+          "rgb": [241, 41, 170],
+          "hit": "ds-workspace-actions"
+        }
+      ]
+    }
+  ],
+  "composites": [
+    {
+      "name": "dpr-1-front",
+      "box": {
+        "x": 325.439453125,
+        "y": 215.974609375,
+        "width": 789.12109375,
+        "height": 394.55078125
+      },
+      "clip": {
+        "x": 326,
+        "y": 216,
+        "width": 787,
+        "height": 392
+      },
+      "width": 787,
+      "height": 392,
+      "stats": {
+        "interior": 56372,
+        "exterior": 20370,
+        "opening": 1634,
+        "peakInteriorError": 0,
+        "peakExteriorError": 0,
+        "peakOpeningError": 0
+      }
+    },
+    {
+      "name": "dpr-2-back",
+      "box": {
+        "x": 404.3515625,
+        "y": 259.1796875,
+        "width": 631.296875,
+        "height": 315.640625
+      },
+      "clip": {
+        "x": 405,
+        "y": 260,
+        "width": 629,
+        "height": 313
+      },
+      "width": 1258,
+      "height": 626,
+      "stats": {
+        "interior": 179623,
+        "exterior": 53556,
+        "opening": 0,
+        "peakInteriorError": 0,
+        "peakExteriorError": 0,
+        "peakOpeningError": 0
+      }
+    },
+    {
+      "name": "dpr-3-front",
+      "box": {
+        "x": 404.3515625,
+        "y": 340.5859375,
+        "width": 305.640625,
+        "height": 152.8125
+      },
+      "clip": {
+        "x": 405,
+        "y": 341,
+        "width": 303,
+        "height": 150
+      },
+      "width": 909,
+      "height": 450,
+      "stats": {
+        "interior": 76342,
+        "exterior": 27770,
+        "opening": 2150,
+        "peakInteriorError": 0,
+        "peakExteriorError": 0,
+        "peakOpeningError": 0
+      }
+    },
+    {
+      "name": "text-hood",
+      "box": {
+        "x": 325.439453125,
+        "y": 215.974609375,
+        "width": 789.12109375,
+        "height": 394.55078125
+      },
+      "clip": {
+        "x": 326,
+        "y": 216,
+        "width": 787,
+        "height": 392
+      },
+      "width": 787,
+      "height": 392,
+      "stats": {
+        "interior": 7790,
+        "exterior": 758,
+        "opening": 1274,
+        "peakInteriorError": 0,
+        "peakExteriorError": 0,
+        "peakOpeningError": 0
+      }
+    }
+  ],
+  "pan": [
+    {
+      "view": 0,
+      "side": "front",
+      "dx": 0,
+      "dy": -455,
+      "count": 5281,
+      "outside": 4035,
+      "max": 0,
+      "peak": {
+        "x": 0,
+        "y": 0,
+        "element": "ds-header"
+      },
+      "rawOn": {
+        "measured": 3364,
+        "maxError": 0
+      }
+    },
+    {
+      "view": 1,
+      "side": "back",
+      "dx": 0,
+      "dy": 455,
+      "count": 2329,
+      "outside": 2329,
+      "max": 0,
+      "peak": {
+        "x": 0,
+        "y": 0,
+        "element": "ds-header"
+      },
+      "rawOn": {
+        "measured": 3364,
+        "maxError": 0
+      }
+    },
+    {
+      "view": 2,
+      "side": "front",
+      "dx": -160,
+      "dy": -455,
+      "count": 1300,
+      "outside": 268,
+      "max": 0,
+      "peak": {
+        "x": 0,
+        "y": 0,
+        "element": "ds-header"
+      },
+      "rawOn": {
+        "measured": 3364,
+        "maxError": 0
+      }
+    },
+    {
+      "view": 2,
+      "side": "back",
+      "dx": 130,
+      "dy": 455,
+      "count": 1652,
+      "outside": 577,
+      "max": 0,
+      "peak": {
+        "x": 0,
+        "y": 0,
+        "element": "ds-header"
+      },
+      "rawOn": {
+        "measured": 3364,
+        "maxError": 0
+      }
+    },
+    {
+      "view": 0,
+      "side": "front",
+      "dx": 310,
+      "dy": 0,
+      "count": 6840,
+      "outside": 990,
+      "max": 0,
+      "peak": {
+        "x": 0,
+        "y": 0,
+        "element": "ds-header"
+      },
+      "rawOn": {
+        "measured": 3364,
+        "maxError": 0
+      }
+    }
+  ],
+  "responsive": [
+    {
+      "viewport": [390, 844],
+      "front92": {
+        "garment": [12, 13, 13],
+        "clipped": [12, 13, 13],
+        "unclipped": [241, 41, 170]
+      },
+      "front310": {
+        "clipped": [241, 41, 170],
+        "unclipped": [241, 41, 170]
+      }
+    },
+    {
+      "viewport": [844, 390],
+      "front92": {
+        "garment": [10, 13, 15],
+        "clipped": [9, 13, 15],
+        "unclipped": [201, 39, 148]
+      },
+      "front310": {
+        "clipped": [241, 41, 170],
+        "unclipped": [241, 41, 170]
+      }
+    },
+    {
+      "viewport": [820, 1180],
+      "front92": {
+        "garment": [17, 17, 18],
+        "clipped": [17, 17, 18],
+        "unclipped": [241, 41, 170]
+      },
+      "front310": {
+        "clipped": [241, 41, 170],
+        "unclipped": [241, 41, 170]
+      }
+    },
+    {
+      "viewport": [1440, 900],
+      "front92": {
+        "garment": [17, 17, 18],
+        "clipped": [17, 17, 18],
+        "unclipped": [241, 41, 170]
+      },
+      "front310": {
+        "clipped": [241, 41, 170],
+        "unclipped": [241, 41, 170]
+      }
+    }
+  ],
+  "styledText": {
+    "native": {
+      "fill": 5740,
+      "stroke": 2776,
+      "shadow": 2095
+    },
+    "linked": {
+      "fill": 994,
+      "stroke": 1012,
+      "shadow": 610
+    },
+    "independentFlankChecks": [192, 184, 305]
+  }
+}

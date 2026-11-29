@@ -83,9 +83,8 @@ export interface ProjectDocument {
 /** Browsing an artwork is not adding it to the document. */
 export interface WorkspaceState {
   view: ViewMode;
-  grid: boolean;
   categoryId: string;
-  section: LibrarySection;
+  section: LibrarySection | null;
   inspectedArtworkId: string | null;
   inspectorTab: "element" | "garment" | "layers";
   panel: Panel;

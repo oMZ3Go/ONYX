@@ -1,0 +1,86 @@
+[
+  {
+    "width": 320,
+    "height": 568,
+    "locale": "ar",
+    "dock": "bottom",
+    "geometry": {
+      "frame": [18, 72, 284, 142],
+      "silhouetteHeight": 140,
+      "sheet": [4, 335, 266, 172],
+      "rail": [270, 352, 46, 138],
+      "railTargets": [true, true, true],
+      "headerTargets": [true, true, true, true, true, true],
+      "sheetOverflow": 0
+    },
+    "fullscreen": {
+      "height": 48,
+      "overflow": 0,
+      "visibleTargets": 13,
+      "reachable": true
+    }
+  },
+  {
+    "width": 320,
+    "height": 568,
+    "locale": "ar",
+    "dock": "top",
+    "geometry": {
+      "frame": [18, 252, 284, 142],
+      "silhouetteHeight": 138.6381059751973,
+      "sheet": [4, 64, 266, 172],
+      "rail": [270, 81, 46, 138],
+      "railTargets": [true, true, true],
+      "headerTargets": [true, true, true, true, true, true],
+      "sheetOverflow": 0
+    },
+    "fullscreen": {
+      "height": 48,
+      "overflow": 0,
+      "visibleTargets": 13,
+      "reachable": true
+    }
+  },
+  {
+    "width": 390,
+    "height": 844,
+    "locale": "en",
+    "dock": "bottom",
+    "geometry": {
+      "frame": [16, 163.5625, 358, 179],
+      "silhouetteHeight": 175,
+      "sheet": [8, 555.125, 318, 227.875],
+      "rail": [332, 600.0625, 50, 138],
+      "railTargets": [true, true, true],
+      "headerTargets": [true, true, true, true, true, true],
+      "sheetOverflow": 0
+    },
+    "fullscreen": {
+      "height": 48,
+      "overflow": 0,
+      "visibleTargets": 13,
+      "reachable": true
+    }
+  },
+  {
+    "width": 390,
+    "height": 844,
+    "locale": "en",
+    "dock": "top",
+    "geometry": {
+      "frame": [16, 399.4375, 358, 179],
+      "silhouetteHeight": 174.76211950394588,
+      "sheet": [8, 64, 318, 227.875],
+      "rail": [332, 108.9375, 50, 138],
+      "railTargets": [true, true, true],
+      "headerTargets": [true, true, true, true, true, true],
+      "sheetOverflow": 0
+    },
+    "fullscreen": {
+      "height": 48,
+      "overflow": 0,
+      "visibleTargets": 13,
+      "reachable": true
+    }
+  }
+]

@@ -88,6 +88,10 @@ describe("independent panel preferences", () => {
     }
   });
   it("keeps floating panels reachable after rotation and clamps saved positions", () => {
+    const narrow = floatingPanel(270, 340, 148, 1, 0);
+    expect(narrow.width).toBe(266);
+    expect(narrow.left).toBe(2);
+    expect(narrow.left + narrow.width).toBe(268);
     for (const [w, h] of [
       [320, 420],
       [844, 220],

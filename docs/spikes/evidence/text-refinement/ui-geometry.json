@@ -1,0 +1,1152 @@
+{
+  "units": "CSS pixels, DPR 1. Desktop viewport 1440 × 900, Library at its minimum width. Mobile viewport 375 × 812 with expanded Layers.",
+  "before": {
+    "ar-narrow": {
+      ".ds-artwork-grid": {
+        "width": 218,
+        "height": 730.9375,
+        "clientHeight": 731,
+        "scrollHeight": 731
+      },
+      ".ds-artwork": {
+        "width": 216,
+        "height": 173.984375,
+        "clientHeight": 174,
+        "scrollHeight": 174
+      },
+      ".ds-artwork-image": {
+        "width": 204.59375,
+        "height": 131.984375,
+        "clientHeight": 131,
+        "scrollHeight": 131
+      },
+      ".ds-viewport": {
+        "width": 763.0625,
+        "height": 552,
+        "clientHeight": 552,
+        "scrollHeight": 552
+      }
+    },
+    "ar-properties": {
+      ".ds-properties": {
+        "width": 320,
+        "height": 351.4375,
+        "clientHeight": 349,
+        "scrollHeight": 1049
+      },
+      ".ds-property-content": {
+        "width": 290,
+        "height": 961.09375,
+        "clientHeight": 961,
+        "scrollHeight": 964
+      }
+    },
+    "ar-upload": {
+      ".ds-upload-drop": {
+        "width": 218,
+        "height": 225.53125,
+        "clientHeight": 224,
+        "scrollHeight": 224
+      }
+    },
+    "ar-arrange": {
+      ".ds-arrange-dialog": {
+        "width": 720,
+        "height": 430,
+        "clientHeight": 428,
+        "scrollHeight": 428
+      }
+    },
+    "ar-layers-mobile": {
+      ".ds-layers": {
+        "width": 331,
+        "height": 287.9375,
+        "clientHeight": 286,
+        "scrollHeight": 602
+      },
+      ".ds-inspector": {
+        "width": 349,
+        "height": 373.9375,
+        "clientHeight": 374,
+        "scrollHeight": 683
+      },
+      ".ds-viewport": {
+        "width": 359,
+        "height": 147.0625,
+        "clientHeight": 147,
+        "scrollHeight": 147
+      }
+    },
+    "ar-layers-scroll": {
+      ".ds-layers": {
+        "width": 331,
+        "height": 287.9375,
+        "clientHeight": 286,
+        "scrollHeight": 602
+      },
+      ".ds-editor-layer": {
+        "width": 269,
+        "height": 44,
+        "clientHeight": 42,
+        "scrollHeight": 42
+      },
+      ".ds-layer-footnote": {
+        "width": 297,
+        "height": 28,
+        "clientHeight": 27,
+        "scrollHeight": 30
+      }
+    },
+    "en-narrow": {
+      ".ds-artwork-grid": {
+        "width": 218,
+        "height": 730.9375,
+        "clientHeight": 731,
+        "scrollHeight": 731
+      },
+      ".ds-artwork": {
+        "width": 216,
+        "height": 173.984375,
+        "clientHeight": 174,
+        "scrollHeight": 174
+      },
+      ".ds-artwork-image": {
+        "width": 204.59375,
+        "height": 131.984375,
+        "clientHeight": 131,
+        "scrollHeight": 131
+      },
+      ".ds-viewport": {
+        "width": 763.0625,
+        "height": 552,
+        "clientHeight": 552,
+        "scrollHeight": 552
+      }
+    },
+    "en-properties": {
+      ".ds-properties": {
+        "width": 320,
+        "height": 351.4375,
+        "clientHeight": 349,
+        "scrollHeight": 1049
+      },
+      ".ds-property-content": {
+        "width": 290,
+        "height": 961.09375,
+        "clientHeight": 961,
+        "scrollHeight": 961
+      }
+    },
+    "en-upload": {
+      ".ds-upload-drop": {
+        "width": 218,
+        "height": 225.53125,
+        "clientHeight": 224,
+        "scrollHeight": 224
+      }
+    },
+    "en-arrange": {
+      ".ds-arrange-dialog": {
+        "width": 720,
+        "height": 423,
+        "clientHeight": 421,
+        "scrollHeight": 421
+      }
+    },
+    "en-layers-mobile": {
+      ".ds-layers": {
+        "width": 331,
+        "height": 287.9375,
+        "clientHeight": 286,
+        "scrollHeight": 599
+      },
+      ".ds-inspector": {
+        "width": 349,
+        "height": 373.9375,
+        "clientHeight": 374,
+        "scrollHeight": 680
+      },
+      ".ds-viewport": {
+        "width": 359,
+        "height": 147.0625,
+        "clientHeight": 147,
+        "scrollHeight": 147
+      }
+    },
+    "en-layers-scroll": {
+      ".ds-layers": {
+        "width": 331,
+        "height": 287.9375,
+        "clientHeight": 286,
+        "scrollHeight": 599
+      },
+      ".ds-editor-layer": {
+        "width": 269,
+        "height": 44,
+        "clientHeight": 42,
+        "scrollHeight": 42
+      },
+      ".ds-layer-footnote": {
+        "width": 297,
+        "height": 28,
+        "clientHeight": 27,
+        "scrollHeight": 27
+      }
+    }
+  },
+  "after": {
+    "ar-narrow": {
+      ".ds-artwork-grid": {
+        "width": 234,
+        "height": 271.34375,
+        "clientHeight": 271,
+        "scrollHeight": 271
+      },
+      ".ds-artwork": {
+        "width": 111.5,
+        "height": 89.171875,
+        "clientHeight": 89,
+        "scrollHeight": 90
+      },
+      ".ds-artwork-image": {
+        "width": 111.5,
+        "height": 65.578125,
+        "clientHeight": 65,
+        "scrollHeight": 65
+      },
+      ".ds-viewport": {
+        "width": 763.0625,
+        "height": 552,
+        "clientHeight": 552,
+        "scrollHeight": 552
+      }
+    },
+    "ar-properties": {
+      ".ds-properties": {
+        "width": 320,
+        "height": 351.4375,
+        "clientHeight": 349,
+        "scrollHeight": 947
+      },
+      ".ds-property-content": {
+        "width": 298,
+        "height": 872.09375,
+        "clientHeight": 872,
+        "scrollHeight": 875
+      }
+    },
+    "ar-upload": {
+      ".ds-upload-drop": {
+        "width": 234,
+        "height": 182.0625,
+        "clientHeight": 180,
+        "scrollHeight": 180
+      }
+    },
+    "ar-arrange": {
+      ".ds-arrange-dialog": {
+        "width": 720,
+        "height": 383,
+        "clientHeight": 381,
+        "scrollHeight": 381
+      }
+    },
+    "ar-layers-mobile": {
+      ".ds-layers": {
+        "width": 331,
+        "height": 603,
+        "clientHeight": 601,
+        "scrollHeight": 601
+      },
+      ".ds-inspector": {
+        "width": 349,
+        "height": 373.9375,
+        "clientHeight": 374,
+        "scrollHeight": 672
+      },
+      ".ds-viewport": {
+        "width": 359,
+        "height": 147.0625,
+        "clientHeight": 147,
+        "scrollHeight": 147
+      }
+    },
+    "ar-layers-scroll": {
+      ".ds-layers": {
+        "width": 331,
+        "height": 603,
+        "clientHeight": 601,
+        "scrollHeight": 601
+      },
+      ".ds-editor-layer": {
+        "width": 285,
+        "height": 44,
+        "clientHeight": 42,
+        "scrollHeight": 42
+      },
+      ".ds-layer-footnote": {
+        "width": 313,
+        "height": 28,
+        "clientHeight": 27,
+        "scrollHeight": 30
+      }
+    },
+    "en-narrow": {
+      ".ds-artwork-grid": {
+        "width": 234,
+        "height": 271.34375,
+        "clientHeight": 271,
+        "scrollHeight": 271
+      },
+      ".ds-artwork": {
+        "width": 111.5,
+        "height": 89.171875,
+        "clientHeight": 89,
+        "scrollHeight": 89
+      },
+      ".ds-artwork-image": {
+        "width": 111.5,
+        "height": 65.578125,
+        "clientHeight": 65,
+        "scrollHeight": 65
+      },
+      ".ds-viewport": {
+        "width": 763.0625,
+        "height": 552,
+        "clientHeight": 552,
+        "scrollHeight": 552
+      }
+    },
+    "en-properties": {
+      ".ds-properties": {
+        "width": 320,
+        "height": 351.4375,
+        "clientHeight": 349,
+        "scrollHeight": 947
+      },
+      ".ds-property-content": {
+        "width": 298,
+        "height": 872.09375,
+        "clientHeight": 872,
+        "scrollHeight": 872
+      }
+    },
+    "en-upload": {
+      ".ds-upload-drop": {
+        "width": 234,
+        "height": 182.0625,
+        "clientHeight": 180,
+        "scrollHeight": 180
+      }
+    },
+    "en-arrange": {
+      ".ds-arrange-dialog": {
+        "width": 720,
+        "height": 376,
+        "clientHeight": 374,
+        "scrollHeight": 374
+      }
+    },
+    "en-layers-mobile": {
+      ".ds-layers": {
+        "width": 331,
+        "height": 603,
+        "clientHeight": 601,
+        "scrollHeight": 601
+      },
+      ".ds-inspector": {
+        "width": 349,
+        "height": 373.9375,
+        "clientHeight": 374,
+        "scrollHeight": 672
+      },
+      ".ds-viewport": {
+        "width": 359,
+        "height": 147.0625,
+        "clientHeight": 147,
+        "scrollHeight": 147
+      }
+    },
+    "en-layers-scroll": {
+      ".ds-layers": {
+        "width": 331,
+        "height": 603,
+        "clientHeight": 601,
+        "scrollHeight": 601
+      },
+      ".ds-editor-layer": {
+        "width": 285,
+        "height": 44,
+        "clientHeight": 42,
+        "scrollHeight": 42
+      },
+      ".ds-layer-footnote": {
+        "width": 313,
+        "height": 28,
+        "clientHeight": 27,
+        "scrollHeight": 27
+      }
+    }
+  },
+  "outline": {
+    "description": "Rendered RGB comparison of the stage with and without the silhouette outlines, filtering |before - after| relative luminance > 0.05. p75 is the 75th percentile of the higher-plus-0.05 / lower-plus-0.05 ratio.",
+    "before": [
+      {
+        "lang": "en",
+        "dimensions": {
+          "x": 368.46875,
+          "y": 156,
+          "width": 703.0625,
+          "height": 552
+        },
+        "stroke": ["rgb(57, 113, 130)", "1.35px"],
+        "sample": 2457,
+        "p75": 2.1463252731262132
+      },
+      {
+        "lang": "ar",
+        "dimensions": {
+          "x": 368.46875,
+          "y": 156,
+          "width": 703.0625,
+          "height": 552
+        },
+        "stroke": ["rgb(147, 203, 214)", "1.35px"],
+        "sample": 3009,
+        "p75": 7.617115339046358
+      }
+    ],
+    "after": [
+      {
+        "lang": "en",
+        "dimensions": {
+          "x": 368.46875,
+          "y": 156,
+          "width": 703.0625,
+          "height": 552
+        },
+        "stroke": ["rgb(20, 91, 103)", "2px"],
+        "sample": 3089,
+        "p75": 3.351328843064652
+      },
+      {
+        "lang": "ar",
+        "dimensions": {
+          "x": 368.46875,
+          "y": 156,
+          "width": 703.0625,
+          "height": 552
+        },
+        "stroke": ["rgb(147, 203, 214)", "1.35px"],
+        "sample": 3012,
+        "p75": 7.641510044342733
+      }
+    ]
+  },
+  "previewCheckerboard": {
+    "description": "Two most frequent RGB colors in a transparent 55 × 45 pixel region of an uncompressed production preview screenshot. Contrast compares white/black ink with each sampled tile using relative luminance.",
+    "light": {
+      "tileRGB": [
+        [107, 119, 126],
+        [119, 131, 138]
+      ],
+      "tileToTileContrast": 1.182,
+      "whiteInkAgainstTiles": [4.6, 3.89],
+      "blackInkAgainstTiles": [4.565, 5.398]
+    },
+    "dark": {
+      "tileRGB": [
+        [98, 113, 122],
+        [110, 125, 133]
+      ],
+      "tileToTileContrast": 1.186,
+      "whiteInkAgainstTiles": [5.045, 4.255],
+      "blackInkAgainstTiles": [4.162, 4.935]
+    }
+  },
+  "floatingPanel": {
+    "description": "Production Chromium. The pinned Library and view selector are vertically separated in portrait and horizontally separated on short landscape screens. Each view button center resolves to its button or descendant. Garment samples count the real garment image at 81 equally spaced points in its rendered bounds. Values are CSS pixels.",
+    "samples": [
+      {
+        "width": 320,
+        "height": 568,
+        "locale": "ar",
+        "previousY": null,
+        "state": "default-pinned",
+        "panelHeight": 148,
+        "panelTop": 236.34375,
+        "panelLeft": 8,
+        "panelBottom": 384.34375,
+        "viewRowTop": 405,
+        "clearance": 20.65625,
+        "clearanceAxis": "vertical",
+        "garmentSamples": 45,
+        "libraryScrollArea": 45,
+        "viewButtonHit": [true, true, true]
+      },
+      {
+        "width": 320,
+        "height": 568,
+        "locale": "ar",
+        "previousY": null,
+        "state": "compact",
+        "panelHeight": 148,
+        "panelTop": 236.34375,
+        "panelLeft": 8,
+        "panelBottom": 384.34375,
+        "viewRowTop": 405,
+        "clearance": 20.65625,
+        "clearanceAxis": "vertical",
+        "garmentSamples": 45,
+        "libraryScrollArea": 45,
+        "viewButtonHit": [true, true, true]
+      },
+      {
+        "width": 320,
+        "height": 568,
+        "locale": "ar",
+        "previousY": null,
+        "state": "medium",
+        "panelHeight": 211.328125,
+        "panelTop": 176.171875,
+        "panelLeft": 8,
+        "panelBottom": 387.5,
+        "viewRowTop": 405,
+        "clearance": 17.5,
+        "clearanceAxis": "vertical",
+        "garmentSamples": 9,
+        "libraryScrollArea": 108,
+        "viewButtonHit": [true, true, true]
+      },
+      {
+        "width": 320,
+        "height": 568,
+        "locale": "ar",
+        "previousY": null,
+        "state": "expanded",
+        "panelHeight": 274.65625,
+        "panelTop": 116.015625,
+        "panelLeft": 8,
+        "panelBottom": 390.671875,
+        "viewRowTop": 405,
+        "clearance": 14.328125,
+        "clearanceAxis": "vertical",
+        "garmentSamples": 0,
+        "libraryScrollArea": 172,
+        "viewButtonHit": [true, true, true]
+      },
+      {
+        "width": 320,
+        "height": 568,
+        "locale": "ar",
+        "previousY": null,
+        "state": "lowest-position",
+        "panelHeight": 148,
+        "panelTop": 245,
+        "panelLeft": 8,
+        "panelBottom": 393,
+        "viewRowTop": 405,
+        "clearance": 12,
+        "clearanceAxis": "vertical",
+        "garmentSamples": 45,
+        "libraryScrollArea": 45,
+        "viewButtonHit": [true, true, true]
+      },
+      {
+        "width": 320,
+        "height": 568,
+        "locale": "ar",
+        "previousY": null,
+        "state": "highest-position",
+        "panelHeight": 148,
+        "panelTop": 72,
+        "panelLeft": 8,
+        "panelBottom": 220,
+        "viewRowTop": 405,
+        "clearance": 185,
+        "clearanceAxis": "vertical",
+        "garmentSamples": 45,
+        "libraryScrollArea": 45,
+        "viewButtonHit": [true, true, true]
+      },
+      {
+        "width": 320,
+        "height": 568,
+        "locale": "en",
+        "previousY": 0.85,
+        "state": "default-pinned",
+        "panelHeight": 148,
+        "panelTop": 219.046875,
+        "panelLeft": 8,
+        "panelBottom": 367.046875,
+        "viewRowTop": 405,
+        "clearance": 37.953125,
+        "clearanceAxis": "vertical",
+        "garmentSamples": 36,
+        "libraryScrollArea": 45,
+        "viewButtonHit": [true, true, true]
+      },
+      {
+        "width": 320,
+        "height": 568,
+        "locale": "en",
+        "previousY": 0.85,
+        "state": "compact",
+        "panelHeight": 148,
+        "panelTop": 219.046875,
+        "panelLeft": 8,
+        "panelBottom": 367.046875,
+        "viewRowTop": 405,
+        "clearance": 37.953125,
+        "clearanceAxis": "vertical",
+        "garmentSamples": 36,
+        "libraryScrollArea": 45,
+        "viewButtonHit": [true, true, true]
+      },
+      {
+        "width": 320,
+        "height": 568,
+        "locale": "en",
+        "previousY": 0.85,
+        "state": "medium",
+        "panelHeight": 211.328125,
+        "panelTop": 165.21875,
+        "panelLeft": 8,
+        "panelBottom": 376.546875,
+        "viewRowTop": 405,
+        "clearance": 28.453125,
+        "clearanceAxis": "vertical",
+        "garmentSamples": 0,
+        "libraryScrollArea": 108,
+        "viewButtonHit": [true, true, true]
+      },
+      {
+        "width": 320,
+        "height": 568,
+        "locale": "en",
+        "previousY": 0.85,
+        "state": "expanded",
+        "panelHeight": 274.65625,
+        "panelTop": 111.375,
+        "panelLeft": 8,
+        "panelBottom": 386.03125,
+        "viewRowTop": 405,
+        "clearance": 18.96875,
+        "clearanceAxis": "vertical",
+        "garmentSamples": 0,
+        "libraryScrollArea": 172,
+        "viewButtonHit": [true, true, true]
+      },
+      {
+        "width": 320,
+        "height": 568,
+        "locale": "en",
+        "previousY": 0.85,
+        "state": "lowest-position",
+        "panelHeight": 148,
+        "panelTop": 245,
+        "panelLeft": 8,
+        "panelBottom": 393,
+        "viewRowTop": 405,
+        "clearance": 12,
+        "clearanceAxis": "vertical",
+        "garmentSamples": 45,
+        "libraryScrollArea": 45,
+        "viewButtonHit": [true, true, true]
+      },
+      {
+        "width": 320,
+        "height": 568,
+        "locale": "en",
+        "previousY": 0.85,
+        "state": "highest-position",
+        "panelHeight": 148,
+        "panelTop": 72,
+        "panelLeft": 8,
+        "panelBottom": 220,
+        "viewRowTop": 405,
+        "clearance": 185,
+        "clearanceAxis": "vertical",
+        "garmentSamples": 45,
+        "libraryScrollArea": 45,
+        "viewButtonHit": [true, true, true]
+      },
+      {
+        "width": 390,
+        "height": 844,
+        "locale": "ar",
+        "previousY": null,
+        "state": "default-pinned",
+        "panelHeight": 227.875,
+        "panelTop": 422.65625,
+        "panelLeft": 35,
+        "panelBottom": 650.53125,
+        "viewRowTop": 681,
+        "clearance": 30.46875,
+        "clearanceAxis": "vertical",
+        "garmentSamples": 63,
+        "libraryScrollArea": 125,
+        "viewButtonHit": [true, true, true]
+      },
+      {
+        "width": 390,
+        "height": 844,
+        "locale": "ar",
+        "previousY": null,
+        "state": "compact",
+        "panelHeight": 227.875,
+        "panelTop": 422.65625,
+        "panelLeft": 35,
+        "panelBottom": 650.53125,
+        "viewRowTop": 681,
+        "clearance": 30.46875,
+        "clearanceAxis": "vertical",
+        "garmentSamples": 63,
+        "libraryScrollArea": 125,
+        "viewButtonHit": [true, true, true]
+      },
+      {
+        "width": 390,
+        "height": 844,
+        "locale": "ar",
+        "previousY": null,
+        "state": "medium",
+        "panelHeight": 336.828125,
+        "panelTop": 319.15625,
+        "panelLeft": 35,
+        "panelBottom": 655.984375,
+        "viewRowTop": 681,
+        "clearance": 25.015625,
+        "clearanceAxis": "vertical",
+        "garmentSamples": 18,
+        "libraryScrollArea": 234,
+        "viewButtonHit": [true, true, true]
+      },
+      {
+        "width": 390,
+        "height": 844,
+        "locale": "ar",
+        "previousY": null,
+        "state": "expanded",
+        "panelHeight": 445.765625,
+        "panelTop": 215.65625,
+        "panelLeft": 35,
+        "panelBottom": 661.421875,
+        "viewRowTop": 681,
+        "clearance": 19.578125,
+        "clearanceAxis": "vertical",
+        "garmentSamples": 0,
+        "libraryScrollArea": 343,
+        "viewButtonHit": [true, true, true]
+      },
+      {
+        "width": 390,
+        "height": 844,
+        "locale": "ar",
+        "previousY": null,
+        "state": "lowest-position",
+        "panelHeight": 227.875,
+        "panelTop": 441.109375,
+        "panelLeft": 35,
+        "panelBottom": 668.984375,
+        "viewRowTop": 681,
+        "clearance": 12.015625,
+        "clearanceAxis": "vertical",
+        "garmentSamples": 72,
+        "libraryScrollArea": 125,
+        "viewButtonHit": [true, true, true]
+      },
+      {
+        "width": 390,
+        "height": 844,
+        "locale": "ar",
+        "previousY": null,
+        "state": "highest-position",
+        "panelHeight": 227.875,
+        "panelTop": 72,
+        "panelLeft": 35,
+        "panelBottom": 299.875,
+        "viewRowTop": 681,
+        "clearance": 381.125,
+        "clearanceAxis": "vertical",
+        "garmentSamples": 72,
+        "libraryScrollArea": 125,
+        "viewButtonHit": [true, true, true]
+      },
+      {
+        "width": 768,
+        "height": 1024,
+        "locale": "en",
+        "previousY": null,
+        "state": "default-pinned",
+        "panelHeight": 228,
+        "panelTop": 503.75,
+        "panelLeft": 224,
+        "panelBottom": 731.75,
+        "viewRowTop": 771,
+        "clearance": 39.25,
+        "clearanceAxis": "vertical",
+        "garmentSamples": 71,
+        "libraryScrollArea": 125,
+        "viewButtonHit": [true, true, true]
+      },
+      {
+        "width": 768,
+        "height": 1024,
+        "locale": "en",
+        "previousY": null,
+        "state": "compact",
+        "panelHeight": 228,
+        "panelTop": 503.75,
+        "panelLeft": 224,
+        "panelBottom": 731.75,
+        "viewRowTop": 771,
+        "clearance": 39.25,
+        "clearanceAxis": "vertical",
+        "garmentSamples": 71,
+        "libraryScrollArea": 125,
+        "viewButtonHit": [true, true, true]
+      },
+      {
+        "width": 768,
+        "height": 1024,
+        "locale": "en",
+        "previousY": null,
+        "state": "medium",
+        "panelHeight": 366.953125,
+        "panelTop": 371.734375,
+        "panelLeft": 224,
+        "panelBottom": 738.6875,
+        "viewRowTop": 771,
+        "clearance": 32.3125,
+        "clearanceAxis": "vertical",
+        "garmentSamples": 51,
+        "libraryScrollArea": 264,
+        "viewButtonHit": [true, true, true]
+      },
+      {
+        "width": 768,
+        "height": 1024,
+        "locale": "en",
+        "previousY": null,
+        "state": "expanded",
+        "panelHeight": 505.90625,
+        "panelTop": 239.71875,
+        "panelLeft": 224,
+        "panelBottom": 745.625,
+        "viewRowTop": 771,
+        "clearance": 25.375,
+        "clearanceAxis": "vertical",
+        "garmentSamples": 36,
+        "libraryScrollArea": 403,
+        "viewButtonHit": [true, true, true]
+      },
+      {
+        "width": 768,
+        "height": 1024,
+        "locale": "en",
+        "previousY": null,
+        "state": "lowest-position",
+        "panelHeight": 228,
+        "panelTop": 525,
+        "panelLeft": 224,
+        "panelBottom": 753,
+        "viewRowTop": 771,
+        "clearance": 18,
+        "clearanceAxis": "vertical",
+        "garmentSamples": 76,
+        "libraryScrollArea": 125,
+        "viewButtonHit": [true, true, true]
+      },
+      {
+        "width": 768,
+        "height": 1024,
+        "locale": "en",
+        "previousY": null,
+        "state": "highest-position",
+        "panelHeight": 228,
+        "panelTop": 100,
+        "panelLeft": 224,
+        "panelBottom": 328,
+        "viewRowTop": 771,
+        "clearance": 443,
+        "clearanceAxis": "vertical",
+        "garmentSamples": 71,
+        "libraryScrollArea": 125,
+        "viewButtonHit": [true, true, true]
+      },
+      {
+        "width": 844,
+        "height": 390,
+        "locale": "ar",
+        "previousY": null,
+        "state": "default-pinned",
+        "panelHeight": 172,
+        "panelTop": 145.09375,
+        "panelLeft": 516,
+        "panelBottom": 317.09375,
+        "viewRowTop": 215,
+        "clearance": 16,
+        "clearanceAxis": "horizontal",
+        "garmentSamples": 81,
+        "libraryScrollArea": 69,
+        "viewButtonHit": [true, true, true]
+      },
+      {
+        "width": 844,
+        "height": 390,
+        "locale": "ar",
+        "previousY": null,
+        "state": "compact",
+        "panelHeight": 172,
+        "panelTop": 145.09375,
+        "panelLeft": 516,
+        "panelBottom": 317.09375,
+        "viewRowTop": 215,
+        "clearance": 16,
+        "clearanceAxis": "horizontal",
+        "garmentSamples": 81,
+        "libraryScrollArea": 69,
+        "viewButtonHit": [true, true, true]
+      },
+      {
+        "width": 844,
+        "height": 390,
+        "locale": "ar",
+        "previousY": null,
+        "state": "medium",
+        "panelHeight": 211,
+        "panelTop": 108.046875,
+        "panelLeft": 516,
+        "panelBottom": 319.046875,
+        "viewRowTop": 215,
+        "clearance": 16,
+        "clearanceAxis": "horizontal",
+        "garmentSamples": 81,
+        "libraryScrollArea": 108,
+        "viewButtonHit": [true, true, true]
+      },
+      {
+        "width": 844,
+        "height": 390,
+        "locale": "ar",
+        "previousY": null,
+        "state": "expanded",
+        "panelHeight": 250,
+        "panelTop": 71,
+        "panelLeft": 516,
+        "panelBottom": 321,
+        "viewRowTop": 215,
+        "clearance": 16,
+        "clearanceAxis": "horizontal",
+        "garmentSamples": 81,
+        "libraryScrollArea": 147,
+        "viewButtonHit": [true, true, true]
+      },
+      {
+        "width": 844,
+        "height": 390,
+        "locale": "ar",
+        "previousY": null,
+        "state": "lowest-position",
+        "panelHeight": 172,
+        "panelTop": 149,
+        "panelLeft": 516,
+        "panelBottom": 321,
+        "viewRowTop": 215,
+        "clearance": 16,
+        "clearanceAxis": "horizontal",
+        "garmentSamples": 81,
+        "libraryScrollArea": 69,
+        "viewButtonHit": [true, true, true]
+      },
+      {
+        "width": 844,
+        "height": 390,
+        "locale": "ar",
+        "previousY": null,
+        "state": "highest-position",
+        "panelHeight": 172,
+        "panelTop": 71,
+        "panelLeft": 516,
+        "panelBottom": 243,
+        "viewRowTop": 215,
+        "clearance": 16,
+        "clearanceAxis": "horizontal",
+        "garmentSamples": 81,
+        "libraryScrollArea": 69,
+        "viewButtonHit": [true, true, true]
+      },
+      {
+        "width": 844,
+        "height": 390,
+        "locale": "ar",
+        "previousY": null,
+        "state": "physical-left",
+        "panelHeight": 172,
+        "panelTop": 71,
+        "panelLeft": 8,
+        "panelBottom": 243,
+        "viewRowTop": 215,
+        "clearance": 16,
+        "clearanceAxis": "horizontal",
+        "garmentSamples": 81,
+        "libraryScrollArea": 69,
+        "viewButtonHit": [true, true, true]
+      },
+      {
+        "width": 844,
+        "height": 390,
+        "locale": "ar",
+        "previousY": null,
+        "state": "physical-right",
+        "panelHeight": 172,
+        "panelTop": 71,
+        "panelLeft": 516,
+        "panelBottom": 243,
+        "viewRowTop": 215,
+        "clearance": 16,
+        "clearanceAxis": "horizontal",
+        "garmentSamples": 81,
+        "libraryScrollArea": 69,
+        "viewButtonHit": [true, true, true]
+      },
+      {
+        "width": 700,
+        "height": 390,
+        "locale": "en",
+        "previousY": null,
+        "state": "default-pinned",
+        "panelHeight": 172,
+        "panelTop": 145.09375,
+        "panelLeft": 8,
+        "panelBottom": 317.09375,
+        "viewRowTop": 163,
+        "clearance": 16,
+        "clearanceAxis": "horizontal",
+        "garmentSamples": 81,
+        "libraryScrollArea": 69,
+        "viewButtonHit": [true, true, true]
+      },
+      {
+        "width": 700,
+        "height": 390,
+        "locale": "en",
+        "previousY": null,
+        "state": "compact",
+        "panelHeight": 172,
+        "panelTop": 145.09375,
+        "panelLeft": 8,
+        "panelBottom": 317.09375,
+        "viewRowTop": 163,
+        "clearance": 16,
+        "clearanceAxis": "horizontal",
+        "garmentSamples": 81,
+        "libraryScrollArea": 69,
+        "viewButtonHit": [true, true, true]
+      },
+      {
+        "width": 700,
+        "height": 390,
+        "locale": "en",
+        "previousY": null,
+        "state": "medium",
+        "panelHeight": 211,
+        "panelTop": 108.046875,
+        "panelLeft": 8,
+        "panelBottom": 319.046875,
+        "viewRowTop": 163,
+        "clearance": 16,
+        "clearanceAxis": "horizontal",
+        "garmentSamples": 81,
+        "libraryScrollArea": 108,
+        "viewButtonHit": [true, true, true]
+      },
+      {
+        "width": 700,
+        "height": 390,
+        "locale": "en",
+        "previousY": null,
+        "state": "expanded",
+        "panelHeight": 250,
+        "panelTop": 71,
+        "panelLeft": 8,
+        "panelBottom": 321,
+        "viewRowTop": 163,
+        "clearance": 16,
+        "clearanceAxis": "horizontal",
+        "garmentSamples": 81,
+        "libraryScrollArea": 147,
+        "viewButtonHit": [true, true, true]
+      },
+      {
+        "width": 700,
+        "height": 390,
+        "locale": "en",
+        "previousY": null,
+        "state": "lowest-position",
+        "panelHeight": 172,
+        "panelTop": 149,
+        "panelLeft": 8,
+        "panelBottom": 321,
+        "viewRowTop": 163,
+        "clearance": 16,
+        "clearanceAxis": "horizontal",
+        "garmentSamples": 81,
+        "libraryScrollArea": 69,
+        "viewButtonHit": [true, true, true]
+      },
+      {
+        "width": 700,
+        "height": 390,
+        "locale": "en",
+        "previousY": null,
+        "state": "highest-position",
+        "panelHeight": 172,
+        "panelTop": 71,
+        "panelLeft": 8,
+        "panelBottom": 243,
+        "viewRowTop": 163,
+        "clearance": 16,
+        "clearanceAxis": "horizontal",
+        "garmentSamples": 81,
+        "libraryScrollArea": 69,
+        "viewButtonHit": [true, true, true]
+      },
+      {
+        "width": 700,
+        "height": 390,
+        "locale": "en",
+        "previousY": null,
+        "state": "physical-left",
+        "panelHeight": 172,
+        "panelTop": 71,
+        "panelLeft": 8,
+        "panelBottom": 243,
+        "viewRowTop": 163,
+        "clearance": 16,
+        "clearanceAxis": "horizontal",
+        "garmentSamples": 81,
+        "libraryScrollArea": 69,
+        "viewButtonHit": [true, true, true]
+      },
+      {
+        "width": 700,
+        "height": 390,
+        "locale": "en",
+        "previousY": null,
+        "state": "physical-right",
+        "panelHeight": 172,
+        "panelTop": 71,
+        "panelLeft": 372,
+        "panelBottom": 243,
+        "viewRowTop": 163,
+        "clearance": 16,
+        "clearanceAxis": "horizontal",
+        "garmentSamples": 81,
+        "libraryScrollArea": 69,
+        "viewButtonHit": [true, true, true]
+      }
+    ]
+  }
+}

@@ -1,0 +1,91 @@
+{
+  "date": "2026-11-29",
+  "baseCommit": "f5a1f373cac0262d9dabc8eccd2ca9532848f47a",
+  "originalImages": {
+    "files": 6,
+    "bytes": 6839670,
+    "reference": "../studio-text/verification.json",
+    "previousSha256Matched": true
+  },
+  "fonts": {
+    "designFaces": 29,
+    "designFamilies": 12,
+    "designBytes": 1273848,
+    "designManifest": "src/modules/design-studio/editor/text-faces.json",
+    "ui": {
+      "file": "public/fonts/dm-sans-latin-wght-normal.woff2",
+      "bytes": 36932,
+      "sha256": "9fea608a947e67020c33cad9a6fe3d60c54119dfb8cff87768a8117a15ed7543"
+    },
+    "ofl11Families": 13,
+    "historicalDigestsMatched": 19,
+    "sourcePackages": [
+      {
+        "package": "@fontsource/aref-ruqaa",
+        "version": "5.3.0",
+        "sha512": "sha512-GC+ckm4v2zndUWuR2JiMdO333mNZqrzxHN/9rpBJhLwDwcwYXzr+GzCRzgK6afGMhYnV0pwrqeGeLm4ZNmWhWQ==",
+        "fontFiles": 4,
+        "license": "public/fonts/studio/aref-ruqaa-OFL.txt"
+      },
+      {
+        "package": "@fontsource/black-ops-one",
+        "version": "5.3.0",
+        "sha512": "sha512-kDqkJFtvMErjajEeMXv6nyIW3t6UKb5usW+1/sQox9vA5q8dyMpAdAW9tU6+aIWo6xIQlatqNrfUlrBdJu6D4A==",
+        "fontFiles": 1,
+        "license": "public/fonts/studio/black-ops-one-OFL.txt"
+      },
+      {
+        "package": "@fontsource-variable/caveat",
+        "version": "5.3.0",
+        "sha512": "sha512-Q3mjghoYIlXgwqBPJKZ4q6f3zu921Gq7UU76r9Z+NAmhapHfX130GIFpOCYf8vt2SIcgCi9RHDT7anfJKg/kiA==",
+        "fontFiles": 1,
+        "license": "public/fonts/studio/caveat-OFL.txt"
+      },
+      {
+        "package": "@fontsource-variable/dm-sans",
+        "version": "5.3.0",
+        "sha512": "sha512-BpUG5bqePiDFMBM4ZtLSlPdAIOM990uB1dlXzIf4aw21yQR7BmykedLXXXMqGWsR18aMLOsbWccwJNh3ztTQaA==",
+        "fontFiles": 1,
+        "license": "public/fonts/dm-sans-OFL.txt"
+      },
+      {
+        "package": "@fontsource-variable/playfair-display",
+        "version": "5.3.0",
+        "sha512": "sha512-IHdzTvE8eGIXHteZql7KXoqdc3Gfm+Zs1u4XlSC3MeplkwviT3sx/P6gI0tLwg/xIYLF4ZJYveZ5V+bl9cnDwA==",
+        "fontFiles": 2,
+        "license": "public/fonts/studio/playfair-display-OFL.txt"
+      },
+      {
+        "package": "@fontsource-variable/reem-kufi",
+        "version": "5.3.0",
+        "sha512": "sha512-Q2MbKKWX2JVUIGbs0GTdFp2GTahGmink5mFCo7kKLPYfbY9S8xdvCFC+eMSDI33jj8Cvox5QpWrifTUQol07iw==",
+        "fontFiles": 2,
+        "license": "public/fonts/studio/reem-kufi-OFL.txt"
+      }
+    ]
+  },
+  "stickers": {
+    "designs": 18,
+    "reference": "../wrap-stickers-shapes/sticker-source-sha256.json",
+    "allDigestsMatched": true
+  },
+  "continuationAtlas": {
+    "profileSha256": "c04233d8114b5cfc730b7504fa95c96a7462b636096659017a1a372e5f780c91",
+    "atlasSha256": "c98b3dfe69e146d93eabc4ae965032980bb0b508eb3857d7bee94ba719447aef",
+    "atlasBytes": 65353,
+    "portableJsonSha256": "c22a330ceebfeb22365d62097c59b0ed9a29ef5526d1fffccce3dde65820483b",
+    "normalizedJsonMatches": true,
+    "contacts": {
+      "front": 12,
+      "back": 12
+    },
+    "seconds": 1.055,
+    "authoring": {
+      "python": "3.14.4",
+      "opencv": "5.0.0",
+      "numpy": "2.4.4",
+      "shapely": "2.2.0",
+      "geos": "3.14.1"
+    }
+  }
+}

@@ -1,0 +1,114 @@
+.ds-grid-plane {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  overflow: hidden;
+}
+.ds-page .ds-position-grid {
+  background-position: left top;
+}
+.ds-guidance-tools button {
+  display: grid;
+  place-items: center;
+  color: var(--ds-text);
+}
+.ds-canvas-tools button,
+.ds-guidance-tools button,
+.ds-camera-controls button {
+  touch-action: manipulation;
+}
+.ds-guidance-tools button[aria-pressed="true"] {
+  color: var(--ds-selected-ink);
+  background: var(--ds-selected);
+}
+.ds-snap-marker {
+  width: 20px;
+  height: 20px;
+  position: absolute;
+  pointer-events: none;
+}
+.ds-center-guide {
+  position: absolute;
+  pointer-events: none;
+  opacity: 0;
+  background: var(--ds-canvas-selection);
+}
+.ds-center-guide-x {
+  top: 0;
+  bottom: 0;
+}
+.ds-center-guide-y {
+  left: 0;
+  right: 0;
+}
+.ds-editor-surface[data-transforming][data-smart-x] .ds-center-guide-x,
+.ds-editor-surface[data-transforming][data-smart-y] .ds-center-guide-y {
+  opacity: 0.9;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ds-center-guide {
+    transition: opacity 80ms ease-out;
+  }
+}
+.ds-editor-surface[data-transforming][data-snap-x] .ds-snap-marker::before,
+.ds-editor-surface[data-transforming][data-snap-y] .ds-snap-marker::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 50%;
+  width: 1px;
+  background: var(--ds-canvas-selection);
+  box-shadow: 0 0 0 1px var(--ds-panel);
+}
+.ds-editor-surface[data-transforming][data-snap-y] .ds-snap-marker::after {
+  inset: 50% 0 auto;
+  height: 1px;
+  width: auto;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ds-page .ds-selection-box {
+    animation: ds-select-reveal 130ms var(--ds-ease) both;
+  }
+  .ds-page .ds-transform-handle::after {
+    animation: ds-marker-reveal 125ms 15ms var(--ds-ease) both;
+  }
+  .ds-page .ds-context-toolbar {
+    isolation: isolate;
+    animation: ds-select-reveal 155ms var(--ds-ease) both;
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
+    backdrop-filter: none;
+  }
+  .ds-context-toolbar::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: -1px;
+    border: 1px solid var(--ds-line);
+    border-radius: inherit;
+    background: var(--ds-control);
+    box-shadow: 0 6px 24px #0003;
+    pointer-events: none;
+    animation: ds-toolbar-enter 150ms var(--ds-ease) both;
+  }
+  .ds-context-toolbar button svg {
+    animation: ds-toolbar-enter 140ms 15ms var(--ds-ease) both;
+  }
+}
+@keyframes ds-marker-reveal {
+  from {
+    opacity: 0.35;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes ds-toolbar-enter {
+  from {
+    translate: 0 2px;
+  }
+  to {
+    translate: 0 0;
+  }
+}

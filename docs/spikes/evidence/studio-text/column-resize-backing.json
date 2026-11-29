@@ -1,0 +1,120 @@
+{
+  "date": "2026-11-26",
+  "method": "Chromium, 1440 ? 900 at DPR 1. Move the left column separator from 320 to 348 CSS pixels in sixteen pointer events. Sample after two animation frames per event and on release. Wrap native width/height setters on the mounted artwork canvas and HTMLImageElement.decode. The RGBA byte sum is the requested backing capacity following each setter, not browser process memory. Setter times exclude subsequent rendering.",
+  "incomingProduction": {
+    "compact": {
+      "samples": 16,
+      "beforePixels": [631, 315],
+      "afterPixels": [659, 329],
+      "liveWrites": 60,
+      "totalWrites": 64,
+      "liveSetterMs": 5.8,
+      "totalSetterMs": 6.2,
+      "liveRequestedRgbaBytes": 53542516,
+      "totalRequestedRgbaBytes": 57019400,
+      "decodes": 0,
+      "sameCanvas": true,
+      "maxLiveSizeMismatchCssPx": 54.016
+    },
+    "expanded": {
+      "samples": 16,
+      "beforePixels": [1440, 900],
+      "afterPixels": [1440, 900],
+      "liveWrites": 0,
+      "totalWrites": 0,
+      "liveSetterMs": 0,
+      "totalSetterMs": 0,
+      "liveRequestedRgbaBytes": 0,
+      "totalRequestedRgbaBytes": 0,
+      "decodes": 0,
+      "sameCanvas": true
+    }
+  },
+  "correctedDevelopment": {
+    "compact": [
+      {
+        "samples": 16,
+        "beforePixels": [631, 315],
+        "afterPixels": [659, 329],
+        "liveWrites": 0,
+        "totalWrites": 2,
+        "liveSetterMs": 0,
+        "totalSetterMs": 0.5,
+        "liveRequestedRgbaBytes": 0,
+        "totalRequestedRgbaBytes": 1697584,
+        "decodes": 0,
+        "sameCanvas": true,
+        "maxLiveSizeMismatchCssPx": 0
+      },
+      {
+        "samples": 16,
+        "beforePixels": [631, 315],
+        "afterPixels": [659, 329],
+        "liveWrites": 0,
+        "totalWrites": 2,
+        "liveSetterMs": 0,
+        "totalSetterMs": 0.6,
+        "liveRequestedRgbaBytes": 0,
+        "totalRequestedRgbaBytes": 1697584,
+        "decodes": 0,
+        "sameCanvas": true,
+        "maxLiveSizeMismatchCssPx": 0
+      },
+      {
+        "samples": 16,
+        "beforePixels": [631, 315],
+        "afterPixels": [659, 329],
+        "liveWrites": 0,
+        "totalWrites": 2,
+        "liveSetterMs": 0,
+        "totalSetterMs": 0.2,
+        "liveRequestedRgbaBytes": 0,
+        "totalRequestedRgbaBytes": 1697584,
+        "decodes": 0,
+        "sameCanvas": true,
+        "maxLiveSizeMismatchCssPx": 0
+      }
+    ],
+    "expanded": [
+      {
+        "samples": 16,
+        "beforePixels": [1440, 900],
+        "afterPixels": [1440, 900],
+        "liveWrites": 0,
+        "totalWrites": 0,
+        "liveSetterMs": 0,
+        "totalSetterMs": 0,
+        "liveRequestedRgbaBytes": 0,
+        "totalRequestedRgbaBytes": 0,
+        "decodes": 0,
+        "sameCanvas": true
+      },
+      {
+        "samples": 16,
+        "beforePixels": [1440, 900],
+        "afterPixels": [1440, 900],
+        "liveWrites": 0,
+        "totalWrites": 0,
+        "liveSetterMs": 0,
+        "totalSetterMs": 0,
+        "liveRequestedRgbaBytes": 0,
+        "totalRequestedRgbaBytes": 0,
+        "decodes": 0,
+        "sameCanvas": true
+      },
+      {
+        "samples": 16,
+        "beforePixels": [1440, 900],
+        "afterPixels": [1440, 900],
+        "liveWrites": 0,
+        "totalWrites": 0,
+        "liveSetterMs": 0,
+        "totalSetterMs": 0,
+        "liveRequestedRgbaBytes": 0,
+        "totalRequestedRgbaBytes": 0,
+        "decodes": 0,
+        "sameCanvas": true
+      }
+    ]
+  }
+}

@@ -4,11 +4,15 @@ import type { Editor } from "./use-editor";
 import { bounds } from "./controller";
 import { apply, documentToClient, type SurfaceGeometry } from "./coordinates";
 import { toolbarPosition } from "./render-quality";
+import { hasSeamRegistration } from "./seam-mapping";
+import { rotationHandleOffset, selectionFrame } from "./resize";
+import { shapeHandles } from "./shape-handles";
 
 export function ContextToolbar({
   editor,
   geometry,
   copy,
+  locale,
 }: LocalizedStudioProps & { editor: Editor; geometry: SurfaceGeometry }) {
   const { state, controller } = editor,
     side = state.activeSide,
@@ -17,26 +21,68 @@ export function ContextToolbar({
     .map((id) => doc.objectsById[id]!)
     .filter((o) => o?.visible);
   if (!selected.length) return null;
-  const b = bounds(selected.map((o) => state.transient[o.id] ?? o.transform)),
+  const transform = (o: (typeof selected)[number]) => state.transient[o.id] ?? o.transform;
+  const b = bounds(selected.map(transform)),
     mapping = documentToClient(geometry);
   const a = apply(mapping, { x: b.left, y: b.top }),
     z = apply(mapping, { x: b.right, y: b.bottom });
+  const unlocked = selected.filter((o) => !o.locked);
+  const single =
+    state.selection[side].length === 1 && selected.length === 1 ? selected[0] : undefined;
+  const text = single?.kind === "text" ? single : undefined;
+  let rotationControlY = a.y;
+  if (unlocked.length) {
+    const frame = selectionFrame(unlocked.map(transform));
+    const axis = (frame.rotationDeg * Math.PI) / 180;
+    const topCenter = apply(mapping, {
+      x: frame.centerX + (Math.sin(axis) * frame.height) / 2,
+      y: frame.centerY - (Math.cos(axis) * frame.height) / 2,
+    });
+    rotationControlY = topCenter.y - rotationHandleOffset * Math.cos(axis);
+  }
+  let top = Math.min(a.y, rotationControlY),
+    bottom = Math.max(z.y, rotationControlY);
+  if (single?.kind === "shape" && !single.locked) {
+    const shape =
+      state.vectorPreview?.kind === "shape" && state.vectorPreview.id === single.id
+        ? state.vectorPreview
+        : single;
+    const t = transform(single),
+      center = apply(mapping, { x: t.centerX, y: t.centerY });
+    const w = t.width * Math.hypot(mapping.a, mapping.b),
+      h = t.height * Math.hypot(mapping.c, mapping.d);
+    const radians = (t.rotationDeg * Math.PI) / 180;
+    for (const handle of shapeHandles({ ...shape, transform: t }, w, h)) {
+      const x = (handle.position.x - 0.5) * w + handle.inset.x,
+        y = (handle.position.y - 0.5) * h + handle.inset.y;
+      const screenY = center.y + x * Math.sin(radians) + y * Math.cos(radians);
+      top = Math.min(top, screenY - 16);
+      bottom = Math.max(bottom, screenY + 16);
+    }
+  }
   const position = toolbarPosition(
-    { left: a.x, top: a.y, right: z.x, bottom: z.y },
+    {
+      left: a.x,
+      top,
+      right: z.x,
+      bottom,
+    },
     geometry.viewport,
-    geometry.camera.zoom,
+    text ? 8 : 7,
   );
-  const editable = selected.every((o) => !o.locked),
-    locked = selected.every((o) => o.locked),
-    ids = new Set(selected.map((o) => o.id));
-  const canForward = doc.layerOrder.some(
-    (id, index) =>
-      ids.has(id) && index < doc.layerOrder.length - 1 && !ids.has(doc.layerOrder[index + 1]!),
-  );
-  const canBackward = doc.layerOrder.some(
-    (id, index) => ids.has(id) && index > 0 && !ids.has(doc.layerOrder[index - 1]!),
-  );
+  const editable = selected.every((o) => !o.locked);
+  const wrapped = Boolean(single?.seamWrap);
   const actions = [
+    ...(text
+      ? [
+          {
+            name: copy.textEditing.edit,
+            icon: "editText" as const,
+            run: () => controller.beginTextEdit(text.id),
+            disabled: !editable,
+          },
+        ]
+      : []),
     {
       name: copy.editor.center,
       icon: "centerX",
@@ -53,13 +99,13 @@ export function ContextToolbar({
       name: copy.editor.forward,
       icon: "forward",
       run: () => controller.stepOrder("forward"),
-      disabled: !editable || !canForward,
+      disabled: !controller.canStepOrder("forward"),
     },
     {
       name: copy.editor.backward,
       icon: "backward",
       run: () => controller.stepOrder("backward"),
-      disabled: !editable || !canBackward,
+      disabled: !controller.canStepOrder("backward"),
     },
     {
       name: copy.editor.duplicate,
@@ -68,10 +114,10 @@ export function ContextToolbar({
       disabled: !editable,
     },
     {
-      name: locked ? copy.editor.unlock : copy.editor.lock,
-      icon: locked ? "unlock" : "lock",
-      run: () => controller.lockSelection(),
-      disabled: false,
+      name: copy.seams.toggle,
+      icon: "seamWrap",
+      run: () => controller.setSeamWrap(!wrapped),
+      disabled: !editable || !single || !hasSeamRegistration(state.project),
     },
     {
       name: copy.editor.delete,
@@ -86,22 +132,31 @@ export function ContextToolbar({
       data-editor-toolbar
       role="toolbar"
       aria-label={copy.editor.contextActions}
-      dir="ltr"
+      dir={locale === "ar" ? "rtl" : "ltr"}
       style={{
         left: position.left,
         top: position.top,
         width: position.width,
         minHeight: position.height,
+        gap: position.gap,
+        padding: position.padding,
+        justifyContent: "center",
       }}
     >
       {actions.map((action) => (
         <button
           type="button"
-          key={action.icon === "unlock" ? "lock" : action.icon}
+          key={action.icon}
           aria-label={action.name}
-          title={action.name}
+          aria-keyshortcuts={
+            action.icon === "duplicate"
+              ? "Control+D Meta+D"
+              : action.icon === "delete"
+                ? "Delete"
+                : undefined
+          }
           disabled={action.disabled}
-          aria-pressed={action.icon === "lock" || action.icon === "unlock" ? locked : undefined}
+          aria-pressed={action.icon === "seamWrap" ? wrapped : undefined}
           style={{ width: position.target, height: position.target }}
           onClick={(event) => {
             if (action.icon === "delete")

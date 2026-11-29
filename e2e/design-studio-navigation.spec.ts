@@ -1,4 +1,4 @@
-import { setStudioTheme } from "./studio-controls";
+import { setStudioTheme, showEditingTools } from "./studio-controls";
 import { mkdir } from "node:fs/promises";
 import { test, expect, type Page } from "./browser-test";
 import { studioImagesReady } from "./studio-images";
@@ -99,7 +99,8 @@ for (const locale of ["en", "ar"] as const) {
     await page.locator(".ds-hand").click();
     await expect(viewport).toHaveAttribute("data-hand", "false");
     await drag(page, ".ds-viewport", 40, 20);
-    await expect.poll(() => camera(page)).toEqual({ zoom: 100, x: 0, y: 0 });
+    await expect.poll(() => camera(page)).toEqual({ zoom: 100, x: 40, y: 20 });
+    await expect(page.locator(".ds-page")).toHaveAttribute("data-undo-count", "0");
     // Temporary pan belongs to the canvas; Space on a focused button still activates it.
     await page.locator(".ds-viewport").click();
     await page.keyboard.down("Space");
@@ -107,7 +108,7 @@ for (const locale of ["en", "ar"] as const) {
     await drag(page, ".ds-viewport", 40, 20);
     await page.keyboard.up("Space");
     await expect(viewport).toHaveAttribute("data-hand", "false");
-    expect((await camera(page)).x).toBeGreaterThan(30);
+    await expect.poll(() => camera(page)).toEqual({ zoom: 100, x: 80, y: 40 });
     await page.locator(".ds-fit").focus();
     await page.keyboard.press("Space");
     await expect.poll(() => camera(page)).toEqual({ zoom: 100, x: 0, y: 0 });
@@ -202,7 +203,7 @@ for (const locale of ["en", "ar"] as const) {
     expect(landscape!.x + landscape!.width).toBeLessThan(
       (await page.locator(".ds-viewport").boundingBox())!.x,
     );
-    await page.getByRole("button", { name: copy.panelPosition, exact: true }).click();
+    await page.getByRole("button", { name: copy.arrangement.title, exact: true }).click();
     await page.getByRole("button", { name: copy.dockRight, exact: true }).click();
     await settle(page);
     expect((await sheet.boundingBox())!.x).toBeGreaterThan(
@@ -212,7 +213,7 @@ for (const locale of ["en", "ar"] as const) {
     await capture(page, `${locale}-mobile-landscape-panel`);
     await noOverflow(page);
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.getByRole("button", { name: copy.panelPosition, exact: true }).click();
+    await page.getByRole("button", { name: copy.arrangement.title, exact: true }).click();
     await page.getByRole("button", { name: copy.resetPanel, exact: true }).click();
     await settle(page);
     const client = await page.context().newCDPSession(page),
@@ -232,6 +233,7 @@ for (const locale of ["en", "ar"] as const) {
     await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     await expect.poll(async () => (await camera(page)).zoom).toBeGreaterThan(200);
     await expect(sheet).toBeVisible();
+    await showEditingTools(page);
     await page.locator(".ds-hand").click();
     const before = await camera(page);
     await client.send("Input.dispatchTouchEvent", {

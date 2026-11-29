@@ -1,0 +1,48 @@
+{
+  "before": {
+    "closed": {
+      "preview": [359, 495],
+      "arrange": 0,
+      "bodyOverflow": 0,
+      "destinations": ["Library", "Text", "Upload", "Properties"]
+    },
+    "expandedLeft": {
+      "preview": [359, 309.765625],
+      "arrange": 0,
+      "bodyOverflow": 0,
+      "destinations": []
+    }
+  },
+  "after": {
+    "closed": {
+      "preview": [359, 491],
+      "arrange": 1,
+      "bodyOverflow": 0,
+      "destinations": ["Library", "Upload", "Properties", "Layers"]
+    },
+    "expandedLeft": {
+      "preview": [359, 353.765625],
+      "arrange": 1,
+      "bodyOverflow": 0,
+      "destinations": []
+    }
+  },
+  "accordionProfile": {
+    "decodes": 0,
+    "writes": 0,
+    "initial": [572, 286],
+    "final": [572, 286],
+    "sameCanvas": true,
+    "samePanel": true,
+    "toggles": 16,
+    "LayoutCount": 48,
+    "LayoutDuration": 0.009906,
+    "ScriptDuration": 0.512952
+  },
+  "landscape": {
+    "preview": [828, 142],
+    "arrange": 1,
+    "bodyOverflow": 0,
+    "destinations": ["المكتبة", "رفع", "الخصائص", "الطبقات"]
+  }
+}

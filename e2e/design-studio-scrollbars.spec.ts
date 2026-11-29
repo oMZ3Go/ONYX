@@ -1,7 +1,7 @@
 import { mkdir } from "node:fs/promises";
 import { test, expect, type Page } from "./browser-test";
 import { studioImagesReady } from "./studio-images";
-import { setStudioTheme } from "./studio-controls";
+import { clickExposedWorkspace, setStudioTheme } from "./studio-controls";
 import en from "../messages/en.json";
 import ar from "../messages/ar.json";
 
@@ -252,7 +252,7 @@ for (const locale of ["en", "ar"] as const) {
     expect((await panel.boundingBox())!.y).toBeLessThan(before.y - 40);
     await expect(panel).toBeVisible();
     await page.locator(".ds-sheet-pin").click();
-    await page.locator(".ds-viewport").click({ position: { x: 4, y: 4 } });
+    await clickExposedWorkspace(page);
     await expect(panel).toBeHidden();
   });
 }

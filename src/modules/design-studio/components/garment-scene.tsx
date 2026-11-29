@@ -1,32 +1,42 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { GarmentImage } from "./garment-image";
+import { useStudioGuides } from "../use-studio-guides";
+import { silhouetteOutline } from "../editor/edge-profile";
+import { hasSeamRegistration } from "../editor/seam-mapping";
 import { SurfaceBoundary } from "../editor/surface-boundary";
 import type { Editor } from "../editor/use-editor";
-import { fitViewport } from "../viewport";
+import type { Camera } from "../camera";
+import { artworkViewport, fitViewport } from "../viewport";
 import type { AvailableVariant, LocalizedStudioProps, ViewMode } from "../types";
 
 /** Local crossfade: both image groups stay in the canvas stacking context. */
 export function GarmentScene({
   editor,
+  resizingColumns,
   interactive,
+  snapStep,
   view,
   variant,
   viewport,
   captions,
   focus,
-  zoom,
+  camera,
   locale,
   copy,
 }: LocalizedStudioProps & {
   editor: Editor;
+  resizingColumns: boolean;
   interactive: boolean;
+  snapStep?: number;
   view: ViewMode;
   variant: AvailableVariant;
   viewport: { width: number; height: number } | null;
   captions: boolean;
   focus: boolean;
-  zoom: number;
+  camera: Camera;
 }) {
+  const { zoom } = camera;
+  const [guides] = useStudioGuides();
   const [transition, setTransition] = useState<{ view: ViewMode; previous: ViewMode | null }>({
     view,
     previous: null,
@@ -83,11 +93,12 @@ export function GarmentScene({
         data-view={mode}
         data-stacked={stacked}
         data-captions={captions}
+        data-clipped={editor.state.clipGarment}
         aria-hidden={exiting || undefined}
         inert={exiting || undefined}
         style={exiting ? { width: fitted?.width } : undefined}
       >
-        {sides.map((side) => (
+        {sides.map((side, index) => (
           <figure
             key={side}
             className="ds-garment"
@@ -95,9 +106,7 @@ export function GarmentScene({
             style={
               stacked && fitted
                 ? {
-                    width:
-                      (fitted.imageHeight * variant.mockups[side].width) /
-                      variant.mockups[side].height,
+                    width: fitted.mockups[index]!.width,
                   }
                 : { flex: variant.mockups[side].width / variant.mockups[side].height }
             }
@@ -115,8 +124,32 @@ export function GarmentScene({
                 }
                 alt={exiting ? "" : `${copy.workspace[side]} - ${variant.name[locale]}`}
               />
+              {guides.outline && hasSeamRegistration(editor.state.project) && (
+                <svg
+                  aria-hidden="true"
+                  className="ds-hoodie-outline"
+                  data-outline-side={side}
+                  viewBox="0 0 1774 887"
+                  preserveAspectRatio="none"
+                >
+                  <path
+                    d={silhouetteOutline(side)}
+                    fill="none"
+                    stroke="currentColor"
+                    strokeLinejoin="round"
+                    strokeWidth={`calc(var(--ds-outline-weight, 1.35px) * ${100 / zoom})`}
+                    vectorEffect="non-scaling-stroke"
+                  />
+                </svg>
+              )}
               <SurfaceBoundary
+                resizingColumns={resizingColumns}
+                snapStep={snapStep}
+                smartAlignment={guides.smart}
                 maskSrc={variant.mockups[side].originalSrc}
+                viewportFrame={
+                  fitted && viewport ? artworkViewport(viewport, fitted, index, camera) : undefined
+                }
                 editor={editor}
                 side={side}
                 interactive={interactive && !exiting}

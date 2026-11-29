@@ -223,7 +223,6 @@ for (const locale of ["en", "ar"] as const) {
 
   test(`${locale}: repeated Pause and Play never move utility-bar elements`, async ({ page }) => {
     await page.goto(`/${locale}`);
-    await page.evaluate(() => document.fonts.ready);
     const toggle = page.locator(".motion-toggle");
     const boxes = () =>
       page.locator(".footer-bottom, .footer-bottom > *").evaluateAll((elements) =>
@@ -234,10 +233,15 @@ for (const locale of ["en", "ar"] as const) {
       );
     for (const width of [320, 390, 768, 1024, 1440, 1920]) {
       await page.setViewportSize({ width, height: 950 });
-      await page.evaluate(() =>
-        scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }),
-      );
-      await expect(toggle).toBeInViewport();
+      const logo = page.locator(".footer-brand img");
+      await logo.scrollIntoViewIfNeeded();
+      await logo.evaluate(async (image: HTMLImageElement) => {
+        // The optimized logo's decoded aspect ratio can move everything below it by a fraction of a pixel.
+        await new Promise(requestAnimationFrame);
+        await Promise.all([image.decode(), document.fonts.ready]);
+        scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" });
+      });
+      await expect(toggle).toBeInViewport({ ratio: 1 });
       const baseline = await boxes();
       for (let count = 0; count < 6; count++) {
         await toggle.click();

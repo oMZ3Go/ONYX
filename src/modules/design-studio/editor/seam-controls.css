@@ -1,0 +1,117 @@
+.ds-seam-control label,
+.ds-seam-control legend,
+.ds-linked-layers button {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.ds-seam-control label {
+  min-height: 44px;
+  cursor: pointer;
+}
+.ds-seam-control input {
+  accent-color: var(--ds-icon-accent);
+}
+.ds-seam-control p,
+.ds-linked-layers > span {
+  color: var(--ds-muted);
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+.ds-linked-layers {
+  display: grid;
+  gap: 0.35rem;
+  margin-block-start: 0.5rem;
+}
+.ds-linked-layers button {
+  text-align: start;
+  min-height: 44px;
+  line-height: 1.35;
+  color: var(--ds-text);
+  background: var(--ds-panel-inset);
+  border: 1px solid var(--ds-line);
+  border-radius: 6px;
+  padding: 0.4rem 0.6rem;
+}
+.ds-layer-text .ds-seam-badge {
+  display: inline-flex;
+  margin-inline-start: 0.3rem;
+  vertical-align: middle;
+  color: var(--ds-icon-accent);
+}
+.ds-seam-badge svg {
+  width: 0.85rem;
+  height: 0.85rem;
+}
+.ds-page .ds-seam-hit {
+  position: absolute;
+  min-width: 0;
+  min-height: 0;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  pointer-events: auto;
+  cursor: pointer;
+}
+.ds-page .ds-seam-hit:focus-visible {
+  background: var(--ds-selection-fill);
+  outline: 2px solid var(--ds-canvas-selection);
+}
+.ds-page .ds-edge-clip-def {
+  position: absolute;
+  pointer-events: none;
+  width: 0;
+  height: 0;
+}
+.ds-surface-hits {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.ds-selected-wrap {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  background: var(--ds-panel-inset);
+  color: var(--ds-icon-accent);
+  outline: 1px solid var(--ds-canvas-selection);
+  transform-origin: top left;
+  pointer-events: none;
+}
+.ds-page .ds-selected-wrap svg {
+  width: 13px;
+  height: 13px;
+}
+.ds-edge-limit {
+  margin-block-start: 0.35rem;
+}
+.ds-page .ds-hoodie-outline {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  color: #93cbd6;
+}
+.ds-page[data-theme="light"] .ds-hoodie-outline {
+  --ds-outline-weight: 2.6px;
+  color: #183c49;
+}
+.ds-outline-option {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-height: 44px;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+.ds-outline-option input {
+  accent-color: var(--ds-icon-accent);
+}
+.ds-context-toolbar button[aria-pressed="true"] {
+  background: var(--ds-selection-fill);
+  color: var(--ds-icon-accent);
+}

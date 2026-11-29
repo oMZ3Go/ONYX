@@ -1,5 +1,24 @@
-﻿import { useEffect, useEffectEvent, useRef, useState, type RefObject } from "react";
-import { boundCamera, zoomAt, type Camera, type CameraGeometry } from "./camera";
+import {
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type RefObject,
+} from "react";
+import {
+  boundCamera,
+  panFrom,
+  pinchFrom,
+  zoomAt,
+  type Camera,
+  type CameraGeometry,
+} from "./camera";
+import { magneticPan } from "./grid";
+
+type Point = { x: number; y: number };
+type PointerSample = Point & { startedAt: number };
+type Gesture = { camera: Camera; first: Point; second?: Point; viewportCenter: Point };
 
 export function useCameraNavigation(
   viewport: RefObject<HTMLDivElement | null>,
@@ -7,16 +26,20 @@ export function useCameraNavigation(
   geometry: CameraGeometry | null,
   onCamera: (camera: Camera) => void,
   cancelArtwork: () => void,
+  snap: boolean,
+  editingText = false,
 ) {
-  const [hand, setHand] = useState(false);
-  const [temporaryHand, setTemporaryHand] = useState(false);
+  const [hand, setHand] = useState(false),
+    [temporaryHand, setTemporaryHand] = useState(false);
   const [dragging, setDragging] = useState(false);
-  const live = useRef(camera);
-  useEffect(() => {
-    live.current = camera;
+  const [preview, setPreview] = useState<Camera | null>(null);
+  const live = useRef(camera),
+    navigating = useRef(false);
+  useLayoutEffect(() => {
+    if (!navigating.current) live.current = camera;
   }, [camera]);
   const constrain = useEffectEvent(() => {
-    if (!geometry) return;
+    if (!geometry || navigating.current) return;
     const next = boundCamera(camera, geometry);
     if (next.zoom !== camera.zoom || next.x !== camera.x || next.y !== camera.y) onCamera(next);
   });
@@ -29,163 +52,258 @@ export function useCameraNavigation(
     geometry?.contentHeight,
     geometry?.maximum,
   ]);
-  const send = useEffectEvent((next: Camera) => {
-    if (geometry) {
-      live.current = boundCamera(next, geometry);
-      onCamera(live.current);
-    }
-  });
-  const zoom = useEffectEvent((next: number, anchor: { x: number; y: number }) =>
-    geometry ? zoomAt(live.current, next, anchor, geometry) : live.current,
-  );
+  const currentGeometry = useEffectEvent(() => geometry);
   const canDrag = useEffectEvent(() => hand || temporaryHand);
+  const snapEnabled = useEffectEvent(() => snap);
+  const editing = useEffectEvent(() => editingText);
   const cancel = useEffectEvent(cancelArtwork);
+  const commit = useEffectEvent((next: Camera) => {
+    if (next.x !== camera.x || next.y !== camera.y || next.zoom !== camera.zoom) onCamera(next);
+  });
+
   useEffect(() => {
     const el = viewport.current;
     if (!el) return;
-    const points = new Map<number, { x: number; y: number }>();
-    let frame = 0,
-      pending: Camera | null = null,
+    const points = new Map<number, PointerSample>();
+    let gesture: Gesture | null = null,
+      pendingPan = false,
+      frame = 0,
       moved = false,
-      navigating = false;
+      pinched = false;
+    const flush = () => {
+      cancelAnimationFrame(frame);
+      frame = 0;
+      if (navigating.current) setPreview(live.current);
+      else commit(live.current);
+    };
     const queue = (next: Camera) => {
       live.current = next;
-      pending = next;
-      if (!frame)
-        frame = requestAnimationFrame(() => {
-          frame = 0;
-          if (pending) send(pending);
-          pending = null;
-        });
+      if (!frame) frame = requestAnimationFrame(flush);
     };
-    const relative = (x: number, y: number) => {
-      const b = el.getBoundingClientRect();
-      return { x: x - b.x - b.width / 2, y: y - b.y - b.height / 2 };
+    const captureBasis = () => {
+      const [first, second] = points.values();
+      const rect = el.getBoundingClientRect();
+      gesture = {
+        camera: live.current,
+        first: first!,
+        second,
+        viewportCenter: { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 },
+      };
     };
-    const down = (event: PointerEvent) => {
-      if (event.target instanceof Element && event.target.closest("[data-editor-toolbar]")) return;
-      if (event.button !== 0 || (event.pointerType !== "touch" && !canDrag())) return;
-      if (!points.size) moved = false;
-      points.set(event.pointerId, { x: event.clientX, y: event.clientY });
-      if (canDrag() || points.size > 1) {
-        cancel();
-        navigating = true;
-        for (const id of points.keys()) el.setPointerCapture(id);
-        event.preventDefault();
-        event.stopImmediatePropagation();
-        setDragging(true);
-      }
-    };
-    const move = (event: PointerEvent) => {
-      const previous = points.get(event.pointerId);
-      if (!previous) return;
-      const before = [...points.values()];
-      points.set(event.pointerId, { x: event.clientX, y: event.clientY });
-      const after = [...points.values()];
-      if (navigating || canDrag()) event.stopImmediatePropagation();
-      if (points.size >= 2) {
-        event.preventDefault();
-        moved = true;
-        setDragging(true);
-        const mid = (p: typeof before) => ({
-          x: (p[0]!.x + p[1]!.x) / 2,
-          y: (p[0]!.y + p[1]!.y) / 2,
-        });
-        const distance = (p: typeof before) => Math.hypot(p[0]!.x - p[1]!.x, p[0]!.y - p[1]!.y);
-        const a = mid(before),
-          b = mid(after),
-          length = distance(before);
-        const next = zoom(
-          live.current.zoom * (length > 2 ? distance(after) / length : 1),
-          relative(a.x, a.y),
-        );
-        queue({ ...next, x: next.x + b.x - a.x, y: next.y + b.y - a.y });
-      } else if (canDrag()) {
-        event.preventDefault();
-        const dx = event.clientX - previous.x,
-          dy = event.clientY - previous.y;
-        if (Math.abs(dx) + Math.abs(dy) > 1) moved = true;
-        queue({ ...live.current, x: live.current.x + dx, y: live.current.y + dy });
-      }
-    };
-    const up = (event: PointerEvent) => {
-      if (event.type === "lostpointercapture" && event.target !== el) return;
-      if (event.type !== "pointerup") cancel();
-      if (navigating) event.stopImmediatePropagation();
-      points.delete(event.pointerId);
-      if (el.hasPointerCapture(event.pointerId)) el.releasePointerCapture(event.pointerId);
+    const down = (e: PointerEvent) => {
+      if (editing()) return;
+      const target = e.target instanceof Element ? e.target : null;
+      if (
+        target?.closest(
+          "[data-editor-toolbar],[data-text-editing],textarea,input,select,[contenteditable=true]",
+        )
+      )
+        return;
+      if (e.button !== 0 || points.size >= 2) return;
+      const artwork = target?.closest(".ds-object-hit,.ds-transform-handle,[data-seam-source]");
+      if (artwork && !canDrag() && e.pointerType !== "touch") return;
       if (!points.size) {
-        setDragging(false);
-        navigating = false;
+        moved = false;
+        pinched = false;
+        pendingPan = false;
+        gesture = null;
       }
-    };
-    const wheel = (event: WheelEvent) => {
+      points.set(e.pointerId, { x: e.clientX, y: e.clientY, startedAt: e.timeStamp });
+      if (!canDrag() && points.size === 1) {
+        if (!artwork) {
+          pendingPan = true;
+          captureBasis();
+        }
+        return;
+      }
+      pendingPan = false;
       cancel();
-      event.preventDefault();
-      const delta =
-        event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? el.clientHeight : 1);
+      navigating.current = true;
+      pinched ||= points.size === 2;
+      captureBasis();
+      for (const id of points.keys()) el.setPointerCapture(id);
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      setDragging(true);
+    };
+    const update = (e: PointerEvent) => {
+      const previous = points.get(e.pointerId),
+        g = currentGeometry();
+      if (!previous || e.timeStamp < previous.startedAt) return;
+      points.set(e.pointerId, { ...previous, x: e.clientX, y: e.clientY });
+      if (!gesture || !g) return;
+      const [first, second] = points.values();
+      if (!first) return;
+      if (pendingPan) {
+        const threshold = e.pointerType === "touch" ? 6 : 4;
+        if (Math.hypot(first.x - gesture.first.x, first.y - gesture.first.y) < threshold) return;
+        pendingPan = false;
+        cancel();
+        navigating.current = true;
+        el.setPointerCapture(e.pointerId);
+        setDragging(true);
+      }
+      moved ||=
+        Math.hypot(first.x - gesture.first.x, first.y - gesture.first.y) > 1 || Boolean(second);
+      return second && gesture.second
+        ? pinchFrom(
+            gesture.camera,
+            [gesture.first, gesture.second],
+            [first, second],
+            gesture.viewportCenter,
+            g,
+          )
+        : panFrom(gesture.camera, gesture.first, first, g);
+    };
+    const move = (e: PointerEvent) => {
+      const next = update(e);
+      if (!next) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      queue(next);
+    };
+    const finish = () => {
+      cancelAnimationFrame(frame);
+      frame = 0;
+      navigating.current = false;
+      gesture = null;
+      commit(live.current);
+      setPreview(null);
+      setDragging(false);
+    };
+    const up = (e: PointerEvent) => {
+      const p = points.get(e.pointerId);
+      if (
+        !p ||
+        e.timeStamp < p.startedAt ||
+        (e.type === "lostpointercapture" && (e.target !== el || el.hasPointerCapture(e.pointerId)))
+      )
+        return;
+      const next = e.type === "pointerup" && navigating.current ? update(e) : undefined;
+      if (next) live.current = next;
+      points.delete(e.pointerId);
+      if (el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId);
+      if (!navigating.current) {
+        pendingPan = false;
+        gesture = null;
+        return;
+      }
+      e.stopImmediatePropagation();
+      if (points.size) {
+        captureBasis();
+        if (next) queue(next);
+        return;
+      }
+      const g = currentGeometry();
+      if (
+        e.type === "pointerup" &&
+        gesture &&
+        g &&
+        moved &&
+        !pinched &&
+        !e.altKey &&
+        snapEnabled()
+      ) {
+        live.current = boundCamera(
+          { ...live.current, ...magneticPan(live.current, gesture.camera, live.current.zoom) },
+          g,
+        );
+      }
+      finish();
+    };
+    const wheel = (e: WheelEvent) => {
+      if (editing()) return;
+      if (
+        e.target instanceof Element &&
+        e.target.closest("[data-text-editing],textarea,input,select,[contenteditable=true]")
+      )
+        return;
+      const g = currentGeometry();
+      if (!g) return;
+      e.preventDefault();
+      if (navigating.current) return;
+      cancel();
+      const rect = el.getBoundingClientRect();
+      const delta = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? el.clientHeight : 1);
       queue(
-        zoom(
+        zoomAt(
+          live.current,
           live.current.zoom * Math.exp(-Math.max(-200, Math.min(200, delta)) * 0.003),
-          relative(event.clientX, event.clientY),
+          { x: e.clientX - rect.x - rect.width / 2, y: e.clientY - rect.y - rect.height / 2 },
+          g,
         ),
       );
     };
-    const click = (event: MouseEvent) => {
+    const click = (e: MouseEvent) => {
       if (moved) {
-        event.preventDefault();
-        event.stopImmediatePropagation();
+        e.preventDefault();
+        e.stopImmediatePropagation();
         moved = false;
       }
     };
-    const key = (event: KeyboardEvent) => {
-      const target = event.target;
+    const key = (e: KeyboardEvent) => {
+      if (editing() || e.isComposing) return;
+      const target = e.target;
       if (
-        event.code !== "Space" ||
+        e.code !== "Space" ||
         !el.matches(":hover") ||
         (target instanceof HTMLElement &&
           (target.isContentEditable || /INPUT|TEXTAREA|SELECT|BUTTON/.test(target.tagName)))
       )
         return;
-      event.preventDefault();
+      e.preventDefault();
       cancel();
-      setTemporaryHand(event.type === "keydown");
+      setTemporaryHand(true);
+    };
+    const keyup = (e: KeyboardEvent) => {
+      if (e.code === "Space") setTemporaryHand(false);
     };
     const release = () => {
-      setTemporaryHand(false);
-      setDragging(false);
+      const captured = [...points.keys()];
       points.clear();
-      navigating = false;
+      pendingPan = false;
+      gesture = null;
+      for (const id of captured) if (el.hasPointerCapture(id)) el.releasePointerCapture(id);
+      if (navigating.current) finish();
+      setTemporaryHand(false);
       cancel();
     };
-    const keyup = (event: KeyboardEvent) => {
-      if (event.code === "Space") setTemporaryHand(false);
+    const hidden = () => {
+      if (document.hidden) release();
     };
     el.addEventListener("pointerdown", down, true);
     el.addEventListener("pointermove", move, true);
     el.addEventListener("pointerup", up, true);
     el.addEventListener("pointercancel", up, true);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
     el.addEventListener("lostpointercapture", up, true);
     el.addEventListener("wheel", wheel, { passive: false });
     el.addEventListener("click", click, true);
     window.addEventListener("keydown", key);
     window.addEventListener("keyup", keyup);
     window.addEventListener("blur", release);
+    document.addEventListener("visibilitychange", hidden);
     return () => {
       cancelAnimationFrame(frame);
+      navigating.current = false;
       el.removeEventListener("pointerdown", down, true);
       el.removeEventListener("pointermove", move, true);
       el.removeEventListener("pointerup", up, true);
       el.removeEventListener("pointercancel", up, true);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
       el.removeEventListener("lostpointercapture", up, true);
       el.removeEventListener("wheel", wheel);
       el.removeEventListener("click", click, true);
       window.removeEventListener("keydown", key);
       window.removeEventListener("keyup", keyup);
       window.removeEventListener("blur", release);
+      document.removeEventListener("visibilitychange", hidden);
     };
   }, [viewport]);
   return {
+    camera: preview ?? camera,
     hand,
     activeHand: hand || temporaryHand,
     dragging,

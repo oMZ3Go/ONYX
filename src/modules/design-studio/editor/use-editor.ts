@@ -8,6 +8,34 @@ import { EditorController } from "./controller";
 
 // Browser memory only: survives locale navigation; reload intentionally starts a new project.
 let session: EditorController | undefined;
+let releaseSessionListeners: (() => void) | undefined;
+function observeSession(controller: EditorController) {
+  const { uploads } = controller;
+  const warn = (event: BeforeUnloadEvent) => {
+    event.preventDefault();
+    event.returnValue = "";
+  };
+  const watch = () => {
+    if (uploads.hasAssets) window.addEventListener("beforeunload", warn);
+    else window.removeEventListener("beforeunload", warn);
+  };
+  const unsubscribe = uploads.subscribe(watch);
+  const end = (event: PageTransitionEvent) => {
+    if (!event.persisted) {
+      releaseSessionListeners?.();
+      releaseSessionListeners = undefined;
+      uploads.dispose();
+      session = undefined;
+    }
+  };
+  window.addEventListener("pagehide", end);
+  watch();
+  return () => {
+    unsubscribe();
+    window.removeEventListener("pagehide", end);
+    window.removeEventListener("beforeunload", warn);
+  };
+}
 export function useEditor(catalog: StudioCatalog, productId: string, variantId: string) {
   const [controller] = useState(() => {
     if (
@@ -23,7 +51,12 @@ export function useEditor(catalog: StudioCatalog, productId: string, variantId: 
       }),
       catalog,
     );
-    if (typeof window !== "undefined") session = created;
+    if (typeof window !== "undefined") {
+      releaseSessionListeners?.();
+      releaseSessionListeners = undefined;
+      session?.uploads.dispose();
+      session = created;
+    }
     return created;
   });
   const [serverSnapshot] = useState(() => controller.getSnapshot());
@@ -33,9 +66,14 @@ export function useEditor(catalog: StudioCatalog, productId: string, variantId: 
     () => serverSnapshot,
   );
   useEffect(() => {
+    if (session === controller && !releaseSessionListeners) {
+      releaseSessionListeners = observeSession(controller);
+    }
     let nudging: number | undefined;
     const key = (event: KeyboardEvent) => {
       if (
+        controller.getSnapshot().editingText ||
+        (event.target instanceof Element && event.target.closest("dialog[open]")) ||
         event.isComposing ||
         (event.target instanceof HTMLElement &&
           (event.target.isContentEditable || /INPUT|TEXTAREA|SELECT/.test(event.target.tagName)))

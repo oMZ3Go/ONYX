@@ -3,7 +3,7 @@ import { availableVariants, compatibleArtworks } from "../catalog/selectors";
 import type { StudioCatalog } from "../types";
 import type { AssetRecord, EditorProject } from "./document";
 
-export function catalogAsset(project: EditorProject, catalog: StudioCatalog, id: string) {
+export function resolvePlacementProduct(project: EditorProject, catalog: StudioCatalog) {
   const product = catalog.products.find((p) => p.id === project.garment.productId);
   if (
     catalog.revision !== project.catalogRevision ||
@@ -11,6 +11,10 @@ export function catalogAsset(project: EditorProject, catalog: StudioCatalog, id:
     !availableVariants(product).some((v) => v.id === project.garment.variantId)
   )
     throw new Error("Unresolved catalog or garment");
+  return product;
+}
+export function catalogAsset(project: EditorProject, catalog: StudioCatalog, id: string) {
+  const product = resolvePlacementProduct(project, catalog);
   const artwork = compatibleArtworks(catalog.artworks, product.id, project.garment.variantId).find(
     (a) => a.id === id,
   );

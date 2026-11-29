@@ -1,0 +1,737 @@
+{
+  "repository": ".",
+  "branch": "feat/design-studio-editor",
+  "head": "f5a1f373cac0262d9dabc8eccd2ca9532848f47a",
+  "workingTree": {
+    "trackedModified": 43,
+    "untracked": 107,
+    "staged": 0,
+    "paths": [
+      {
+        "status": " M",
+        "file": "docs/architecture/editor-integration.md"
+      },
+      {
+        "status": " M",
+        "file": "docs/phase-03/phase-03.2-milestone-2.md"
+      },
+      {
+        "status": " M",
+        "file": "docs/spikes/editor-rendering-quality.md"
+      },
+      {
+        "status": " M",
+        "file": "e2e/design-studio-editor.spec.ts"
+      },
+      {
+        "status": " M",
+        "file": "e2e/design-studio-foundations.spec.ts"
+      },
+      {
+        "status": " M",
+        "file": "e2e/design-studio-layout.spec.ts"
+      },
+      {
+        "status": " M",
+        "file": "e2e/design-studio-navigation.spec.ts"
+      },
+      {
+        "status": " M",
+        "file": "e2e/design-studio-page.spec.ts"
+      },
+      {
+        "status": " M",
+        "file": "e2e/design-studio-refinements.spec.ts"
+      },
+      {
+        "status": " M",
+        "file": "e2e/design-studio-rendering.spec.ts"
+      },
+      {
+        "status": " M",
+        "file": "e2e/landing.spec.ts"
+      },
+      {
+        "status": " M",
+        "file": "messages/ar.json"
+      },
+      {
+        "status": " M",
+        "file": "messages/en.json"
+      },
+      {
+        "status": " M",
+        "file": "playwright.config.ts"
+      },
+      {
+        "status": " M",
+        "file": "src/app/[locale]/design-studio/page.tsx"
+      },
+      {
+        "status": " M",
+        "file": "src/modules/design-studio/camera.ts"
+      },
+      {
+        "status": " M",
+        "file": "src/modules/design-studio/components/asset-library.tsx"
+      },
+      {
+        "status": " M",
+        "file": "src/modules/design-studio/components/garment-scene.tsx"
+      },
+      {
+        "status": " M",
+        "file": "src/modules/design-studio/components/inspector-layout.tsx"
+      },
+      {
+        "status": " M",
+        "file": "src/modules/design-studio/components/inspector.tsx"
+      },
+      {
+        "status": " M",
+        "file": "src/modules/design-studio/components/panel-resize-handle.tsx"
+      },
+      {
+        "status": " M",
+        "file": "src/modules/design-studio/components/responsive-panel.tsx"
+      },
+      {
+        "status": " M",
+        "file": "src/modules/design-studio/components/studio-icon.tsx"
+      },
+      {
+        "status": " M",
+        "file": "src/modules/design-studio/components/workspace.tsx"
+      },
+      {
+        "status": " M",
+        "file": "src/modules/design-studio/editor/catalog-assets.ts"
+      },
+      {
+        "status": " M",
+        "file": "src/modules/design-studio/editor/context-toolbar.tsx"
+      },
+      {
+        "status": " M",
+        "file": "src/modules/design-studio/editor/controller.test.ts"
+      },
+      {
+        "status": " M",
+        "file": "src/modules/design-studio/editor/controller.ts"
+      },
+      {
+        "status": " M",
+        "file": "src/modules/design-studio/editor/decoded-image.ts"
+      },
+      {
+        "status": " M",
+        "file": "src/modules/design-studio/editor/document.ts"
+      },
+      {
+        "status": " M",
+        "file": "src/modules/design-studio/editor/editor-controls.tsx"
+      },
+      {
+        "status": " M",
+        "file": "src/modules/design-studio/editor/editor-surface.tsx"
+      },
+      {
+        "status": " M",
+        "file": "src/modules/design-studio/editor/render-quality.test.ts"
+      },
+      {
+        "status": " M",
+        "file": "src/modules/design-studio/editor/render-quality.ts"
+      },
+      {
+        "status": " M",
+        "file": "src/modules/design-studio/editor/use-editor.ts"
+      },
+      {
+        "status": " M",
+        "file": "src/modules/design-studio/editor/validation.ts"
+      },
+      {
+        "status": " M",
+        "file": "src/modules/design-studio/state.ts"
+      },
+      {
+        "status": " M",
+        "file": "src/modules/design-studio/studio-shell.tsx"
+      },
+      {
+        "status": " M",
+        "file": "src/modules/design-studio/studio.css"
+      },
+      {
+        "status": " M",
+        "file": "src/modules/design-studio/types.ts"
+      },
+      {
+        "status": " M",
+        "file": "src/modules/design-studio/use-camera-navigation.ts"
+      },
+      {
+        "status": " M",
+        "file": "src/modules/design-studio/viewport.test.ts"
+      },
+      {
+        "status": " M",
+        "file": "src/modules/design-studio/viewport.ts"
+      },
+      {
+        "status": "??",
+        "file": "docs/phase-03/milestone-2-refinement-progress.md"
+      },
+      {
+        "status": "??",
+        "file": "docs/phase-03/phase-03.2-user-image-upload.md"
+      },
+      {
+        "status": "??",
+        "file": "docs/phase-03/studio-refinement-and-upload-progress.md"
+      },
+      {
+        "status": "??",
+        "file": "docs/spikes/evidence/editor-m2/advanced/desktop-layout.webp"
+      },
+      {
+        "status": "??",
+        "file": "docs/spikes/evidence/editor-m2/advanced/fullscreen-ar.webp"
+      },
+      {
+        "status": "??",
+        "file": "docs/spikes/evidence/editor-m2/advanced/inspector-sections.webp"
+      },
+      {
+        "status": "??",
+        "file": "docs/spikes/evidence/editor-m2/advanced/panel-gutter-after-off.png"
+      },
+      {
+        "status": "??",
+        "file": "docs/spikes/evidence/editor-m2/advanced/panel-gutter-after-on.png"
+      },
+      {
+        "status": "??",
+        "file": "docs/spikes/evidence/editor-m2/advanced/panel-gutter-before-off.png"
+      },
+      {
+        "status": "??",
+        "file": "docs/spikes/evidence/editor-m2/advanced/panel-gutter-before-on.png"
+      },
+      {
+        "status": "??",
+        "file": "docs/spikes/evidence/editor-m2/advanced/panel-occlusion.json"
+      },
+      {
+        "status": "??",
+        "file": "docs/spikes/evidence/editor-m2/advanced/phone-controls.webp"
+      },
+      {
+        "status": "??",
+        "file": "docs/spikes/evidence/editor-m2/advanced/rotated-handles-ar.png"
+      },
+      {
+        "status": "??",
+        "file": "docs/spikes/evidence/editor-m2/advanced/seam-both.webp"
+      },
+      {
+        "status": "??",
+        "file": "docs/spikes/evidence/editor-m2/advanced/seam-registration.webp"
+      },
+      {
+        "status": "??",
+        "file": "docs/spikes/evidence/editor-m2/advanced/selection-reveal.webp"
+      },
+      {
+        "status": "??",
+        "file": "docs/spikes/evidence/editor-m2/advanced/tablet-library.webp"
+      },
+      {
+        "status": "??",
+        "file": "docs/spikes/evidence/editor-m2/advanced/toolbar-geometry.json"
+      },
+      {
+        "status": "??",
+        "file": "docs/spikes/evidence/editor-m2/advanced/transform-measurements.json"
+      },
+      {
+        "status": "??",
+        "file": "docs/spikes/evidence/editor-m2/advanced/verification.json"
+      },
+      {
+        "status": "??",
+        "file": "docs/spikes/evidence/editor-m2/advanced/vertical-mirror.webp"
+      },
+      {
+        "status": "??",
+        "file": "docs/spikes/evidence/editor-m2/ar-desktop.png"
+      },
+      {
+        "status": "??",
+        "file": "docs/spikes/evidence/editor-m2/compare-canvas.mjs"
+      },
+      {
+        "status": "??",
+        "file": "docs/spikes/evidence/editor-m2/controlled-canvas.json"
+      },
+      {
+        "status": "??",
+        "file": "docs/spikes/evidence/editor-m2/en-mobile.png"
+      },
+      {
+        "status": "??",
+        "file": "docs/spikes/evidence/editor-m2/outside-garment-clip-off.png"
+      },
+      {
+        "status": "??",
+        "file": "docs/spikes/evidence/editor-m2/outside-garment-clip-on.png"
+      },
+      {
+        "status": "??",
+        "file": "docs/spikes/evidence/editor-m2/panels/desktop-panels.png"
+      },
+      {
+        "status": "??",
+        "file": "docs/spikes/evidence/editor-m2/panels/mobile-layers.png"
+      },
+      {
+        "status": "??",
+        "file": "docs/spikes/evidence/editor-m2/panels/mobile-library-rtl.png"
+      },
+      {
+        "status": "??",
+        "file": "docs/spikes/evidence/editor-m2/panels/tablet-library-rtl.png"
+      },
+      {
+        "status": "??",
+        "file": "docs/spikes/evidence/editor-m2/reconstruction-measurements.json"
+      },
+      {
+        "status": "??",
+        "file": "docs/spikes/evidence/editor-m2/rendering-measurements.json"
+      },
+      {
+        "status": "??",
+        "file": "docs/spikes/evidence/editor-m2/resize-dpr2-during.png"
+      },
+      {
+        "status": "??",
+        "file": "docs/spikes/evidence/editor-m2/resize-dpr2-released.png"
+      },
+      {
+        "status": "??",
+        "file": "docs/spikes/evidence/editor-m2/source-assets.json"
+      },
+      {
+        "status": "??",
+        "file": "docs/spikes/evidence/editor-m2/verification.json"
+      },
+      {
+        "status": "??",
+        "file": "docs/spikes/evidence/editor-m2/zoom-aware.png"
+      },
+      {
+        "status": "??",
+        "file": "docs/spikes/evidence/editor-m2/zoom-fixed.png"
+      },
+      {
+        "status": "??",
+        "file": "docs/spikes/evidence/studio-refinement/camera-registration.json"
+      },
+      {
+        "status": "??",
+        "file": "docs/spikes/evidence/studio-refinement/desktop-en-arrange.webp"
+      },
+      {
+        "status": "??",
+        "file": "docs/spikes/evidence/studio-refinement/desktop-upload.webp"
+      },
+      {
+        "status": "??",
+        "file": "docs/spikes/evidence/studio-refinement/drag-snap-en.png"
+      },
+      {
+        "status": "??",
+        "file": "docs/spikes/evidence/studio-refinement/edge-wrap.json"
+      },
+      {
+        "status": "??",
+        "file": "docs/spikes/evidence/studio-refinement/edge-wrap.webp"
+      },
+      {
+        "status": "??",
+        "file": "docs/spikes/evidence/studio-refinement/focus-and-browser-zoom.json"
+      },
+      {
+        "status": "??",
+        "file": "docs/spikes/evidence/studio-refinement/hoodie-outline.webp"
+      },
+      {
+        "status": "??",
+        "file": "docs/spikes/evidence/studio-refinement/library-en-narrow.webp"
+      },
+      {
+        "status": "??",
+        "file": "docs/spikes/evidence/studio-refinement/library-en-wide.webp"
+      },
+      {
+        "status": "??",
+        "file": "docs/spikes/evidence/studio-refinement/mobile-upload-collection.webp"
+      },
+      {
+        "status": "??",
+        "file": "docs/spikes/evidence/studio-refinement/mobile-workspace-measurements.json"
+      },
+      {
+        "status": "??",
+        "file": "docs/spikes/evidence/studio-refinement/phone-ar-390-upload.webp"
+      },
+      {
+        "status": "??",
+        "file": "docs/spikes/evidence/studio-refinement/phone-ar-844-landscape.webp"
+      },
+      {
+        "status": "??",
+        "file": "docs/spikes/evidence/studio-refinement/phone-en-375-preview.webp"
+      },
+      {
+        "status": "??",
+        "file": "docs/spikes/evidence/studio-refinement/phone-en-375-side-after.webp"
+      },
+      {
+        "status": "??",
+        "file": "docs/spikes/evidence/studio-refinement/phone-en-375-side-before.webp"
+      },
+      {
+        "status": "??",
+        "file": "docs/spikes/evidence/studio-refinement/selection-ar.png"
+      },
+      {
+        "status": "??",
+        "file": "docs/spikes/evidence/studio-refinement/tablet-library.webp"
+      },
+      {
+        "status": "??",
+        "file": "docs/spikes/evidence/studio-refinement/verification.json"
+      },
+      {
+        "status": "??",
+        "file": "docs/spikes/evidence/studio-refinement/workspace-browser-matrix.json"
+      },
+      {
+        "status": "??",
+        "file": "docs/spikes/hoodie-edge-wrap-preview.md"
+      },
+      {
+        "status": "??",
+        "file": "docs/spikes/hoodie-seam-preview.md"
+      },
+      {
+        "status": "??",
+        "file": "e2e/design-studio-advanced-transforms.spec.ts"
+      },
+      {
+        "status": "??",
+        "file": "e2e/design-studio-desktop-arrangement.spec.ts"
+      },
+      {
+        "status": "??",
+        "file": "e2e/design-studio-edge-wrap.spec.ts"
+      },
+      {
+        "status": "??",
+        "file": "e2e/design-studio-guides.spec.ts"
+      },
+      {
+        "status": "??",
+        "file": "e2e/design-studio-inspector.spec.ts"
+      },
+      {
+        "status": "??",
+        "file": "e2e/design-studio-interface.spec.ts"
+      },
+      {
+        "status": "??",
+        "file": "e2e/design-studio-layers.spec.ts"
+      },
+      {
+        "status": "??",
+        "file": "e2e/design-studio-library.spec.ts"
+      },
+      {
+        "status": "??",
+        "file": "e2e/design-studio-panel-layout.spec.ts"
+      },
+      {
+        "status": "??",
+        "file": "e2e/design-studio-reconstruction.spec.ts"
+      },
+      {
+        "status": "??",
+        "file": "e2e/design-studio-seams.spec.ts"
+      },
+      {
+        "status": "??",
+        "file": "e2e/design-studio-uploads.spec.ts"
+      },
+      {
+        "status": "??",
+        "file": "e2e/design-studio-workspace-refinement.spec.ts"
+      },
+      {
+        "status": "??",
+        "file": "e2e/fixtures/reconstructed-surface.tsx"
+      },
+      {
+        "status": "??",
+        "file": "scripts/hoodie-edge-profile.py"
+      },
+      {
+        "status": "??",
+        "file": "src/modules/design-studio/components/arrange-workspace.tsx"
+      },
+      {
+        "status": "??",
+        "file": "src/modules/design-studio/components/design-library.css"
+      },
+      {
+        "status": "??",
+        "file": "src/modules/design-studio/components/desktop-layout.css"
+      },
+      {
+        "status": "??",
+        "file": "src/modules/design-studio/components/desktop-stack.tsx"
+      },
+      {
+        "status": "??",
+        "file": "src/modules/design-studio/components/inspector-controls.css"
+      },
+      {
+        "status": "??",
+        "file": "src/modules/design-studio/components/studio-guides.css"
+      },
+      {
+        "status": "??",
+        "file": "src/modules/design-studio/components/upload-library.css"
+      },
+      {
+        "status": "??",
+        "file": "src/modules/design-studio/components/upload-library.tsx"
+      },
+      {
+        "status": "??",
+        "file": "src/modules/design-studio/desktop-layout.test.ts"
+      },
+      {
+        "status": "??",
+        "file": "src/modules/design-studio/desktop-layout.ts"
+      },
+      {
+        "status": "??",
+        "file": "src/modules/design-studio/editor/black-hoodie-edge-profile.json"
+      },
+      {
+        "status": "??",
+        "file": "src/modules/design-studio/editor/edge-profile.test.ts"
+      },
+      {
+        "status": "??",
+        "file": "src/modules/design-studio/editor/edge-profile.ts"
+      },
+      {
+        "status": "??",
+        "file": "src/modules/design-studio/editor/layer-controls.css"
+      },
+      {
+        "status": "??",
+        "file": "src/modules/design-studio/editor/layer-controls.tsx"
+      },
+      {
+        "status": "??",
+        "file": "src/modules/design-studio/editor/resize.test.ts"
+      },
+      {
+        "status": "??",
+        "file": "src/modules/design-studio/editor/resize.ts"
+      },
+      {
+        "status": "??",
+        "file": "src/modules/design-studio/editor/seam-controls.css"
+      },
+      {
+        "status": "??",
+        "file": "src/modules/design-studio/editor/seam-controls.tsx"
+      },
+      {
+        "status": "??",
+        "file": "src/modules/design-studio/editor/seam-mapping.test.ts"
+      },
+      {
+        "status": "??",
+        "file": "src/modules/design-studio/editor/seam-mapping.ts"
+      },
+      {
+        "status": "??",
+        "file": "src/modules/design-studio/editor/seam-paint.tsx"
+      },
+      {
+        "status": "??",
+        "file": "src/modules/design-studio/editor/upload-policy.test.ts"
+      },
+      {
+        "status": "??",
+        "file": "src/modules/design-studio/editor/upload-policy.ts"
+      },
+      {
+        "status": "??",
+        "file": "src/modules/design-studio/editor/upload-repository.test.ts"
+      },
+      {
+        "status": "??",
+        "file": "src/modules/design-studio/editor/upload-repository.ts"
+      },
+      {
+        "status": "??",
+        "file": "src/modules/design-studio/grid.test.ts"
+      },
+      {
+        "status": "??",
+        "file": "src/modules/design-studio/grid.ts"
+      },
+      {
+        "status": "??",
+        "file": "src/modules/design-studio/use-desktop-layout.ts"
+      },
+      {
+        "status": "??",
+        "file": "src/modules/design-studio/use-studio-guides.ts"
+      }
+    ]
+  },
+  "dependencyDiff": [],
+  "checks": {
+    "command": "npm.cmd run check",
+    "format": "passed",
+    "eslint": "passed",
+    "typescript": "passed",
+    "productionBuild": "passed",
+    "unit": {
+      "passed": 197,
+      "failed": 0,
+      "skipped": 0,
+      "duration": "910ms"
+    }
+  },
+  "focused": {
+    "passed": 64,
+    "failed": 0,
+    "flaky": 0,
+    "retried": 0,
+    "skipped": 0,
+    "durationSeconds": 151.27,
+    "byFile": {
+      "design-studio-advanced-transforms.spec.ts": 8,
+      "design-studio-edge-wrap.spec.ts": 4,
+      "design-studio-foundations.spec.ts": 2,
+      "design-studio-guides.spec.ts": 7,
+      "design-studio-layers.spec.ts": 3,
+      "design-studio-layout.spec.ts": 2,
+      "design-studio-navigation.spec.ts": 8,
+      "design-studio-page.spec.ts": 2,
+      "design-studio-rendering.spec.ts": 11,
+      "design-studio-seams.spec.ts": 2,
+      "design-studio-uploads.spec.ts": 7,
+      "design-studio-workspace-refinement.spec.ts": 8
+    },
+    "failures": []
+  },
+  "full": {
+    "passed": 254,
+    "failed": 0,
+    "flaky": 0,
+    "retried": 0,
+    "skipped": 0,
+    "durationSeconds": 723.23,
+    "byFile": {
+      "art-direction.spec.ts": 7,
+      "brush-reveal.spec.ts": 7,
+      "category-grid.spec.ts": 18,
+      "design-studio-advanced-transforms.spec.ts": 8,
+      "design-studio-desktop-arrangement.spec.ts": 7,
+      "design-studio-edge-wrap.spec.ts": 4,
+      "design-studio-editor.spec.ts": 8,
+      "design-studio-final.spec.ts": 4,
+      "design-studio-foundations.spec.ts": 6,
+      "design-studio-guides.spec.ts": 7,
+      "design-studio-inspector.spec.ts": 4,
+      "design-studio-interface.spec.ts": 5,
+      "design-studio-layers.spec.ts": 3,
+      "design-studio-layout.spec.ts": 6,
+      "design-studio-library.spec.ts": 6,
+      "design-studio-navigation.spec.ts": 8,
+      "design-studio-page.spec.ts": 17,
+      "design-studio-panel-layout.spec.ts": 7,
+      "design-studio-reconstruction.spec.ts": 2,
+      "design-studio-refinements.spec.ts": 10,
+      "design-studio-rendering.spec.ts": 11,
+      "design-studio-scrollbars.spec.ts": 4,
+      "design-studio-seams.spec.ts": 2,
+      "design-studio-uploads.spec.ts": 7,
+      "design-studio-workspace-refinement.spec.ts": 8,
+      "design-studio.spec.ts": 14,
+      "final-composition.spec.ts": 4,
+      "font-loading.spec.ts": 4,
+      "footer.spec.ts": 10,
+      "landing.spec.ts": 21,
+      "perimeter-menu.spec.ts": 4,
+      "polish.spec.ts": 9,
+      "refinements.spec.ts": 10,
+      "runtime.spec.ts": 2
+    },
+    "failures": []
+  },
+  "baselineCoverage": {
+    "originalCases": 228,
+    "originalFiles": 30,
+    "existingFilesWithFewerCases": [],
+    "newFiles": [
+      "design-studio-edge-wrap.spec.ts",
+      "design-studio-guides.spec.ts",
+      "design-studio-uploads.spec.ts",
+      "design-studio-workspace-refinement.spec.ts"
+    ]
+  },
+  "originalAssets": [
+    {
+      "file": "public/images/landing/design-studio/prints/print-crown.png",
+      "bytes": 73161,
+      "sha256": "f1b1fa26e3d72d36652db5d4cf4142a048080f6bafdd6eac4774f9d334445010"
+    },
+    {
+      "file": "public/images/landing/design-studio/prints/print-dragon.png",
+      "bytes": 2162266,
+      "sha256": "d118c66970fa497deae7f9efbdda2a5a764dbf4f1ee5977b1455e9e69773e160"
+    },
+    {
+      "file": "public/images/landing/design-studio/prints/print-nature.png",
+      "bytes": 1429623,
+      "sha256": "814dfa43df8755fa4ee8aecdf426ae570e1716ccf5103f16262b6043e37fa30f"
+    },
+    {
+      "file": "public/images/landing/design-studio/prints/print-space.png",
+      "bytes": 1273013,
+      "sha256": "a379334c87068bfff35f220848c72a3f592c06a8b976ff613a3f20a551177ea4"
+    },
+    {
+      "file": "public/images/design-studio/hoodies/hoodie-black-front.png",
+      "bytes": 948949,
+      "sha256": "8941eb1c20963453aeb4df94eade6be4a0da372231e4e2b06455e2b555fe5f3b"
+    },
+    {
+      "file": "public/images/design-studio/hoodies/hoodie-black-back.png",
+      "bytes": 952658,
+      "sha256": "348204391d2cd0183e7c6a2d412a837b653b2c73e70b5974c05e1dd54d687e5b"
+    }
+  ]
+}

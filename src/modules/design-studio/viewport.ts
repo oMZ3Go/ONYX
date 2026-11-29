@@ -1,3 +1,4 @@
+import type { Camera } from "./camera";
 import type { ImageAsset } from "./types";
 
 /** Preview-only geometry. All dimensions are CSS pixels, never print measurements. */
@@ -49,7 +50,47 @@ export function fitViewport(
     ),
   );
   const minimum = 25;
-  return { width: fittedWidth, height: fittedHeight, imageHeight, minimum, maximum };
+  let rowX = 0;
+  const mockups = ratios.map((ratio, index) => {
+    const imageWidth = imageHeight * ratio;
+    const x = stacked ? (fittedWidth - imageWidth) / 2 : rowX;
+    rowX += imageWidth + gap;
+    return { x, y: stacked ? index * (imageHeight + caption + gap) : 0, width: imageWidth };
+  });
+  return { width: fittedWidth, height: fittedHeight, imageHeight, minimum, maximum, mockups };
+}
+
+export type PaintViewport = {
+  width: number;
+  height: number;
+  paintLeft?: number;
+  paintRight?: number;
+  paintTop?: number;
+  paintBottom?: number;
+};
+/** Extend painting into visible panel gutters without moving the camera's interaction origin. */
+export function artworkViewport(
+  viewport: PaintViewport,
+  fit: ReturnType<typeof fitViewport>,
+  index: number,
+  camera: Camera,
+) {
+  const mockup = fit.mockups[index]!;
+  const scale = camera.zoom / 100;
+  return {
+    width: viewport.width + (viewport.paintLeft ?? 0) + (viewport.paintRight ?? 0),
+    height: viewport.height + (viewport.paintTop ?? 0) + (viewport.paintBottom ?? 0),
+    originX:
+      (viewport.paintLeft ?? 0) +
+      viewport.width / 2 +
+      camera.x +
+      (mockup.x - fit.width / 2) * scale,
+    originY:
+      (viewport.paintTop ?? 0) +
+      viewport.height / 2 +
+      camera.y +
+      (mockup.y - fit.height / 2) * scale,
+  };
 }
 export function clampZoom(value: number, minimum: number, maximum: number) {
   return Math.min(maximum, Math.max(minimum, value));

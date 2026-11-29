@@ -1,0 +1,181 @@
+﻿.ds-page {
+  --ds-overlay-enter: 180ms;
+  --ds-overlay-exit: 144ms;
+  --ds-overlay-pad: clamp(12px, 2vw, 20px);
+  --ds-overlay-scrim: rgb(4 13 19 / 67%);
+  --ds-overlay-weave: color-mix(in srgb, var(--ds-icon-accent) 12%, transparent);
+}
+.ds-page[data-theme="light"] {
+  --ds-overlay-scrim: rgb(22 41 52 / 40%);
+}
+.ds-page .ds-overlay-mark {
+  display: grid;
+  place-items: center;
+  flex: 0 0 36px;
+  height: 36px;
+  border: 1px solid var(--ds-line);
+  border-radius: 9px;
+  color: var(--ds-icon-accent);
+  background: var(--ds-control);
+}
+.ds-overlay-mark svg {
+  width: 19px;
+  height: 19px;
+}
+.ds-page dialog.ds-overlay {
+  box-sizing: border-box;
+  width: min(700px, calc(100% - 28px));
+  max-width: none;
+  max-height: calc(100dvh - max(24px, env(safe-area-inset-top) + env(safe-area-inset-bottom)));
+  margin: auto;
+  padding: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--ds-line);
+  border-radius: 16px;
+  box-shadow: 0 16px 50px rgb(0 0 0 / 28%);
+  background-color: var(--ds-bg);
+  color: var(--ds-text);
+  transform-origin: center;
+}
+.ds-page dialog.ds-overlay::backdrop {
+  background: var(--ds-overlay-scrim);
+  opacity: 1;
+  transition: opacity var(--ds-overlay-enter) var(--ds-ease);
+}
+.ds-page dialog.ds-overlay[data-open="false"]::backdrop {
+  opacity: 0;
+  transition-duration: var(--ds-overlay-exit);
+}
+@starting-style {
+  .ds-page dialog.ds-overlay[open]::backdrop {
+    opacity: 0;
+  }
+}
+.ds-page .ds-overlay :is(.ds-overlay-heading, footer) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  padding: 12px var(--ds-overlay-pad);
+}
+.ds-page .ds-overlay .ds-overlay-heading {
+  border-block-end: 1px solid var(--ds-line);
+  background-image: repeating-linear-gradient(
+    120deg,
+    transparent 0 10px,
+    var(--ds-overlay-weave) 10px 11px,
+    transparent 11px 22px
+  );
+}
+.ds-page .ds-overlay .ds-overlay-heading > div {
+  min-width: 0;
+  flex: 1;
+}
+@supports (backdrop-filter: blur(3px)) {
+  @media (min-width: 600px) and (prefers-reduced-motion: no-preference) {
+    .ds-page dialog.ds-overlay::backdrop {
+      backdrop-filter: blur(3px);
+    }
+  }
+}
+@media (forced-colors: active) {
+  .ds-page .ds-overlay .ds-overlay-heading {
+    background-image: none;
+  }
+}
+.ds-page .ds-overlay .ds-overlay-heading h2 {
+  margin: 0;
+  color: var(--ds-text);
+  font-size: clamp(17px, 2vw, 21px);
+  font-weight: 650;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.ds-page .ds-overlay .ds-overlay-heading p {
+  margin: 3px 0;
+  color: var(--ds-muted);
+  font-size: 12px;
+  line-height: 1.55;
+}
+.ds-page .ds-overlay button.ds-overlay-close {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  padding: 0;
+  border: 1px solid var(--ds-line);
+  border-radius: 10px;
+  background: var(--ds-control);
+  color: var(--ds-text);
+  cursor: pointer;
+}
+.ds-page .ds-overlay button.ds-overlay-close svg {
+  width: 20px;
+  height: 20px;
+}
+.ds-page .ds-overlay button.ds-overlay-close:hover {
+  border-color: var(--ds-selection-line);
+  background: var(--ds-hover);
+}
+.ds-page .ds-overlay button.ds-overlay-close:active {
+  background: var(--ds-selection-fill);
+}
+.ds-page .ds-overlay button:focus-visible {
+  outline: 2px solid var(--ds-icon-accent);
+  outline-offset: -3px;
+}
+.ds-page .ds-overlay footer {
+  border-block-start: 1px solid var(--ds-line);
+}
+.ds-page .ds-overlay footer button {
+  min-height: 44px;
+  padding-inline: 12px;
+  border-radius: 9px;
+}
+.ds-page .ds-overlay .ds-preview-image {
+  height: clamp(130px, 55dvh, 500px);
+  margin: var(--ds-overlay-pad);
+  padding: clamp(10px, 2vh, 20px);
+  border-radius: 9px;
+}
+.ds-page .ds-preview-image > svg {
+  width: 100%;
+  height: 100%;
+}
+.ds-page .ds-overlay .ds-arrange-columns {
+  padding: var(--ds-overlay-pad);
+  gap: 10px;
+}
+.ds-page .ds-overlay .ds-arrange-column {
+  padding: 8px;
+}
+.ds-page .ds-overlay .ds-arrange-end {
+  min-height: 4px;
+}
+@media (max-width: 540px) {
+  .ds-page dialog.ds-overlay {
+    width: calc(100% - 16px);
+    border-radius: 12px;
+  }
+  .ds-page .ds-overlay .ds-preview-image {
+    height: clamp(140px, 55dvh, 420px);
+  }
+}
+@media (max-height: 500px) {
+  .ds-page .ds-overlay :is(.ds-overlay-heading, footer) {
+    padding-block: 5px;
+  }
+  .ds-page .ds-overlay .ds-preview-image {
+    height: clamp(80px, calc(100dvh - 162px), 230px);
+    margin-block: 7px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ds-page dialog.ds-overlay::backdrop {
+    transition: none;
+  }
+}

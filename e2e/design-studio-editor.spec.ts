@@ -2,7 +2,7 @@ import { test, expect, type Page, type Locator } from "./browser-test";
 import en from "../messages/en.json";
 import ar from "../messages/ar.json";
 import type { Transform } from "../src/modules/design-studio/editor/document";
-import { setStudioTheme } from "./studio-controls";
+import { setStudioTheme, showEditingTools } from "./studio-controls";
 import { mkdir } from "node:fs/promises";
 
 const copies = { en: en.designStudio, ar: ar.designStudio };
@@ -22,6 +22,7 @@ test.describe("mobile artwork", () => {
       const copy = copies[locale];
       await page.goto(`/${locale}/design-studio`);
       await add(page, locale, true);
+      await showEditingTools(page);
       const clip = page.getByRole("button", { name: copy.editor.clip, exact: true });
       const revisionBeforeClip = await page
         .locator(".ds-page")
@@ -34,6 +35,7 @@ test.describe("mobile artwork", () => {
         "data-document-revision",
         revisionBeforeClip!,
       );
+      await page.keyboard.press("Escape");
       await page.locator(".ds-sheet-close").click();
       // A layout change cancels a gesture by contract. Start after the panel settles.
       await page.evaluate(async () => {
@@ -84,6 +86,11 @@ test.describe("mobile artwork", () => {
         .toBeGreaterThan(100);
       await page.getByRole("button", { name: copy.workspace.fit, exact: true }).click();
       await page.locator("#ds-toggle-inspector").click();
+      const beforeResize = await transform(hit(page));
+      await number(page, copy.editor.width, 250);
+      expect((await transform(hit(page))).width).toBe(250);
+      await page.getByRole("button", { name: copy.workspace.undo, exact: true }).click();
+      expect(await transform(hit(page))).toEqual(beforeResize);
       await number(page, copy.editor.rotationDeg, 20);
       const edited = await transform(hit(page));
       for (const [dock, label] of [
@@ -120,7 +127,13 @@ async function move(page: Page, locator: Locator, dx: number, dy: number, finish
 }
 async function add(page: Page, locale: "en" | "ar", mobile = false) {
   const copy = copies[locale];
-  if (mobile) await page.locator("#ds-toggle-library").click();
+  if (mobile) {
+    await page.locator("#ds-toggle-library").click();
+    await page.locator(".ds-library-preview").first().click();
+    await expect(page.locator(".ds-preview-image img")).toBeVisible();
+    await page.locator(".ds-preview-close").click();
+    await expect(hit(page)).toHaveCount(0);
+  }
   await page.locator(".ds-artwork").first().click();
   await expect(hit(page)).toHaveCount(0);
   await page.getByRole("button", { name: copy.properties.add, exact: true }).click();
@@ -231,7 +244,17 @@ for (const locale of ["en", "ar"] as const) {
       .click();
     const front = page.locator('.ds-garments [data-editor-side="front"] .ds-object-hit');
     expect((await transform(front.first())).centerX).toBe((await transform(front.last())).centerX);
-    await page.getByRole("button", { name: copy.editor.sendBack, exact: true }).click();
+    const sendBack = page
+      .locator(".ds-transform-controls")
+      .getByRole("button", { name: copy.editor.sendBack, exact: true });
+    const revision = await page.locator(".ds-page").getAttribute("data-document-revision");
+    await expect(sendBack).toBeDisabled();
+    const layerRows = page.locator(".ds-editor-layer");
+    const topId = await layerRows.first().getAttribute("data-layer-id");
+    await layerRows.last().getByRole("checkbox").uncheck();
+    await expect(page.locator(".ds-page")).toHaveAttribute("data-document-revision", revision!);
+    await sendBack.click();
+    await expect(layerRows.last()).toHaveAttribute("data-layer-id", topId!);
     await page.locator(".ds-editor-layer button").first().click();
     await expect(page.locator('.ds-editor-layer[data-locked="true"]')).toHaveCount(1);
     await page.locator('.ds-editor-layer[data-locked="true"] button').first().click();
@@ -259,22 +282,41 @@ for (const locale of ["en", "ar"] as const) {
     await page.goto(`/${locale}/design-studio`);
     await add(page, locale);
     const original = await transform(hit(page));
+    const surface = page.locator(".ds-garments .ds-editor-surface");
     await move(page, hit(page), 20, 10, false);
+    // Hold events created during this gesture, then deliver them after the
+    // browser has reused its mouse pointer ID for the next drag.
+    const delayed = await surface.evaluateHandle(() =>
+      ["pointermove", "pointerup", "pointercancel", "lostpointercapture"].map(
+        (type) => new PointerEvent(type, { bubbles: true, pointerId: 1, clientX: 0, clientY: 0 }),
+      ),
+    );
     await page.keyboard.press("Escape");
     await page.mouse.up();
     expect(await transform(hit(page))).toEqual(original);
     await expect(page.locator(".ds-page")).toHaveAttribute("data-undo-count", "1");
     await move(page, hit(page), 20, 10, false);
-    await page
-      .locator(".ds-garments .ds-editor-surface")
-      .dispatchEvent("pointercancel", { pointerId: 1 });
+    await surface.dispatchEvent("pointercancel", { pointerId: 1 });
     await page.mouse.up();
     expect(await transform(hit(page))).toEqual(original);
     await move(page, hit(page), 20, 10, false);
-    await page.locator(".ds-garments .ds-editor-surface").evaluate((el) => {
+    await surface.evaluate((el) => {
       if (el.hasPointerCapture(1)) el.releasePointerCapture(1);
     });
     await page.mouse.up();
+    expect(await transform(hit(page))).toEqual(original);
+    await move(page, hit(page), 20, 10, false);
+    await surface.evaluate((el, events) => {
+      for (const event of events) el.dispatchEvent(event);
+    }, delayed);
+    await delayed.dispose();
+    await surface.dispatchEvent("pointercancel", { pointerId: 99 });
+    await surface.dispatchEvent("lostpointercapture", { pointerId: 99 });
+    await expect(page.locator(".ds-page")).toHaveAttribute("data-undo-count", "1");
+    await page.mouse.up();
+    await expect(page.locator(".ds-page")).toHaveAttribute("data-undo-count", "2");
+    expect((await transform(hit(page))).centerX).toBeGreaterThan(original.centerX);
+    await page.getByRole("button", { name: copy.workspace.undo, exact: true }).click();
     expect(await transform(hit(page))).toEqual(original);
     await page.getByRole("button", { name: copy.workspace.zoomIn, exact: true }).click();
     await page.getByRole("button", { name: copy.hand, exact: true }).click();

@@ -1,0 +1,51 @@
+{
+  "engine": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.8078.4 Safari/537.36",
+  "canvasLetterSpacing": true,
+  "rows": [
+    {
+      "text": "ONYX CUSTOM",
+      "dir": "ltr",
+      "nativeWidth": 361.62841796875,
+      "domWidth": 361.640625,
+      "isolateCharacters": 363.29249572753906,
+      "ascent": 36,
+      "descent": 1
+    },
+    {
+      "text": "لا",
+      "dir": "rtl",
+      "nativeWidth": 27.935989379882812,
+      "domWidth": 27.9375,
+      "isolateCharacters": 44.78399658203125,
+      "ascent": 35,
+      "descent": 0
+    },
+    {
+      "text": "مُحَمَّد",
+      "dir": "rtl",
+      "nativeWidth": 109.05596923828125,
+      "domWidth": 109.0625,
+      "isolateCharacters": 100.031982421875,
+      "ascent": 39.99200439453125,
+      "descent": 1
+    },
+    {
+      "text": "مرحبا ONYX (2026) ١٢٣",
+      "dir": "rtl",
+      "nativeWidth": 512.5968017578125,
+      "domWidth": 512.625,
+      "isolateCharacters": 542.2128295898438,
+      "ascent": 39,
+      "descent": 12
+    },
+    {
+      "text": "Café / ONYX",
+      "dir": "ltr",
+      "nativeWidth": 286.8037414550781,
+      "domWidth": 286.8125,
+      "isolateCharacters": 288.2099914550781,
+      "ascent": 37,
+      "descent": 6
+    }
+  ]
+}

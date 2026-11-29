@@ -1,0 +1,269 @@
+{
+  "units": "CSS pixels. Deltas compare with the same layout with Clip to Hoodie hidden. Historical deltas compare the previous production checkpoint, where measured.",
+  "readings": [
+    {
+      "locale": "en",
+      "viewport": [320, 568],
+      "mode": "normal",
+      "toolbarHeight": 98,
+      "previewHeight": 251,
+      "toolbarDelta": 0,
+      "previewDelta": 0,
+      "previousToolbarDelta": 0,
+      "previousPreviewDelta": 0
+    },
+    {
+      "locale": "en",
+      "viewport": [320, 568],
+      "mode": "fullscreen",
+      "toolbarHeight": 46,
+      "previewHeight": 498,
+      "toolbarDelta": 0,
+      "previewDelta": 0,
+      "previousToolbarDelta": 0,
+      "previousPreviewDelta": 0
+    },
+    {
+      "locale": "en",
+      "viewport": [375, 812],
+      "mode": "normal",
+      "toolbarHeight": 98,
+      "previewHeight": 495,
+      "toolbarDelta": 0,
+      "previewDelta": 0,
+      "previousToolbarDelta": 0,
+      "previousPreviewDelta": 0
+    },
+    {
+      "locale": "en",
+      "viewport": [375, 812],
+      "mode": "fullscreen",
+      "toolbarHeight": 46,
+      "previewHeight": 742,
+      "toolbarDelta": 0,
+      "previewDelta": 0,
+      "previousToolbarDelta": 0,
+      "previousPreviewDelta": 0
+    },
+    {
+      "locale": "en",
+      "viewport": [390, 844],
+      "mode": "normal",
+      "toolbarHeight": 98,
+      "previewHeight": 527,
+      "toolbarDelta": 0,
+      "previewDelta": 0,
+      "previousToolbarDelta": 0,
+      "previousPreviewDelta": 0
+    },
+    {
+      "locale": "en",
+      "viewport": [390, 844],
+      "mode": "fullscreen",
+      "toolbarHeight": 46,
+      "previewHeight": 774,
+      "toolbarDelta": 0,
+      "previewDelta": 0,
+      "previousToolbarDelta": 0,
+      "previousPreviewDelta": 0
+    },
+    {
+      "locale": "en",
+      "viewport": [768, 1024],
+      "mode": "normal",
+      "toolbarHeight": 96,
+      "previewHeight": 619,
+      "toolbarDelta": 0,
+      "previewDelta": 0,
+      "previousToolbarDelta": 0,
+      "previousPreviewDelta": 0
+    },
+    {
+      "locale": "en",
+      "viewport": [768, 1024],
+      "mode": "fullscreen",
+      "toolbarHeight": 46,
+      "previewHeight": 954,
+      "toolbarDelta": 0,
+      "previewDelta": 0,
+      "previousToolbarDelta": 0,
+      "previousPreviewDelta": 0
+    },
+    {
+      "locale": "en",
+      "viewport": [1024, 768],
+      "mode": "normal",
+      "toolbarHeight": 50,
+      "previewHeight": 405,
+      "toolbarDelta": 0,
+      "previewDelta": 0,
+      "previousToolbarDelta": null,
+      "previousPreviewDelta": null
+    },
+    {
+      "locale": "en",
+      "viewport": [1024, 768],
+      "mode": "fullscreen",
+      "toolbarHeight": 50,
+      "previewHeight": 694,
+      "toolbarDelta": 0,
+      "previewDelta": 0,
+      "previousToolbarDelta": null,
+      "previousPreviewDelta": null
+    },
+    {
+      "locale": "en",
+      "viewport": [1440, 900],
+      "mode": "normal",
+      "toolbarHeight": 50,
+      "previewHeight": 552,
+      "toolbarDelta": 0,
+      "previewDelta": 0,
+      "previousToolbarDelta": null,
+      "previousPreviewDelta": null
+    },
+    {
+      "locale": "en",
+      "viewport": [1440, 900],
+      "mode": "fullscreen",
+      "toolbarHeight": 50,
+      "previewHeight": 826,
+      "toolbarDelta": 0,
+      "previewDelta": 0,
+      "previousToolbarDelta": null,
+      "previousPreviewDelta": null
+    },
+    {
+      "locale": "ar",
+      "viewport": [320, 568],
+      "mode": "normal",
+      "toolbarHeight": 98,
+      "previewHeight": 251,
+      "toolbarDelta": 0,
+      "previewDelta": 0,
+      "previousToolbarDelta": 0,
+      "previousPreviewDelta": 0
+    },
+    {
+      "locale": "ar",
+      "viewport": [320, 568],
+      "mode": "fullscreen",
+      "toolbarHeight": 46,
+      "previewHeight": 498,
+      "toolbarDelta": 0,
+      "previewDelta": 0,
+      "previousToolbarDelta": 0,
+      "previousPreviewDelta": 0
+    },
+    {
+      "locale": "ar",
+      "viewport": [375, 812],
+      "mode": "normal",
+      "toolbarHeight": 98,
+      "previewHeight": 495,
+      "toolbarDelta": 0,
+      "previewDelta": 0,
+      "previousToolbarDelta": 0,
+      "previousPreviewDelta": 0
+    },
+    {
+      "locale": "ar",
+      "viewport": [375, 812],
+      "mode": "fullscreen",
+      "toolbarHeight": 46,
+      "previewHeight": 742,
+      "toolbarDelta": 0,
+      "previewDelta": 0,
+      "previousToolbarDelta": 0,
+      "previousPreviewDelta": 0
+    },
+    {
+      "locale": "ar",
+      "viewport": [390, 844],
+      "mode": "normal",
+      "toolbarHeight": 98,
+      "previewHeight": 527,
+      "toolbarDelta": 0,
+      "previewDelta": 0,
+      "previousToolbarDelta": 0,
+      "previousPreviewDelta": 0
+    },
+    {
+      "locale": "ar",
+      "viewport": [390, 844],
+      "mode": "fullscreen",
+      "toolbarHeight": 46,
+      "previewHeight": 774,
+      "toolbarDelta": 0,
+      "previewDelta": 0,
+      "previousToolbarDelta": 0,
+      "previousPreviewDelta": 0
+    },
+    {
+      "locale": "ar",
+      "viewport": [768, 1024],
+      "mode": "normal",
+      "toolbarHeight": 96,
+      "previewHeight": 619,
+      "toolbarDelta": 0,
+      "previewDelta": 0,
+      "previousToolbarDelta": 0,
+      "previousPreviewDelta": 0
+    },
+    {
+      "locale": "ar",
+      "viewport": [768, 1024],
+      "mode": "fullscreen",
+      "toolbarHeight": 46,
+      "previewHeight": 954,
+      "toolbarDelta": 0,
+      "previewDelta": 0,
+      "previousToolbarDelta": 0,
+      "previousPreviewDelta": 0
+    },
+    {
+      "locale": "ar",
+      "viewport": [1024, 768],
+      "mode": "normal",
+      "toolbarHeight": 50,
+      "previewHeight": 405,
+      "toolbarDelta": 0,
+      "previewDelta": 0,
+      "previousToolbarDelta": null,
+      "previousPreviewDelta": null
+    },
+    {
+      "locale": "ar",
+      "viewport": [1024, 768],
+      "mode": "fullscreen",
+      "toolbarHeight": 50,
+      "previewHeight": 694,
+      "toolbarDelta": 0,
+      "previewDelta": 0,
+      "previousToolbarDelta": null,
+      "previousPreviewDelta": null
+    },
+    {
+      "locale": "ar",
+      "viewport": [1440, 900],
+      "mode": "normal",
+      "toolbarHeight": 50,
+      "previewHeight": 552,
+      "toolbarDelta": 0,
+      "previewDelta": 0,
+      "previousToolbarDelta": null,
+      "previousPreviewDelta": null
+    },
+    {
+      "locale": "ar",
+      "viewport": [1440, 900],
+      "mode": "fullscreen",
+      "toolbarHeight": 50,
+      "previewHeight": 826,
+      "toolbarDelta": 0,
+      "previewDelta": 0,
+      "previousToolbarDelta": null,
+      "previousPreviewDelta": null
+    }
+  ]
+}

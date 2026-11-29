@@ -1,0 +1,45 @@
+{
+  "date": "2026-11-25",
+  "method": "Chromium desktop at 1440 by 1000, 100% zoom, Back, unclipped. Measure the canvas-space midpoint of the horizontal non-transparent ink extent against the garment DOM position at each frame. Threshold alpha at 40 and sample every third scanline. Fourteen moves of eight CSS pixels precede a pointerup at 125 pixels. Observe canvas width and height attributes for reallocations.",
+  "previousProduction": {
+    "pointerDistance": 125,
+    "lastMove": 112,
+    "finalPan": 112,
+    "frames": 49,
+    "peakArtworkRegistrationDrift": 8,
+    "framesAbove2px": 14,
+    "backingAttributeWrites": 0
+  },
+  "updatedDevelopment": {
+    "pointerDistance": 125,
+    "lastMove": 112,
+    "finalPan": 125,
+    "frames": 57,
+    "peakArtworkRegistrationDrift": 0,
+    "framesAbove2px": 0,
+    "backingAttributeWrites": 0
+  },
+  "compactGrid": [
+    {
+      "width": 320,
+      "magnetWidth": 44,
+      "magnetHeight": 44,
+      "verticalOffset": -0.65997314453125,
+      "viewportHeightChange": 0
+    },
+    {
+      "width": 375,
+      "magnetWidth": 44,
+      "magnetHeight": 44,
+      "verticalOffset": -0.65997314453125,
+      "viewportHeightChange": 0
+    },
+    {
+      "width": 430,
+      "magnetWidth": 44,
+      "magnetHeight": 44,
+      "verticalOffset": -0.65997314453125,
+      "viewportHeightChange": 0
+    }
+  ]
+}

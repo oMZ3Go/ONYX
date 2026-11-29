@@ -1,0 +1,138 @@
+.ds-upload-library {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.ds-upload-library :is(h3, p) {
+  margin: 0;
+}
+.ds-upload-library h3 {
+  color: var(--ds-text);
+  font-size: 0.91rem;
+  line-height: 1.4;
+}
+.ds-upload-library :is(p, small) {
+  color: var(--ds-muted);
+  font-size: 0.77rem;
+  line-height: 1.5;
+}
+.ds-upload-drop {
+  padding: 14px 10px;
+  border: 1px dashed var(--ds-selection-line);
+  border-radius: 10px;
+  background: var(--ds-panel-inset);
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  text-align: center;
+}
+.ds-upload-drop[data-dragging="true"],
+.ds-upload-drop:focus-within {
+  background: var(--ds-selection-fill);
+  outline: 2px solid var(--ds-selection-line);
+  outline-offset: -2px;
+}
+.ds-upload-drop > svg {
+  color: var(--ds-accent);
+  width: 24px;
+  height: 24px;
+}
+.ds-upload-library button {
+  min-height: 40px;
+  border: 1px solid var(--ds-line);
+  border-radius: 7px;
+  background: var(--ds-panel-inset);
+  color: var(--ds-text);
+  padding: 5px 10px;
+  cursor: pointer;
+  font-weight: 650;
+}
+.ds-upload-library .ds-import-button,
+.ds-upload-library .ds-upload-add {
+  border-color: var(--ds-selection-line);
+  background: var(--ds-selection-fill);
+}
+.ds-upload-library button:hover:enabled {
+  border-color: var(--ds-accent);
+}
+.ds-upload-library button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.ds-upload-feedback:empty {
+  display: none;
+}
+.ds-import-limits summary {
+  color: var(--ds-accent);
+  cursor: pointer;
+  font-size: 0.79rem;
+  padding-block: 5px;
+}
+.ds-import-limits summary:focus-visible {
+  outline: 2px solid var(--ds-selection-line);
+  outline-offset: 2px;
+}
+.ds-upload-feedback {
+  overflow-wrap: anywhere;
+}
+.ds-upload-collection {
+  display: grid;
+  gap: 7px;
+}
+.ds-upload-collection header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.ds-upload-card {
+  border: 1px solid var(--ds-line);
+  border-radius: 9px;
+  background: var(--ds-panel-inset);
+  padding: 8px;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+}
+.ds-upload-card img {
+  width: 44px;
+  height: 44px;
+  object-fit: contain;
+  border-radius: 4px;
+  background-color: var(--ds-art);
+  background-image: repeating-conic-gradient(var(--ds-line) 0 25%, transparent 0 50%);
+  background-size: 12px 12px;
+}
+.ds-upload-card strong,
+.ds-upload-card small {
+  display: block;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+.ds-upload-card strong {
+  font-size: 0.82rem;
+  color: var(--ds-text);
+}
+.ds-upload-card .ds-upload-remove {
+  width: 40px;
+  padding: 5px;
+  display: grid;
+  place-content: center;
+}
+.ds-upload-card .ds-upload-remove svg {
+  width: 16px;
+  height: 16px;
+}
+.ds-upload-add {
+  grid-column: 1/-1;
+}
+@media (pointer: coarse) {
+  .ds-upload-library button {
+    min-height: 44px;
+  }
+  .ds-upload-card .ds-upload-remove {
+    width: 44px;
+  }
+}

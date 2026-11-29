@@ -1,0 +1,31 @@
+{
+  "browser": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.8078.4 Safari/537.36",
+  "output": [1280, 720],
+  "objectsPerFrame": 12,
+  "layout": {
+    "coldCount": 60,
+    "coldMs": 6.9000000059604645,
+    "warmCount": 1200,
+    "warmMs": 1.0999999940395355
+  },
+  "opaqueFrames": {
+    "samples": 18,
+    "meanMs": 1.822222222884496,
+    "p50Ms": 1,
+    "p95Ms": 14
+  },
+  "coldCompositeFrameMs": 14.5,
+  "compositeFrames": {
+    "samples": 18,
+    "meanMs": 1.7222222222222223,
+    "p50Ms": 1.7000000178813934,
+    "p95Ms": 2
+  },
+  "compositeCache": {
+    "peakRetainedPixels": 2989840,
+    "peakRgbaBytes": 11959360,
+    "largestEntryPixels": 166320,
+    "maxLiveEntries": 27,
+    "totalCanvasAllocations": 72
+  }
+}

@@ -1,0 +1,515 @@
+{
+  "branch": "feat/design-studio-editor",
+  "head": "f5a1f373cac0262d9dabc8eccd2ca9532848f47a",
+  "incoming": {
+    "modifiedTracked": 43,
+    "untracked": 107,
+    "staged": 0,
+    "filesAtRecovery": 414
+  },
+  "workingTree": {
+    "modifiedTracked": 44,
+    "untracked": 193,
+    "staged": 0
+  },
+  "deltaFromIncoming": {
+    "modified": [
+      "docs/phase-03/milestone-2-refinement-progress.md",
+      "docs/phase-03/phase-03.2-milestone-2.md",
+      "e2e/design-studio-desktop-arrangement.spec.ts",
+      "e2e/design-studio-guides.spec.ts",
+      "e2e/design-studio-interface.spec.ts",
+      "e2e/design-studio-library.spec.ts",
+      "e2e/design-studio-navigation.spec.ts",
+      "e2e/design-studio-page.spec.ts",
+      "e2e/design-studio-panel-layout.spec.ts",
+      "e2e/design-studio-reconstruction.spec.ts",
+      "e2e/design-studio-rendering.spec.ts",
+      "e2e/design-studio-seams.spec.ts",
+      "e2e/fixtures/reconstructed-surface.tsx",
+      "messages/ar.json",
+      "messages/en.json",
+      "src/app/[locale]/design-studio/page.tsx",
+      "src/modules/design-studio/components/asset-library.tsx",
+      "src/modules/design-studio/components/garment-scene.tsx",
+      "src/modules/design-studio/components/responsive-panel.tsx",
+      "src/modules/design-studio/components/studio-guides.css",
+      "src/modules/design-studio/components/studio-icon.tsx",
+      "src/modules/design-studio/components/upload-library.tsx",
+      "src/modules/design-studio/components/workspace.tsx",
+      "src/modules/design-studio/editor/context-toolbar.tsx",
+      "src/modules/design-studio/editor/controller.test.ts",
+      "src/modules/design-studio/editor/controller.ts",
+      "src/modules/design-studio/editor/document.ts",
+      "src/modules/design-studio/editor/editor-controls.tsx",
+      "src/modules/design-studio/editor/editor-surface.tsx",
+      "src/modules/design-studio/editor/layer-controls.tsx",
+      "src/modules/design-studio/editor/render-quality.ts",
+      "src/modules/design-studio/editor/seam-controls.css",
+      "src/modules/design-studio/editor/seam-controls.tsx",
+      "src/modules/design-studio/editor/seam-mapping.ts",
+      "src/modules/design-studio/editor/use-editor.ts",
+      "src/modules/design-studio/editor/validation.ts",
+      "src/modules/design-studio/grid.test.ts",
+      "src/modules/design-studio/grid.ts",
+      "src/modules/design-studio/panel-layout.ts",
+      "src/modules/design-studio/studio-shell.tsx",
+      "src/modules/design-studio/studio.css",
+      "src/modules/design-studio/use-camera-navigation.ts",
+      "src/modules/design-studio/use-studio-guides.ts",
+      "src/modules/design-studio/viewport.ts"
+    ],
+    "created": [
+      "docs/phase-03/phase-03.2-professional-text-editor.md",
+      "docs/phase-03/studio-refinement-and-text-progress.md",
+      "docs/spikes/evidence/studio-text/column-resize-backing.json",
+      "docs/spikes/evidence/studio-text/composited-text-and-texture.webp",
+      "docs/spikes/evidence/studio-text/decoration-surface.json",
+      "docs/spikes/evidence/studio-text/font-face-inspection.json",
+      "docs/spikes/evidence/studio-text/front-hood-surface.webp",
+      "docs/spikes/evidence/studio-text/interaction-measurements.json",
+      "docs/spikes/evidence/studio-text/measure-selection-pan-panels.mjs",
+      "docs/spikes/evidence/studio-text/mixed-text-light.webp",
+      "docs/spikes/evidence/studio-text/native-arabic-mobile-input.png",
+      "docs/spikes/evidence/studio-text/native-en-desktop.png",
+      "docs/spikes/evidence/studio-text/native-shaping-measurements.json",
+      "docs/spikes/evidence/studio-text/selection-pan-panel-measurements.json",
+      "docs/spikes/evidence/studio-text/text-edit-mobile-light.webp",
+      "docs/spikes/evidence/studio-text/text-edit-tablet.webp",
+      "docs/spikes/evidence/studio-text/text-library-desktop.webp",
+      "docs/spikes/evidence/studio-text/text-library-phone.webp",
+      "docs/spikes/evidence/studio-text/typography-rendering-measurements.json",
+      "docs/spikes/evidence/studio-text/verification.json",
+      "docs/spikes/evidence/text-refinement/desktop-catalog-preview.webp",
+      "docs/spikes/evidence/text-refinement/desktop-tools.webp",
+      "docs/spikes/evidence/text-refinement/floating-landscape-rtl.webp",
+      "docs/spikes/evidence/text-refinement/floating-pinned-rtl.webp",
+      "docs/spikes/evidence/text-refinement/layers-after.webp",
+      "docs/spikes/evidence/text-refinement/layers-before.webp",
+      "docs/spikes/evidence/text-refinement/layers-last-row.webp",
+      "docs/spikes/evidence/text-refinement/library-after.webp",
+      "docs/spikes/evidence/text-refinement/library-before.webp",
+      "docs/spikes/evidence/text-refinement/light-outline-after.webp",
+      "docs/spikes/evidence/text-refinement/light-outline-before.webp",
+      "docs/spikes/evidence/text-refinement/phone-upload-preview.webp",
+      "docs/spikes/evidence/text-refinement/tablet-both.webp",
+      "docs/spikes/evidence/text-refinement/ui-geometry.json",
+      "docs/spikes/hoodie-decoration-surface.md",
+      "e2e/design-studio-decoration-surface.spec.ts",
+      "e2e/design-studio-native-text.spec.ts",
+      "e2e/design-studio-smart-alignment.spec.ts",
+      "e2e/design-studio-text-properties.spec.ts",
+      "e2e/design-studio-ui-refinements.spec.ts",
+      "e2e/fixtures/text-rendering-samples.ts",
+      "public/fonts/studio/amiri-OFL.txt",
+      "public/fonts/studio/amiri-arabic-400-italic.woff2",
+      "public/fonts/studio/amiri-arabic-400-normal.woff2",
+      "public/fonts/studio/amiri-arabic-700-italic.woff2",
+      "public/fonts/studio/amiri-arabic-700-normal.woff2",
+      "public/fonts/studio/amiri-latin-400-italic.woff2",
+      "public/fonts/studio/amiri-latin-400-normal.woff2",
+      "public/fonts/studio/amiri-latin-700-italic.woff2",
+      "public/fonts/studio/amiri-latin-700-normal.woff2",
+      "public/fonts/studio/ibm-plex-mono-OFL.txt",
+      "public/fonts/studio/ibm-plex-mono-latin-400-italic.woff2",
+      "public/fonts/studio/ibm-plex-mono-latin-400-normal.woff2",
+      "public/fonts/studio/ibm-plex-mono-latin-700-italic.woff2",
+      "public/fonts/studio/ibm-plex-mono-latin-700-normal.woff2",
+      "public/fonts/studio/inter-OFL.txt",
+      "public/fonts/studio/inter-latin-wght-italic.woff2",
+      "public/fonts/studio/inter-latin-wght-normal.woff2",
+      "public/fonts/studio/noto-sans-arabic-OFL.txt",
+      "public/fonts/studio/noto-sans-arabic-arabic-wght-normal.woff2",
+      "public/fonts/studio/noto-sans-arabic-latin-wght-normal.woff2",
+      "public/fonts/studio/oswald-OFL.txt",
+      "public/fonts/studio/oswald-latin-wght-normal.woff2",
+      "public/images/design-studio/hoodies/surfaces/hoodie-black-back.png",
+      "public/images/design-studio/hoodies/surfaces/hoodie-black-front.png",
+      "scripts/hoodie-decoration-surfaces.mjs",
+      "src/modules/design-studio/components/image-preview.tsx",
+      "src/modules/design-studio/components/text-font-picker.tsx",
+      "src/modules/design-studio/components/text-inspector.tsx",
+      "src/modules/design-studio/components/text-library.tsx",
+      "src/modules/design-studio/components/text-tools.css",
+      "src/modules/design-studio/components/workspace-refinements.css",
+      "src/modules/design-studio/components/workspace-tooltips.tsx",
+      "src/modules/design-studio/editor/decoration-surface.test.ts",
+      "src/modules/design-studio/editor/decoration-surface.tsx",
+      "src/modules/design-studio/editor/hoodie-surfaces.json",
+      "src/modules/design-studio/editor/native-text-editor.css",
+      "src/modules/design-studio/editor/native-text-editor.tsx",
+      "src/modules/design-studio/editor/paint-extent.ts",
+      "src/modules/design-studio/editor/text-controller.test.ts",
+      "src/modules/design-studio/editor/text-faces.json",
+      "src/modules/design-studio/editor/text-fonts.ts",
+      "src/modules/design-studio/editor/text-layout.ts",
+      "src/modules/design-studio/editor/text-model.test.ts",
+      "src/modules/design-studio/editor/text-model.ts",
+      "src/modules/design-studio/editor/text-paint.tsx"
+    ],
+    "missing": []
+  },
+  "checks": {
+    "format": true,
+    "eslint": true,
+    "typescript": true,
+    "unitCases": 209,
+    "unitFiles": 24,
+    "unitDurationSeconds": 1.11,
+    "productionBuild": true,
+    "command": "npm.cmd run check",
+    "durationMs": 33179,
+    "unitFailed": 0,
+    "unitSkipped": 0
+  },
+  "focused": {
+    "passed": 40,
+    "failed": 0,
+    "flaky": 0,
+    "skipped": 0,
+    "retries": 0,
+    "globalErrors": 0,
+    "durationMs": 105438.111,
+    "files": {
+      "design-studio-decoration-surface.spec.ts": 6,
+      "design-studio-desktop-arrangement.spec.ts": 2,
+      "design-studio-foundations.spec.ts": 2,
+      "design-studio-native-text.spec.ts": 3,
+      "design-studio-navigation.spec.ts": 2,
+      "design-studio-reconstruction.spec.ts": 6,
+      "design-studio-refinements.spec.ts": 2,
+      "design-studio-smart-alignment.spec.ts": 3,
+      "design-studio-text-properties.spec.ts": 3,
+      "design-studio-ui-refinements.spec.ts": 11
+    }
+  },
+  "full": {
+    "passed": 285,
+    "failed": 0,
+    "flaky": 0,
+    "skipped": 0,
+    "retries": 0,
+    "globalErrors": 0,
+    "durationMs": 792787.049,
+    "files": {
+      "art-direction.spec.ts": 7,
+      "brush-reveal.spec.ts": 7,
+      "category-grid.spec.ts": 18,
+      "design-studio-advanced-transforms.spec.ts": 8,
+      "design-studio-decoration-surface.spec.ts": 6,
+      "design-studio-desktop-arrangement.spec.ts": 8,
+      "design-studio-edge-wrap.spec.ts": 4,
+      "design-studio-editor.spec.ts": 8,
+      "design-studio-final.spec.ts": 4,
+      "design-studio-foundations.spec.ts": 6,
+      "design-studio-guides.spec.ts": 7,
+      "design-studio-inspector.spec.ts": 4,
+      "design-studio-interface.spec.ts": 5,
+      "design-studio-layers.spec.ts": 3,
+      "design-studio-layout.spec.ts": 6,
+      "design-studio-library.spec.ts": 6,
+      "design-studio-native-text.spec.ts": 3,
+      "design-studio-navigation.spec.ts": 8,
+      "design-studio-page.spec.ts": 17,
+      "design-studio-panel-layout.spec.ts": 7,
+      "design-studio-reconstruction.spec.ts": 6,
+      "design-studio-refinements.spec.ts": 10,
+      "design-studio-rendering.spec.ts": 11,
+      "design-studio-scrollbars.spec.ts": 4,
+      "design-studio-seams.spec.ts": 2,
+      "design-studio-smart-alignment.spec.ts": 3,
+      "design-studio-text-properties.spec.ts": 3,
+      "design-studio-ui-refinements.spec.ts": 11,
+      "design-studio-uploads.spec.ts": 7,
+      "design-studio-workspace-refinement.spec.ts": 8,
+      "design-studio.spec.ts": 14,
+      "final-composition.spec.ts": 4,
+      "font-loading.spec.ts": 4,
+      "footer.spec.ts": 10,
+      "landing.spec.ts": 21,
+      "perimeter-menu.spec.ts": 4,
+      "polish.spec.ts": 9,
+      "refinements.spec.ts": 10,
+      "runtime.spec.ts": 2
+    }
+  },
+  "earlierCoverage": {
+    "cases": 254,
+    "files": 34,
+    "absentCaseTitles": []
+  },
+  "originalChecks": [
+    {
+      "file": "public/images/landing/design-studio/prints/print-crown.png",
+      "bytes": 73161,
+      "sha256": "f1b1fa26e3d72d36652db5d4cf4142a048080f6bafdd6eac4774f9d334445010",
+      "matched": true
+    },
+    {
+      "file": "public/images/landing/design-studio/prints/print-dragon.png",
+      "bytes": 2162266,
+      "sha256": "d118c66970fa497deae7f9efbdda2a5a764dbf4f1ee5977b1455e9e69773e160",
+      "matched": true
+    },
+    {
+      "file": "public/images/landing/design-studio/prints/print-nature.png",
+      "bytes": 1429623,
+      "sha256": "814dfa43df8755fa4ee8aecdf426ae570e1716ccf5103f16262b6043e37fa30f",
+      "matched": true
+    },
+    {
+      "file": "public/images/landing/design-studio/prints/print-space.png",
+      "bytes": 1273013,
+      "sha256": "a379334c87068bfff35f220848c72a3f592c06a8b976ff613a3f20a551177ea4",
+      "matched": true
+    },
+    {
+      "file": "public/images/design-studio/hoodies/hoodie-black-front.png",
+      "bytes": 948949,
+      "sha256": "8941eb1c20963453aeb4df94eade6be4a0da372231e4e2b06455e2b555fe5f3b",
+      "matched": true
+    },
+    {
+      "file": "public/images/design-studio/hoodies/hoodie-black-back.png",
+      "bytes": 952658,
+      "sha256": "348204391d2cd0183e7c6a2d412a837b653b2c73e70b5974c05e1dd54d687e5b",
+      "matched": true
+    }
+  ],
+  "fontChecks": [
+    {
+      "url": "/fonts/alexandria-arabic-variable.woff2",
+      "sha256": "e8d8ca61d4da1a1a38b9454dbae92be589185efc7af0af6046f6a11c60476e99",
+      "bytes": 31348,
+      "matched": true
+    },
+    {
+      "url": "/fonts/space-grotesk-latin-variable.woff2",
+      "sha256": "0640890476fc1198ab4de571fb658de443c4d85b66466ec09534a8737ab1ce9d",
+      "bytes": 22288,
+      "matched": true
+    },
+    {
+      "url": "/fonts/studio/amiri-arabic-400-italic.woff2",
+      "sha256": "fa136cff7ec9ae56373abd2780a4fe24d96b958bd737e15898ee26b3cb1e7042",
+      "bytes": 111720,
+      "matched": true
+    },
+    {
+      "url": "/fonts/studio/amiri-arabic-400-normal.woff2",
+      "sha256": "9abf8a10b4a2f27b698740522c9beec9ded7728aeef0738ac0d6e175bf6249d7",
+      "bytes": 108560,
+      "matched": true
+    },
+    {
+      "url": "/fonts/studio/amiri-arabic-700-italic.woff2",
+      "sha256": "8f0a132295c9b1c7a5a1a54ffff92dbbb2a9860334e345c7e93c5b8ae95debec",
+      "bytes": 102488,
+      "matched": true
+    },
+    {
+      "url": "/fonts/studio/amiri-arabic-700-normal.woff2",
+      "sha256": "c775d9f8c3a7cf0d0c2bb5246dd699e8c09bf6f8758e1be0b98939331b18bcce",
+      "bytes": 99968,
+      "matched": true
+    },
+    {
+      "url": "/fonts/studio/amiri-latin-400-italic.woff2",
+      "sha256": "16b81d5e6b7b7536f2c54c77b8f1527f32f516cee21f46919bede58bd64e435e",
+      "bytes": 19380,
+      "matched": true
+    },
+    {
+      "url": "/fonts/studio/amiri-latin-400-normal.woff2",
+      "sha256": "d600850a2b0f3d862559d0bb040bca877e0f75cf9ee71a893bbd5089a224e3cd",
+      "bytes": 19544,
+      "matched": true
+    },
+    {
+      "url": "/fonts/studio/amiri-latin-700-italic.woff2",
+      "sha256": "9da931ec723715b9f5b487200e8a73cf771656fed2c248b8a13617ea99c4c8f1",
+      "bytes": 20224,
+      "matched": true
+    },
+    {
+      "url": "/fonts/studio/amiri-latin-700-normal.woff2",
+      "sha256": "f53eb332acb23ec7e09e2487909c56cf841d649c970084d6a74d82aa9534f737",
+      "bytes": 20300,
+      "matched": true
+    },
+    {
+      "url": "/fonts/studio/ibm-plex-mono-latin-400-italic.woff2",
+      "sha256": "0840095faae86403735a8c04014b72cb29e7923646b222b360b7e8252932e4e3",
+      "bytes": 16448,
+      "matched": true
+    },
+    {
+      "url": "/fonts/studio/ibm-plex-mono-latin-400-normal.woff2",
+      "sha256": "08949f728dc52d528e69b1667d15c89a5686a4ee9a296ff90983985f99c380f7",
+      "bytes": 14708,
+      "matched": true
+    },
+    {
+      "url": "/fonts/studio/ibm-plex-mono-latin-700-italic.woff2",
+      "sha256": "2bb0d4c82652472446ed1a5a89a0553f2db1e4ea17cbda66a45e690899d83e91",
+      "bytes": 16540,
+      "matched": true
+    },
+    {
+      "url": "/fonts/studio/ibm-plex-mono-latin-700-normal.woff2",
+      "sha256": "4f84d86cfd060f4ded334358ff8a4c81d4db2ed5addd568359d693f44a87765a",
+      "bytes": 14908,
+      "matched": true
+    },
+    {
+      "url": "/fonts/studio/inter-latin-wght-italic.woff2",
+      "sha256": "7291b5970da2237441273c03b424a504b70b18f09791473fab99687dcc314720",
+      "bytes": 51832,
+      "matched": true
+    },
+    {
+      "url": "/fonts/studio/inter-latin-wght-normal.woff2",
+      "sha256": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
+      "bytes": 48256,
+      "matched": true
+    },
+    {
+      "url": "/fonts/studio/noto-sans-arabic-arabic-wght-normal.woff2",
+      "sha256": "ce85091f020920b65762b387b194ef59457ea5b25b760f2dcc35240a94bb8669",
+      "bytes": 165960,
+      "matched": true
+    },
+    {
+      "url": "/fonts/studio/noto-sans-arabic-latin-wght-normal.woff2",
+      "sha256": "fed070abc960c5f214fcb02b7b178cdab751ef7facd79a899f571bc21d38b8f8",
+      "bytes": 31416,
+      "matched": true
+    },
+    {
+      "url": "/fonts/studio/oswald-latin-wght-normal.woff2",
+      "sha256": "bd73278ee0c50041b91b4c03d1229e35b501637f46b6409e7da2d3a758446ea5",
+      "bytes": 28488,
+      "matched": true
+    }
+  ],
+  "dependencies": {
+    "packageManifestChanged": false,
+    "lockfileChanged": false,
+    "verifiedFontFaces": 19,
+    "addedWoff2Files": 17,
+    "licensedFamilies": 7
+  },
+  "developmentFiveDocks": {
+    "passed": 2,
+    "failed": 0,
+    "flaky": 0,
+    "skipped": 0,
+    "retries": 0,
+    "globalErrors": 0,
+    "durationMs": 113077.335,
+    "files": {
+      "design-studio-foundations.spec.ts": 2
+    }
+  },
+  "historicalStageBounds": {
+    "focused": {
+      "passed": 65,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "retries": 0,
+      "globalErrors": 0,
+      "durationMs": 199986.745,
+      "files": {
+        "design-studio-decoration-surface.spec.ts": 6,
+        "design-studio-desktop-arrangement.spec.ts": 8,
+        "design-studio-guides.spec.ts": 7,
+        "design-studio-native-text.spec.ts": 3,
+        "design-studio-navigation.spec.ts": 8,
+        "design-studio-reconstruction.spec.ts": 6,
+        "design-studio-refinements.spec.ts": 10,
+        "design-studio-smart-alignment.spec.ts": 3,
+        "design-studio-text-properties.spec.ts": 3,
+        "design-studio-ui-refinements.spec.ts": 11
+      }
+    },
+    "full": {
+      "interrupted": true,
+      "completedPasses": 134,
+      "completedFailures": 2
+    }
+  },
+  "historicalCandidate": {
+    "focused": {
+      "passed": 64,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "retries": 0,
+      "globalErrors": 0,
+      "durationMs": 87585.12,
+      "files": {
+        "design-studio-decoration-surface.spec.ts": 6,
+        "design-studio-editor.spec.ts": 8,
+        "design-studio-guides.spec.ts": 7,
+        "design-studio-native-text.spec.ts": 3,
+        "design-studio-reconstruction.spec.ts": 6,
+        "design-studio-rendering.spec.ts": 11,
+        "design-studio-smart-alignment.spec.ts": 3,
+        "design-studio-text-properties.spec.ts": 3,
+        "design-studio-ui-refinements.spec.ts": 10,
+        "design-studio-uploads.spec.ts": 7
+      }
+    },
+    "full": {
+      "passed": 278,
+      "failed": 5,
+      "flaky": 0,
+      "skipped": 0,
+      "retries": 0,
+      "globalErrors": 0,
+      "durationMs": 834351.825,
+      "files": {
+        "art-direction.spec.ts": 7,
+        "brush-reveal.spec.ts": 7,
+        "category-grid.spec.ts": 18,
+        "design-studio-advanced-transforms.spec.ts": 8,
+        "design-studio-decoration-surface.spec.ts": 6,
+        "design-studio-desktop-arrangement.spec.ts": 7,
+        "design-studio-edge-wrap.spec.ts": 4,
+        "design-studio-editor.spec.ts": 8,
+        "design-studio-final.spec.ts": 4,
+        "design-studio-foundations.spec.ts": 6,
+        "design-studio-guides.spec.ts": 7,
+        "design-studio-inspector.spec.ts": 4,
+        "design-studio-interface.spec.ts": 5,
+        "design-studio-layers.spec.ts": 3,
+        "design-studio-layout.spec.ts": 6,
+        "design-studio-library.spec.ts": 6,
+        "design-studio-native-text.spec.ts": 3,
+        "design-studio-navigation.spec.ts": 8,
+        "design-studio-page.spec.ts": 17,
+        "design-studio-panel-layout.spec.ts": 7,
+        "design-studio-reconstruction.spec.ts": 6,
+        "design-studio-refinements.spec.ts": 10,
+        "design-studio-rendering.spec.ts": 11,
+        "design-studio-scrollbars.spec.ts": 4,
+        "design-studio-seams.spec.ts": 2,
+        "design-studio-smart-alignment.spec.ts": 3,
+        "design-studio-text-properties.spec.ts": 3,
+        "design-studio-ui-refinements.spec.ts": 10,
+        "design-studio-uploads.spec.ts": 7,
+        "design-studio-workspace-refinement.spec.ts": 8,
+        "design-studio.spec.ts": 14,
+        "final-composition.spec.ts": 4,
+        "font-loading.spec.ts": 4,
+        "footer.spec.ts": 10,
+        "landing.spec.ts": 21,
+        "perimeter-menu.spec.ts": 4,
+        "polish.spec.ts": 9,
+        "refinements.spec.ts": 10,
+        "runtime.spec.ts": 2
+      }
+    }
+  }
+}

@@ -1,8 +1,34 @@
 import type { Side, StudioCatalog, ViewMode } from "../types";
-import type { DesignObject, EditorProject, SideDocument, Transform } from "./document";
+import {
+  currentWrapMapping,
+  documentNumberLimit,
+  type AssetRecord,
+  type DesignObject,
+  type EditorProject,
+  type SideDocument,
+  type Transform,
+  type TextObject,
+} from "./document";
+import { checkedText, textFields, textSettings, textLimits, type TextSettings } from "./text-model";
+import { shapeCatalog, stickerDefinition, type ShapeType } from "./vector-catalog";
+import {
+  defaultShape,
+  defaultSticker,
+  validateShapeData,
+  validateStickerData,
+  vectorLimits,
+  type ShapeObject,
+  type StickerObject,
+  type ShapePatch,
+} from "./vector-model";
+import { fontManifest, textFontReady } from "./text-fonts";
+import { availableTextLayout, layoutText } from "./text-layout";
 import { parseEditorProject } from "./validation";
-import { catalogAsset } from "./catalog-assets";
+import { catalogAsset, resolvePlacementProduct } from "./catalog-assets";
+import { UploadRepository } from "./upload-repository";
 import { apply, objectToDocument } from "./coordinates";
+import { hasSeamRegistration } from "./seam-mapping";
+import { garmentCenter } from "../grid";
 
 export const HISTORY_LIMIT = 100;
 const HISTORY_BYTES = 8 * 1024 * 1024;
@@ -13,6 +39,8 @@ type Entry = {
   after: SideDocument;
   assetsBefore: EditorProject["assets"];
   assetsAfter: EditorProject["assets"];
+  fontsBefore: EditorProject["fonts"];
+  fontsAfter: EditorProject["fonts"];
   bytes: number;
 };
 export interface EditorState {
@@ -20,8 +48,13 @@ export interface EditorState {
   activeSide: Side;
   view: ViewMode;
   clipGarment: boolean;
+  linkDimensions: boolean;
   selection: Record<Side, readonly string[]>;
   transient: Transforms;
+  transientText: Readonly<Record<string, TextObject>>;
+  editingText: { side: Side; id: string } | null;
+  textAppearance: { id: string; fill?: string; strokeInk?: string; shadowInk?: string } | null;
+  vectorPreview: ShapeObject | StickerObject | null;
   undoCount: number;
   redoCount: number;
 }
@@ -52,8 +85,25 @@ export class EditorController {
   private listeners = new Set<() => void>();
   private past: Entry[] = [];
   private future: Entry[] = [];
+  readonly uploads = new UploadRepository((id) => {
+    const uses = (side: SideDocument) =>
+      Object.values(side.objectsById).some(
+        (object) => (object.kind === "image" || object.kind === "artwork") && object.assetId === id,
+      );
+    return (
+      uses(this.state.project.sides.front) ||
+      uses(this.state.project.sides.back) ||
+      [...this.past, ...this.future].some((entry) => uses(entry.before) || uses(entry.after))
+    );
+  });
   private gestureSequence = 0;
-  private gesture: { id: number; side: Side; revision: number; before: Transforms } | null = null;
+  private gesture: {
+    id: number;
+    side: Side;
+    revision: number;
+    before: Transforms;
+    shapeId?: string;
+  } | null = null;
   constructor(
     project: EditorProject,
     private catalog: StudioCatalog,
@@ -65,8 +115,13 @@ export class EditorController {
       activeSide: "back",
       view: "back",
       clipGarment: true,
+      linkDimensions: true,
       selection: { front: [], back: [] },
       transient: {},
+      transientText: {},
+      editingText: null,
+      textAppearance: null,
+      vectorPreview: null,
       undoCount: 0,
       redoCount: 0,
     };
@@ -82,9 +137,13 @@ export class EditorController {
     this.state = {
       ...this.state,
       ...patch,
+      ...(patch.project || patch.selection || patch.activeSide || patch.view
+        ? { vectorPreview: null }
+        : {}),
       undoCount: this.past.length,
       redoCount: this.future.length,
     };
+    if (patch.project) this.uploads.collect();
     this.listeners.forEach((listener) => listener());
   }
   select(side: Side, ids: readonly string[], additive = false) {
@@ -95,6 +154,8 @@ export class EditorController {
       : [...ids];
     this.emit({
       activeSide: side,
+      editingText: null,
+      textAppearance: null,
       selection: {
         ...this.state.selection,
         [side]: [...new Set(next)].filter((id) => this.state.project.sides[side].objectsById[id]),
@@ -103,19 +164,43 @@ export class EditorController {
   }
   setView(view: ViewMode) {
     this.cancel();
-    this.emit({ view, activeSide: view === "both" ? this.state.activeSide : view });
+    this.emit({
+      view,
+      activeSide: view === "both" ? this.state.activeSide : view,
+      editingText: null,
+      textAppearance: null,
+    });
   }
   setSide(side: Side) {
     this.cancel();
-    this.emit({ activeSide: side });
+    this.emit({ activeSide: side, editingText: null, textAppearance: null });
   }
   setClip(clipGarment: boolean) {
     this.emit({ clipGarment });
   }
+  setLinkDimensions(linkDimensions: boolean) {
+    if (this.state.linkDimensions !== linkDimensions) this.emit({ linkDimensions });
+  }
+  setSeamWrap(enabled: boolean) {
+    const { activeSide: side, project, selection } = this.state;
+    const object = this.editable()[0];
+    if (
+      selection[side].length !== 1 ||
+      !object ||
+      Boolean(object.seamWrap) === enabled ||
+      (enabled && !hasSeamRegistration(project))
+    )
+      return;
+    const updated = { ...object };
+    if (enabled) updated.seamWrap = { mapping: currentWrapMapping, sourceSide: side };
+    else delete updated.seamWrap;
+    const doc = project.sides[side];
+    this.commit(side, { ...doc, objectsById: { ...doc.objectsById, [object.id]: updated } });
+  }
   lockSelection() {
     const side = this.state.activeSide,
       doc = this.state.project.sides[side],
-      ids = this.state.selection[side];
+      ids = this.state.selection[side].filter((id) => doc.objectsById[id]?.visible);
     if (!ids.length) return;
     const locked = !ids.every((id) => doc.objectsById[id]?.locked);
     const objects = { ...doc.objectsById };
@@ -127,9 +212,10 @@ export class EditorController {
     if (!objects.length) return;
     const side = this.state.activeSide,
       space = this.state.project.sides[side].space,
+      reference = garmentCenter(side, space),
       b = bounds(objects.map((o) => o.transform));
-    const dx = axis === "x" ? space.width / 2 - b.centerX : 0,
-      dy = axis === "y" ? space.height / 2 - b.centerY : 0;
+    const dx = axis === "x" ? reference.x - b.centerX : 0,
+      dy = axis === "y" ? reference.y - b.centerY : 0;
     this.transforms(
       side,
       Object.fromEntries(
@@ -141,6 +227,7 @@ export class EditorController {
     );
   }
   stepOrder(direction: "forward" | "backward") {
+    if (!this.canStepOrder(direction)) return;
     const side = this.state.activeSide,
       doc = this.state.project.sides[side],
       ids = new Set(this.editable().map((o) => o.id)),
@@ -156,22 +243,74 @@ export class EditorController {
     }
     this.commit(side, { ...doc, layerOrder: order });
   }
+  /** All positions are zero-based indices into the canonical bottom-to-top stack. */
+  moveLayer(side: Side, id: string, to: number, revision = this.state.project.revision) {
+    if (side !== this.state.activeSide || revision !== this.state.project.revision) return false;
+    const doc = this.state.project.sides[side];
+    const object = doc.objectsById[id];
+    const from = doc.layerOrder.indexOf(id);
+    if (
+      !object?.visible ||
+      object.locked ||
+      from < 0 ||
+      !Number.isInteger(to) ||
+      to < 0 ||
+      to >= doc.layerOrder.length ||
+      to === from
+    )
+      return false;
+    const order = [...doc.layerOrder];
+    order.splice(from, 1);
+    order.splice(to, 0, id);
+    this.commit(side, { ...doc, layerOrder: order });
+    return true;
+  }
+  canStepOrder(direction: "forward" | "backward") {
+    const { activeSide, project, selection } = this.state;
+    const doc = project.sides[activeSide];
+    const ids = new Set(selection[activeSide]);
+    if (!ids.size || this.editable().length !== ids.size) return false;
+    const step = direction === "forward" ? 1 : -1;
+    return doc.layerOrder.some((id, index) => {
+      const neighbor = doc.layerOrder[index + step];
+      return ids.has(id) && neighbor !== undefined && !ids.has(neighbor);
+    });
+  }
   private editable(side = this.state.activeSide) {
     return this.state.selection[side]
       .map((id) => this.state.project.sides[side].objectsById[id]!)
       .filter((o) => o && !o.locked && o.visible);
   }
-  private commit(side: Side, after: SideDocument, assets = this.state.project.assets) {
+  private commit(
+    side: Side,
+    after: SideDocument,
+    assets = this.state.project.assets,
+    fonts = this.state.project.fonts,
+  ) {
     this.cancel();
     const p = this.state.project,
       before = p.sides[side];
     if (JSON.stringify(before) === JSON.stringify(after) && assets === p.assets) return;
+    const sides = { ...p.sides, [side]: after };
+    const referenced = new Set(
+      Object.values(sides).flatMap((doc) =>
+        Object.values(doc.objectsById).flatMap((object) =>
+          object.kind === "image" || object.kind === "artwork" ? [object.assetId] : [],
+        ),
+      ),
+    );
     const next = parseEditorProject({
       ...p,
       revision: p.revision + 1,
       updatedAt: this.now(),
-      sides: { ...p.sides, [side]: after },
-      assets,
+      sides,
+      fonts,
+      assets: Object.fromEntries(
+        Object.entries(assets).filter(
+          ([id, asset]) =>
+            asset.source.kind !== "local" || asset.mime === "font/woff2" || referenced.has(id),
+        ),
+      ),
     });
     const entry = {
       side,
@@ -179,6 +318,8 @@ export class EditorController {
       after: next.sides[side],
       assetsBefore: p.assets,
       assetsAfter: next.assets,
+      fontsBefore: p.fonts,
+      fontsAfter: next.fonts,
       bytes: 0,
     };
     entry.bytes = new TextEncoder().encode(JSON.stringify(entry)).byteLength;
@@ -190,7 +331,12 @@ export class EditorController {
     )
       this.past.shift();
     this.future = [];
-    this.emit({ project: next, selection: this.prune(next) });
+    this.emit({
+      project: next,
+      selection: this.prune(next),
+      editingText: null,
+      textAppearance: null,
+    });
   }
   private prune(project: EditorProject) {
     return {
@@ -200,19 +346,305 @@ export class EditorController {
   }
   add(side: Side, artworkId: string) {
     const { artwork, asset } = catalogAsset(this.state.project, this.catalog, artworkId);
+    this.place(side, asset, artwork.name.en, {
+      kind: "artwork",
+      artwork: { id: artwork.id, revision: this.catalog.revision },
+      rights: { ...artwork.rights },
+    });
+  }
+  addUpload(side: Side, assetId: string) {
+    resolvePlacementProduct(this.state.project, this.catalog);
+    const upload = this.uploads.resolve(assetId);
+    if (!upload || !this.uploads.getSnapshot().includes(upload))
+      throw new Error("Image unavailable");
+    return this.place(side, upload.record, upload.name, {
+      kind: "image",
+      crop: { x: 0, y: 0, ...upload.record.pixels },
+    });
+  }
+  private newVector(side: Side, name: string, width: number, height: number) {
+    resolvePlacementProduct(this.state.project, this.catalog);
+    const doc = this.state.project.sides[side];
+    if (
+      Object.values(doc.objectsById).filter((o) => o.kind === "shape" || o.kind === "sticker")
+        .length >= vectorLimits.objects
+    )
+      throw new Error("Vector object budget");
+    const scale = Math.min(1, (doc.space.width * 0.6) / width, (doc.space.height * 0.65) / height);
+    return {
+      id: this.newId(),
+      name,
+      visible: true,
+      locked: false,
+      opacity: 1,
+      transform: {
+        centerX: doc.space.width / 2,
+        centerY: doc.space.height * 0.43,
+        width: width * scale,
+        height: height * scale,
+        rotationDeg: 0,
+        flipX: false,
+        flipY: false,
+      },
+    };
+  }
+  private insertVector<T extends ShapeObject | StickerObject>(side: Side, object: T): T {
+    const doc = this.state.project.sides[side];
+    this.commit(side, {
+      ...doc,
+      objectsById: { ...doc.objectsById, [object.id]: object },
+      layerOrder: [...doc.layerOrder, object.id],
+    });
+    this.select(side, [object.id]);
+    return object;
+  }
+  addShape(side: Side, type: ShapeType): ShapeObject {
+    const def = shapeCatalog.find((entry) => entry.type === type);
+    if (!def) throw new Error("Unknown shape");
+    return this.insertVector(side, {
+      ...this.newVector(side, def.name.en, def.size[0], def.size[1]),
+      ...defaultShape(type),
+    });
+  }
+  addSticker(side: Side, id: string): StickerObject {
+    const def = stickerDefinition(id),
+      w = def.viewBox[2],
+      h = def.viewBox[3],
+      scale = 215 / Math.max(w, h);
+    return this.insertVector(side, {
+      ...this.newVector(side, def.name.en, w * scale, h * scale),
+      ...defaultSticker(id),
+    });
+  }
+  private selectedVector(id: string) {
+    const { activeSide, selection, project } = this.state;
+    const object = project.sides[activeSide].objectsById[id];
+    if (
+      selection[activeSide].length === 1 &&
+      selection[activeSide][0] === id &&
+      object?.visible &&
+      !object.locked &&
+      (object.kind === "sticker" || object.kind === "shape")
+    )
+      return object;
+  }
+  private changedShape(id: string, patch: ShapePatch): ShapeObject | undefined {
+    const o = this.selectedVector(id);
+    if (o?.kind !== "shape") return;
+    if (Object.keys(patch).some((k) => !["geometry", "fill", "stroke", "shadow"].includes(k)))
+      throw new Error("Invalid shape patch");
+    const result = { ...o, ...patch };
+    validateShapeData(result.geometry, result.fill, result.stroke, result.shadow);
+    if (result.geometry.type !== o.geometry.type) throw new Error("Shape type cannot change");
+    return result;
+  }
+  private changedSticker(id: string, colors: readonly string[]): StickerObject | undefined {
+    const o = this.selectedVector(id);
+    if (o?.kind !== "sticker") return;
+    validateStickerData(o.sticker, colors);
+    return { ...o, colors: [...colors] };
+  }
+  private applyVector(object: ShapeObject | StickerObject | undefined) {
+    if (!object) return false;
+    const side = this.state.activeSide,
+      doc = this.state.project.sides[side];
+    if (JSON.stringify(doc.objectsById[object.id]) === JSON.stringify(object)) {
+      this.clearVectorPreview();
+      return false;
+    }
+    this.commit(side, { ...doc, objectsById: { ...doc.objectsById, [object.id]: object } });
+    return true;
+  }
+  updateShape(id: string, patch: ShapePatch) {
+    return this.applyVector(this.changedShape(id, patch));
+  }
+  updateSticker(id: string, colors: readonly string[]) {
+    return this.applyVector(this.changedSticker(id, colors));
+  }
+  previewShape(id: string, patch: ShapePatch) {
+    const result = this.changedShape(id, patch);
+    if (result) this.emit({ vectorPreview: structuredClone(result) });
+  }
+  previewSticker(id: string, colors: readonly string[]) {
+    const result = this.changedSticker(id, colors);
+    if (result) this.emit({ vectorPreview: result });
+  }
+  clearVectorPreview() {
+    if (this.state.vectorPreview) this.emit({ vectorPreview: null });
+  }
+
+  private commitText(side: Side, object: TextObject, adding = false) {
+    const p = this.state.project,
+      doc = p.sides[side],
+      manifest = fontManifest(object.fontId);
+    this.commit(
+      side,
+      {
+        ...doc,
+        objectsById: { ...doc.objectsById, [object.id]: object },
+        layerOrder: adding ? [...doc.layerOrder, object.id] : doc.layerOrder,
+      },
+      { ...p.assets, ...manifest.assets },
+      { ...p.fonts, [object.fontId]: manifest.record },
+    );
+  }
+  addText(side: Side, settings: TextSettings) {
+    const values = checkedText(settings);
+    if (!textFontReady(values.fontId, values.style, values.text))
+      throw new Error("Font is not ready");
+    const doc = this.state.project.sides[side];
+    if (
+      Object.values(doc.objectsById).filter((o) => o.kind === "text").length >= textLimits.objects
+    )
+      throw new Error("Text object budget");
+    const layout = layoutText(values);
+    const scale = Math.min(
+      1,
+      (doc.space.width * 0.6) / layout.width,
+      (doc.space.height * 0.65) / layout.height,
+    );
+    const object: TextObject = {
+      id: this.newId(),
+      kind: "text",
+      ...textFields(values),
+      visible: true,
+      locked: false,
+      opacity: 1,
+      transform: {
+        centerX: doc.space.width / 2,
+        centerY: doc.space.height * 0.43,
+        width: layout.width * scale,
+        height: layout.height * scale,
+        rotationDeg: 0,
+        flipX: false,
+        flipY: false,
+      },
+    };
+    this.commitText(side, object, true);
+    this.select(side, [object.id]);
+    return object;
+  }
+  private selectedText(id: string) {
+    const { activeSide, selection, project } = this.state;
+    const o = project.sides[activeSide].objectsById[id];
+    return selection[activeSide].length === 1 &&
+      selection[activeSide][0] === id &&
+      o?.kind === "text" &&
+      o.visible &&
+      !o.locked
+      ? o
+      : undefined;
+  }
+  updateText(id: string, patch: Partial<TextSettings>) {
+    const o = this.selectedText(id);
+    if (!o) return false;
+    const previous = textSettings(o),
+      values = checkedText({ ...previous, ...patch });
+    if (JSON.stringify(previous) === JSON.stringify(values)) {
+      this.clearTextAppearance();
+      return false;
+    }
+    if (!textFontReady(values.fontId, values.style, values.text))
+      throw new Error("Font is not ready");
+    const layout = layoutText(values);
+    const old =
+      o.typography && textFontReady(previous.fontId, previous.style, previous.text)
+        ? availableTextLayout(previous)
+        : undefined;
+    const scale = o.transform.width / (old?.width ?? previous.layoutWidth);
+    const extra = old ? Math.max(0, o.transform.height - old.height * scale) : 0;
+    this.commitText(this.state.activeSide, {
+      ...o,
+      ...textFields(values),
+      transform: {
+        ...o.transform,
+        width: layout.width * scale,
+        height: layout.height * scale + extra,
+      },
+    });
+    return true;
+  }
+  beginTextEdit(id: string) {
+    if (!this.selectedText(id)) return false;
+    this.cancel();
+    this.emit({ editingText: { id, side: this.state.activeSide }, textAppearance: null });
+    return true;
+  }
+  cancelTextEdit() {
+    if (this.state.editingText) this.emit({ editingText: null });
+  }
+  previewTextAppearance(
+    id: string,
+    patch: { fill?: string; strokeInk?: string; shadowInk?: string },
+  ) {
+    const inks = Object.values(patch);
+    if (this.selectedText(id) && inks.length && inks.every((ink) => /^#[a-f\d]{6}$/iu.test(ink)))
+      this.emit({ textAppearance: { id, ...patch } });
+  }
+  clearTextAppearance() {
+    if (this.state.textAppearance) this.emit({ textAppearance: null });
+  }
+  private resizeText(o: TextObject, t: Transform): TextObject {
+    if (!o.typography || !textFontReady(o.fontId, o.style, o.text)) return { ...o, transform: t };
+    const horizontal = t.width !== o.transform.width,
+      vertical = t.height !== o.transform.height;
+    if (horizontal === vertical) return { ...o, transform: t };
+    const s = textSettings(o),
+      old = availableTextLayout(s);
+    if (!old) return { ...o, transform: t };
+    const scale = o.transform.width / old.width;
+    if (horizontal) {
+      const layoutWidth = Math.min(
+        textLimits.layoutWidth.max,
+        Math.max(textLimits.layoutWidth.min, (s.layoutWidth * t.width) / o.transform.width),
+      );
+      const next = layoutText({ ...s, layoutWidth });
+      const width = next.width * scale;
+      const fraction = (width - o.transform.width) / (t.width - o.transform.width);
+      return {
+        ...o,
+        typography: { ...o.typography, layoutWidth },
+        transform: {
+          ...t,
+          width,
+          centerX: o.transform.centerX + (t.centerX - o.transform.centerX) * fraction,
+          centerY: o.transform.centerY + (t.centerY - o.transform.centerY) * fraction,
+          height: next.height * scale + Math.max(0, o.transform.height - old.height * scale),
+        },
+      };
+    }
+    const height = Math.max(t.height, old.height * scale);
+    const ratio = (height - o.transform.height) / (t.height - o.transform.height);
+    return {
+      ...o,
+      transform: {
+        ...t,
+        height,
+        centerX: o.transform.centerX + (t.centerX - o.transform.centerX) * ratio,
+        centerY: o.transform.centerY + (t.centerY - o.transform.centerY) * ratio,
+      },
+    };
+  }
+  private place(
+    side: Side,
+    asset: AssetRecord,
+    name: string,
+    source:
+      | Pick<Extract<DesignObject, { kind: "image" }>, "kind" | "crop">
+      | Pick<Extract<DesignObject, { kind: "artwork" }>, "kind" | "artwork" | "rights">,
+  ) {
+    const pixels = asset.pixels!;
     const doc = this.state.project.sides[side],
       width = Math.min(
         doc.space.width * 0.15,
-        (doc.space.height * 0.28 * artwork.source.width) / artwork.source.height,
+        (doc.space.height * 0.28 * pixels.width) / pixels.height,
       );
     const id = this.newId();
     const object: DesignObject = {
       id,
-      kind: "artwork",
-      name: artwork.name.en,
-      artwork: { id: artwork.id, revision: this.catalog.revision },
+      ...source,
+      name,
       assetId: asset.id,
-      rights: { ...artwork.rights },
       visible: true,
       locked: false,
       opacity: 1,
@@ -220,7 +652,7 @@ export class EditorController {
         centerX: doc.space.width / 2,
         centerY: doc.space.height * 0.43,
         width,
-        height: (width * artwork.source.height) / artwork.source.width,
+        height: (width * pixels.height) / pixels.width,
         rotationDeg: 0,
         flipX: false,
         flipY: false,
@@ -236,30 +668,41 @@ export class EditorController {
       { ...this.state.project.assets, [asset.id]: asset },
     );
     this.select(side, [id]);
+    return object;
   }
-  transforms(side: Side, transforms: Transforms) {
+  transforms(
+    side: Side,
+    transforms: Transforms,
+    shaped: Readonly<Record<string, TextObject>> = {},
+  ) {
     const doc = this.state.project.sides[side],
       objects = { ...doc.objectsById };
     for (const [id, transform] of Object.entries(transforms)) {
       const object = objects[id];
       if (!object || object.locked || !object.visible)
         throw new Error("Object cannot be transformed");
-      objects[id] = {
-        ...object,
-        transform: { ...transform, rotationDeg: angle(transform.rotationDeg) },
-      };
+      objects[id] =
+        shaped[id] ??
+        (object.kind === "text"
+          ? this.resizeText(object, { ...transform, rotationDeg: angle(transform.rotationDeg) })
+          : {
+              ...object,
+              transform: { ...transform, rotationDeg: angle(transform.rotationDeg) },
+            });
     }
     this.commit(side, { ...doc, objectsById: objects });
   }
-  begin() {
+  begin(shapeId?: string) {
     this.cancel();
     const objects = this.editable();
-    if (!objects.length) return false;
+    if (!objects.length || (shapeId && this.selectedVector(shapeId)?.kind !== "shape"))
+      return false;
     this.gesture = {
       id: ++this.gestureSequence,
       side: this.state.activeSide,
       revision: this.state.project.revision,
       before: Object.fromEntries(objects.map((o) => [o.id, o.transform])),
+      shapeId,
     };
     return true;
   }
@@ -279,36 +722,69 @@ export class EditorController {
     )
       return;
     if (
-      Object.values(transforms).some(
-        (t) =>
+      Object.entries(transforms).some(
+        ([id, t]) =>
           ![t.centerX, t.centerY, t.width, t.height, t.rotationDeg].every(Number.isFinite) ||
-          t.width < 1 ||
-          t.height < 1 ||
-          Math.max(Math.abs(t.centerX), Math.abs(t.centerY), t.width, t.height) > 1e6,
+          (t.width < 1 && t.width !== this.gesture!.before[id]!.width) ||
+          (t.height < 1 && t.height !== this.gesture!.before[id]!.height) ||
+          Math.max(Math.abs(t.centerX), Math.abs(t.centerY), t.width, t.height) >
+            documentNumberLimit,
       )
     )
       return;
-    this.emit({ transient: transforms });
+    const shaped: Record<string, TextObject> = {},
+      effective = { ...transforms };
+    const doc = this.state.project.sides[this.gesture.side];
+    try {
+      for (const [id, t] of Object.entries(transforms)) {
+        const o = doc.objectsById[id];
+        if (o?.kind === "text") {
+          shaped[id] = this.resizeText(o, t);
+          effective[id] = shaped[id]!.transform;
+        }
+      }
+    } catch {
+      return;
+    }
+    this.emit({ transient: effective, transientText: shaped });
   }
   finish(gestureId = this.gesture?.id) {
     if (gestureId !== this.gesture?.id) return;
     const gesture = this.gesture,
-      transforms = this.state.transient;
+      transforms = this.state.transient,
+      shaped = this.state.transientText;
     this.gesture = null;
-    this.emit({ transient: {} });
+    if (gesture?.shapeId) {
+      const result = this.state.vectorPreview;
+      if (
+        gesture.revision === this.state.project.revision &&
+        result?.id === gesture.shapeId &&
+        result.kind === "shape"
+      )
+        this.updateShape(result.id, { geometry: result.geometry });
+      else this.clearVectorPreview();
+      return;
+    }
+    this.emit({ transient: {}, transientText: {} });
     if (
       gesture &&
+      transforms !== gesture.before &&
       gesture.revision === this.state.project.revision &&
       Object.keys(transforms).length
     )
-      this.transforms(gesture.side, transforms);
+      this.transforms(gesture.side, transforms, shaped);
   }
   cancel = () => {
     if (!this.gesture && !Object.keys(this.state.transient).length) return;
+    const geometry = this.gesture?.shapeId;
     this.gesture = null;
-    this.emit({ transient: {} });
+    this.emit({ transient: {}, transientText: {}, ...(geometry ? { vectorPreview: null } : {}) });
   };
-  numeric(field: "centerX" | "centerY" | "width" | "height" | "rotationDeg", value: number) {
+  numeric(
+    field: "centerX" | "centerY" | "width" | "height" | "rotationDeg",
+    value: number,
+    linkedSize = this.state.linkDimensions,
+  ) {
     const object = this.editable()[0];
     if (
       !object ||
@@ -317,17 +793,57 @@ export class EditorController {
     )
       return;
     const t = object.transform;
-    if ((field === "width" || field === "height") && value < 1) return;
-    this.transforms(this.state.activeSide, {
-      [object.id]: {
-        ...t,
-        [field]: value,
-        ...(field === "width"
-          ? { height: (t.height * value) / t.width }
-          : field === "height"
-            ? { width: (t.width * value) / t.height }
-            : {}),
-      },
+    if (t[field] === value || ((field === "width" || field === "height") && value < 1)) return;
+    const next = { ...t, [field]: value };
+    if (field === "width" || field === "height") {
+      const other = field === "width" ? "height" : "width";
+      if (linkedSize) {
+        next[other] = t[other] * (value / t[field]);
+        if (next[other] < 1 || next[other] > documentNumberLimit)
+          throw new Error("Linked dimension outside the supported range");
+      }
+      if (object.kind === "text" && !linkedSize) {
+        // The numeric fields specify an exact frame. Reflow its content when the
+        // width changes; the text painter fits complete glyphs uniformly inside it.
+        const reflowed = field === "width" ? this.resizeText(object, next) : object;
+        this.transforms(
+          this.state.activeSide,
+          { [object.id]: next },
+          {
+            [object.id]: { ...reflowed, transform: next },
+          },
+        );
+        return;
+      }
+    }
+    this.transforms(this.state.activeSide, { [object.id]: next });
+  }
+  setOpacity(value: number) {
+    const side = this.state.activeSide;
+    const object = this.editable()[0];
+    if (
+      !object ||
+      this.state.selection[side].length !== 1 ||
+      !Number.isFinite(value) ||
+      value < 0 ||
+      value > 1 ||
+      value === object.opacity
+    )
+      return;
+    const doc = this.state.project.sides[side];
+    this.commit(side, {
+      ...doc,
+      objectsById: { ...doc.objectsById, [object.id]: { ...object, opacity: value } },
+    });
+  }
+  flip(axis: "x" | "y") {
+    const side = this.state.activeSide;
+    const object = this.editable()[0];
+    if (!object || this.state.selection[side].length !== 1 || (axis !== "x" && axis !== "y"))
+      return;
+    const flag = axis === "x" ? "flipX" : "flipY";
+    this.transforms(side, {
+      [object.id]: { ...object.transform, [flag]: !object.transform[flag] },
     });
   }
   duplicate() {
@@ -336,7 +852,21 @@ export class EditorController {
     const objects = { ...doc.objectsById },
       order = [...doc.layerOrder],
       ids: string[] = [];
-    for (const o of this.editable()) {
+    const editable = this.editable();
+    const newText = editable.filter((o) => o.kind === "text").length;
+    const vectors = (o: DesignObject) => o.kind === "shape" || o.kind === "sticker";
+    const newVectors = editable.filter(vectors).length;
+    if (
+      newVectors &&
+      Object.values(objects).filter(vectors).length + newVectors > vectorLimits.objects
+    )
+      return;
+    if (
+      newText &&
+      Object.values(objects).filter((o) => o.kind === "text").length + newText > textLimits.objects
+    )
+      return;
+    for (const o of editable) {
       const id = this.newId();
       ids.push(id);
       objects[id] = {
@@ -376,6 +906,7 @@ export class EditorController {
     });
   }
   order(direction: "front" | "back") {
+    if (!this.canStepOrder(direction === "front" ? "forward" : "backward")) return;
     const side = this.state.activeSide,
       doc = this.state.project.sides[side],
       ids = this.editable().map((o) => o.id),
@@ -391,6 +922,16 @@ export class EditorController {
     if (!objects.length) return;
     const side = this.state.activeSide,
       space = this.state.project.sides[side].space;
+    if (edge === "center" || edge === "middle") {
+      const reference = garmentCenter(side, space);
+      const axis = edge === "center" ? "centerX" : "centerY";
+      const coordinate = edge === "center" ? reference.x : reference.y;
+      this.transforms(
+        side,
+        Object.fromEntries(objects.map((o) => [o.id, { ...o.transform, [axis]: coordinate }])),
+      );
+      return;
+    }
     const target =
       objects.length > 1
         ? bounds(objects.map((o) => o.transform))
@@ -399,8 +940,6 @@ export class EditorController {
             right: space.width,
             top: 0,
             bottom: space.height,
-            centerX: space.width / 2,
-            centerY: space.height / 2,
           };
     this.transforms(
       side,
@@ -408,21 +947,9 @@ export class EditorController {
         objects.map((o) => {
           const b = bounds([o.transform]);
           const dx =
-            edge === "left"
-              ? target.left - b.left
-              : edge === "right"
-                ? target.right - b.right
-                : edge === "center"
-                  ? target.centerX - b.centerX
-                  : 0;
+            edge === "left" ? target.left - b.left : edge === "right" ? target.right - b.right : 0;
           const dy =
-            edge === "top"
-              ? target.top - b.top
-              : edge === "bottom"
-                ? target.bottom - b.bottom
-                : edge === "middle"
-                  ? target.centerY - b.centerY
-                  : 0;
+            edge === "top" ? target.top - b.top : edge === "bottom" ? target.bottom - b.bottom : 0;
           return [
             o.id,
             {
@@ -436,6 +963,7 @@ export class EditorController {
     );
   }
   history(direction: "undo" | "redo") {
+    this.clearVectorPreview();
     this.cancel();
     const from = direction === "undo" ? this.past : this.future,
       to = direction === "undo" ? this.future : this.past,
@@ -449,11 +977,14 @@ export class EditorController {
       updatedAt: this.now(),
       sides: { ...p.sides, [entry.side]: undo ? entry.before : entry.after },
       assets: undo ? entry.assetsBefore : entry.assetsAfter,
+      fonts: undo ? entry.fontsBefore : entry.fontsAfter,
     });
     from.pop();
     to.push(entry);
     this.emit({
       project,
+      editingText: null,
+      textAppearance: null,
       selection: this.prune(project),
       activeSide: entry.side,
       view: this.state.view === "both" ? "both" : entry.side,

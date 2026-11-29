@@ -1,3 +1,15 @@
+/* At 16px, the English hero measures 891.4px in DM Sans and 859.1px in
+   Arial. Match that width and the 992/310 ascender/descender (1000 UPM)
+   so swapping the UI font preserves both line breaks and baselines. */
+@font-face {
+  font-family: "ONYX Latin Body Fallback";
+  src: local("Arial"), local("Liberation Sans");
+  size-adjust: 103.75%;
+  ascent-override: 95.6145%;
+  descent-override: 29.8795%;
+  line-gap-override: 0%;
+}
+
 /* Preserve next/font's previous Arial metrics for non-Arabic fallback glyphs. */
 @font-face {
   font-family: "ONYX Arabic Body Fallback";

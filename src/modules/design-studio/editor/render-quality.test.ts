@@ -23,12 +23,29 @@ it("keeps contextual controls within narrow and wide viewports", () => {
       const p = toolbarPosition(
         { left, top: 500, right: left + 70, bottom: 560 },
         { width, height: 600 },
-        200,
       );
       expect(p.left).toBeGreaterThanOrEqual(8);
       expect(p.left + p.width).toBeLessThanOrEqual(width - 8);
       expect(p.top).toBeGreaterThanOrEqual(8);
       expect(p.top + p.height).toBeLessThanOrEqual(592);
-      expect(p.target).toBeGreaterThanOrEqual(width < 700 ? 40 : 34);
+      expect(p.target).toBeGreaterThanOrEqual(width < 700 ? 44 : 34);
     }
+});
+
+it.each([
+  [288, 4, 2],
+  [320, 4, 2],
+  [335, 4, 2],
+  [336, 7, 1],
+  [344, 7, 1],
+  [359, 7, 1],
+  [375, 7, 1],
+  [390, 7, 1],
+])("fits balanced rows of 44px touch targets in a %ipx preview", (width, columns, rows) => {
+  const p = toolbarPosition({ left: 30, top: 30, right: 70, bottom: 70 }, { width, height: 400 });
+  const inset = (p.padding + 1) * 2;
+  expect(p.target).toBe(44);
+  expect(p.width).toBe(columns * 44 + (columns - 1) * p.gap + inset);
+  expect(p.height).toBe(rows * 44 + (rows - 1) * p.gap + inset);
+  expect(p.width).toBeLessThanOrEqual(width - 16);
 });

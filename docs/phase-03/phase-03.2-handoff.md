@@ -1,5 +1,9 @@
 # Phase 03.2 — Functional 2D editor handoff
 
+**November 29, 2026.** The reconstruction adds a revised edge projection, a local font browser, expanded original sticker collections and direct shape grips. The responsive editing rails, four mobile panel destinations and stable grid are documented with their production measurements. [Reconstruction and release progress](studio-reconstruction-progress.md) · [Mobile workspace and five editing journeys](../design/studio-mobile-workspace.md)
+
+**November 28, 2026.** The active implementation includes local image import, professional editable text, versioned edge wrapping, twelve original stickers and fifteen editable shapes. The dated proposal below documents the original milestone boundaries. [Current scope and verification](studio-wrap-stickers-shapes-progress.md) · [Vector model and source licenses](phase-03.2-stickers-and-shapes.md)
+
 **Current follow-up, 2026-11-23:** The owner approved M1 and the Konva versions, then explicitly authorized M2 artwork editing, rendering-quality fixes, contextual icons and garment-silhouette preview clipping. See the [M2 implementation and validation report](phase-03.2-milestone-2.md). The proposal and decision gates below are retained as historical context, not the current authorization state. Saving, uploads, text, commerce and production export remain deferred.
 
 Status: **proposal only**, 2026-11-18. No engine, upload, saving, export or pricing implementation is authorized by this handoff. [Phase 03.1](implementation.md) supplies the existing bilingual workspace, camera, themes, panels, catalog and disabled editor controls. The current agreed numbering is Phase 02 = landing showcase, Phase 03.1 = workspace foundation, Phase 03.2 = functional editor. Older roadmap and spike numbers remain historical.

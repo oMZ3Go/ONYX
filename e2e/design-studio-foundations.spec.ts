@@ -95,7 +95,7 @@ for (const locale of ["en", "ar"] as const) {
         if ((dock === "left" || dock === "right") && width! < 700) {
           await expect(panel).toHaveAttribute("data-rail", "true");
           expect(box.width).toBe(56);
-          await page.locator(".ds-side-reveal").click();
+          await page.locator(".ds-sheet-navigation [aria-pressed=true]").click();
           await settle(page);
           await expect(panel).toHaveAttribute("data-rail", "false");
           await expect(page.locator("#ds-tool-artwork")).toBeVisible();
@@ -143,7 +143,7 @@ for (const locale of ["en", "ar"] as const) {
           await page.locator("#ds-toggle-library").click();
           await expect(page.locator("#ds-tool-text")).toHaveAttribute("aria-expanded", "true");
           await page.locator("#ds-tool-artwork").click();
-          await page.locator(".ds-side-reveal").click();
+          await page.locator(".ds-sheet-navigation [aria-pressed=true]").click();
         }
       }
       await page.locator(".ds-sheet-settings").click();
@@ -238,11 +238,11 @@ for (const locale of ["en", "ar"] as const) {
           controls,
           header: document.querySelector(".ds-header")!.getBoundingClientRect().height,
           viewport: viewport.height,
-          viewRow: document.querySelector(".ds-canvas-controls")!.getBoundingClientRect().height,
+          railWidth: document.querySelector(".ds-canvas-controls")!.getBoundingClientRect().width,
           overflow: document.documentElement.scrollWidth - innerWidth,
         };
       });
-      expect(geometry.viewRow).toBeLessThanOrEqual(52);
+      expect(geometry.railWidth).toBeLessThanOrEqual(52);
       expect(geometry.overflow).toBeLessThanOrEqual(1);
       if (width! < 700) expect(geometry.header).toBeLessThanOrEqual(60);
       if (width === 320) expect(geometry.viewport).toBeGreaterThanOrEqual(240);
@@ -311,23 +311,22 @@ for (const locale of ["en", "ar"] as const) {
           els.map((el) => {
             const b = el.getBoundingClientRect(),
               icon = el.querySelector("svg")!.getBoundingClientRect();
-            const label = [...el.querySelectorAll("span")].find((s) => s.getClientRects().length)!;
             return {
               height: b.height,
+              x: b.x,
               y: b.y,
               width: b.width,
               icon: icon.height,
-              lines:
-                label.getBoundingClientRect().height /
-                parseFloat(getComputedStyle(label).lineHeight),
+              name: el.getAttribute("aria-label"),
             };
           }),
         );
-        for (const b of buttons) {
+        for (const [index, b] of buttons.entries()) {
           expect(b.height).toBeGreaterThanOrEqual(44);
-          expect(b.y).toBe(buttons[0]!.y);
+          expect(b.x).toBe(buttons[0]!.x);
+          if (index) expect(b.y).toBeGreaterThanOrEqual(buttons[index - 1]!.y + 44);
           expect(b.icon).toBe(20);
-          expect(b.lines).toBeLessThanOrEqual(1.1);
+          expect(b.name).toBeTruthy();
         }
         await capture(page, `${locale}-${width}-light-${view}`);
       }
@@ -374,7 +373,7 @@ for (const locale of ["en", "ar"] as const) {
         .click();
       await settle(page);
       expect(await camera()).toEqual(originalCamera);
-      await page.locator(".ds-side-reveal").click();
+      await page.locator(".ds-sheet-navigation [aria-pressed=true]").click();
       await expect(page.locator(".ds-artwork-detail h3")).toHaveText(inspected!);
       await page.locator(".ds-sheet-settings").click();
       await page.locator(".ds-sheet-width").click();
@@ -417,7 +416,7 @@ for (const locale of ["en", "ar"] as const) {
       await expect(page.locator(".ds-sheet-pin")).toHaveAttribute("aria-pressed", "false");
       expect(await camera()).toEqual(originalCamera);
       await page.locator(".ds-sheet-settings").click();
-      await page.locator(".ds-side-reveal").click();
+      await page.locator(".ds-sheet-navigation [aria-pressed=true]").click();
       await settle(page);
       await capture(page, `${locale}-390-${side}-unpinned`);
       const point = await page
@@ -431,7 +430,7 @@ for (const locale of ["en", "ar"] as const) {
       await expect(panel).toBeHidden();
       await page.locator("#ds-toggle-inspector").click();
       await expect(page.locator(".ds-sheet-pin")).toHaveAttribute("aria-pressed", "false");
-      await page.locator(".ds-side-reveal").click();
+      await expect(panel).toHaveAttribute("data-rail", "false");
       await expect(page.locator(".ds-artwork-detail h3")).toHaveText(inspected!);
       await page.locator(".ds-sheet-pin").click();
       await page.locator(".ds-sheet-close").click();
@@ -446,7 +445,7 @@ for (const locale of ["en", "ar"] as const) {
     await expect(page.locator(".ds-page")).toHaveAttribute("data-panel-dock", "right");
     await expect(page.locator(".ds-page")).toHaveAttribute("data-theme", "light");
     await expect(page.locator(".ds-sheet-pin")).toHaveAttribute("aria-pressed", "false");
-    await page.locator(".ds-side-reveal").click();
+    await expect(page.locator("#ds-mobile-tools")).toHaveAttribute("data-rail", "false");
     await settle(page);
     expect((await page.locator("#ds-mobile-tools").boundingBox())!.width).toBeCloseTo(324, 0);
     expect(

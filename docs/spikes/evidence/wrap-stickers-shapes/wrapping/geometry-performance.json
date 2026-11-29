@@ -1,0 +1,82 @@
+{
+  "flank": {
+    "v2": {
+      "samples": 150,
+      "p50ms": 0.033,
+      "p95ms": 0.146,
+      "finalPolygons": 35,
+      "finalPaints": 9
+    },
+    "v3": {
+      "samples": 150,
+      "p50ms": 0.054,
+      "p95ms": 0.158,
+      "finalPolygons": 63,
+      "finalPaints": 1
+    }
+  },
+  "sleeve": {
+    "v2": {
+      "samples": 100,
+      "p50ms": 0.1,
+      "p95ms": 0.327,
+      "finalPolygons": 272,
+      "finalPaints": 19
+    },
+    "v3": {
+      "samples": 100,
+      "p50ms": 0.369,
+      "p95ms": 1.125,
+      "finalPolygons": 158,
+      "finalPaints": 3
+    }
+  },
+  "corner": {
+    "v2": {
+      "samples": 100,
+      "p50ms": 0.112,
+      "p95ms": 0.327,
+      "finalPolygons": 367,
+      "finalPaints": 36
+    },
+    "v3": {
+      "samples": 100,
+      "p50ms": 0.185,
+      "p95ms": 0.326,
+      "finalPolygons": 120,
+      "finalPaints": 2
+    }
+  },
+  "large": {
+    "v2": {
+      "samples": 70,
+      "p50ms": 1.137,
+      "p95ms": 2.552,
+      "finalPolygons": 3535,
+      "finalPaints": 222
+    },
+    "v3": {
+      "samples": 70,
+      "p50ms": 15.983,
+      "p95ms": 21.195,
+      "finalPolygons": 1884,
+      "finalPaints": 10
+    }
+  },
+  "giant": {
+    "v2": {
+      "samples": 18,
+      "p50ms": 1.6,
+      "p95ms": 3.141,
+      "finalPolygons": 6352,
+      "finalPaints": 290
+    },
+    "v3": {
+      "samples": 18,
+      "p50ms": 0.001,
+      "p95ms": 0.001,
+      "finalPolygons": 2030,
+      "finalPaints": 12
+    }
+  }
+}

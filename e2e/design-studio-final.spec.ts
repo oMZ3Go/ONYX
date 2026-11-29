@@ -102,7 +102,7 @@ for (const locale of ["en", "ar"] as const) {
     await capture(page, `${locale}-inspector-split`);
     await expect(page.locator(".ds-camera-controls .ds-fit")).toBeVisible();
     await expect(page.locator(".ds-canvas-tools .ds-hand")).toBeVisible();
-    await expect(page.locator(".ds-canvas-tools .ds-history button").first()).toBeDisabled();
+    await expect(page.locator(".ds-workspace-actions .ds-history button").first()).toBeDisabled();
     expect((await page.locator("#ds-workflow-note").boundingBox())!.height).toBeLessThanOrEqual(1);
     await expect(page.locator(".ds-save")).toBeDisabled();
     await expect(page.locator(".ds-continue")).toBeDisabled();

@@ -1,4 +1,8 @@
 import type { Side } from "../types";
+import type { ShapeSpec, StickerSpec } from "./vector-model";
+export type { ShapeObject, StickerObject } from "./vector-model";
+
+export const documentNumberLimit = 10_000_000;
 
 export interface RevisionRef {
   readonly id: string;
@@ -32,6 +36,29 @@ export interface RightsSnapshot {
   readonly commercialUse: boolean;
   readonly attribution: string | null;
 }
+export const currentWrapMapping = "black-hoodie-edges-v4";
+export interface WrapSetting {
+  readonly mapping:
+    | "black-hoodie-body-v1"
+    | "black-hoodie-edges-v2"
+    | "black-hoodie-edges-v3"
+    | typeof currentWrapMapping;
+  readonly sourceSide: Side;
+}
+export interface TextTypography {
+  readonly layoutWidth: number;
+  readonly letterSpacing: number;
+  readonly underline: boolean;
+  readonly strike: boolean;
+  readonly stroke: { readonly color: string; readonly width: number } | null;
+  readonly shadow: {
+    readonly color: string;
+    readonly opacity: number;
+    readonly offsetX: number;
+    readonly offsetY: number;
+    readonly blur: number;
+  } | null;
+}
 interface ObjectBase {
   readonly id: string;
   readonly name: string;
@@ -42,14 +69,18 @@ interface ObjectBase {
 }
 export type DesignObject = ObjectBase &
   (
+    | ((ShapeSpec | StickerSpec) & { readonly seamWrap?: WrapSetting })
     | {
         readonly kind: "artwork";
         readonly artwork: RevisionRef;
         readonly assetId: string;
         readonly rights: RightsSnapshot;
+        /** Absence is the ordinary, independent side behavior of earlier v2 projects. */
+        readonly seamWrap?: WrapSetting;
       }
     | {
         readonly kind: "image";
+        readonly seamWrap?: WrapSetting;
         readonly assetId: string;
         readonly crop: {
           readonly x: number;
@@ -67,11 +98,14 @@ export type DesignObject = ObjectBase &
         readonly style: "normal" | "italic";
         readonly lineHeight: number;
         readonly align: "left" | "center" | "right";
-        readonly direction: "ltr" | "rtl";
+        readonly direction: "auto" | "ltr" | "rtl";
         readonly language: string;
         readonly fill: string;
+        readonly typography?: TextTypography;
+        readonly seamWrap?: WrapSetting;
       }
   );
+export type TextObject = Extract<DesignObject, { kind: "text" }>;
 export interface AssetRecord {
   readonly id: string;
   readonly sha256: string;

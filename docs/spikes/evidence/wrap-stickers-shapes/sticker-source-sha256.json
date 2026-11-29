@@ -1,0 +1,29 @@
+{
+  "revision": "onyx-stickers-1",
+  "provenance": {
+    "origin": "Original path geometry authored for the ONYX Studio project",
+    "rights": "LicenseRef-ONYX-Original",
+    "externalAssets": false
+  },
+  "encoding": "SHA-256 of UTF-8 JSON.stringify([viewBox, paths, palette, mode])",
+  "assets": {
+    "split-bolt": "a376308fb9cef616cfc61005fce9d9901c1248292e720c6e78ebe8b09a4b6e5a",
+    "afterburn": "2d23a9f1b92c5556b5ca9c64412b3159ca29e3d75b0558c75d35bf2d91e042bf",
+    "solar-flare": "5e028ec5be14ab25fa54d13208bd518459d45779ab45097ed16100f326e16c51",
+    "comet-tail": "95c53701a86c3318c17034bdf3a63258c098047c1069ea0a6cc7a5e2f3bdc519",
+    "orbit-eye": "acbd00d843c354014670e42e35a5b2084dd231430aef893bfa9d5cf0d016f6f7",
+    "broken-heart": "c9ad4c37b704ee4f40ab53c5e73ccc9bb1cca452b42eb94e24b289f559991ff0",
+    "wayfinder": "bf4b97c2fe14a3fc366b58dd2b9dda230d533ebc99233ecfb78dd33f7bed695d",
+    "signal-wave": "7cd1de22e4299e31c7a0589ca1c7cd792d68a38ff62d5ab27a45db5e8bddfa70",
+    "night-shift": "52912bee9073be4621486dd33264cd890e07dd019c43985b788f6582160311de",
+    "transit-tag": "108e964d54c7e92165887d6247f05063d2363e5a77d25e38654cb7cafed68372",
+    "latitude-seal": "f4d892dbecf1f201a45023f64f8f10a7d263163222b08cf21010bad96960f643",
+    "check-band": "885dc767ecda2700c17ae93ae5d2e778fcd702c8f3a957f959318e6a03181857",
+    "fold-register": "d6f379a3a3a8ddfa642e8adccc78731c32af347e55e81264f042ba6d82b613f1",
+    "pressure-index": "4762a19a00e8c27e232254150920669f2f571d2e4e3f3f8d1525d1ab506dcb7a",
+    "twill-cut": "fb122af213930666fea0254b4bea1b2b4e857cd88585a638ca06cfef73e8c059",
+    "phase-lens": "403730f93dffbc745dd49e3e020680e3859ae4bc13e7c3fbb77f676ec7319038",
+    "inspection-tab": "3c98d55dd4c1044f938f6e374062bf017967acc6817b2c03f22eee64a327dbe9",
+    "azimuth-cut": "c8ad8ab1c5e6b3a1d7b374a491814b39a142e354ce901caf495437f48f4a62fc"
+  }
+}

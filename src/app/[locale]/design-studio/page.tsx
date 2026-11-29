@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { cookies } from "next/headers";
 import { ViewTransition } from "react";
 import { parseWorkspaceTheme, workspaceThemeKey } from "@/modules/design-studio/preferences";
@@ -10,8 +10,21 @@ import { studioCatalog } from "@/modules/design-studio/catalog/read-catalog";
 import { availableVariants } from "@/modules/design-studio/catalog/selectors";
 import { StudioShell } from "@/modules/design-studio/studio-shell";
 import "@/modules/design-studio/studio.css";
+import "@/modules/design-studio/components/design-library.css";
+import "@/modules/design-studio/components/inspector-controls.css";
+import "@/modules/design-studio/editor/layer-controls.css";
+import "@/modules/design-studio/components/desktop-layout.css";
+import "@/modules/design-studio/components/workspace-refinements.css";
+import "@/modules/design-studio/components/workspace-chrome.css";
+import "@/modules/design-studio/components/studio-overlays.css";
 
 type Props = { params: Promise<{ locale: string }> };
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  interactiveWidget: "resizes-content",
+};
+
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale } = await params;
   if (!isLocale(locale)) notFound();

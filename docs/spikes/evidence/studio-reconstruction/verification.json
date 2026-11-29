@@ -1,0 +1,68 @@
+{
+  "date": "2026-11-29",
+  "branch": "feat/design-studio-editor",
+  "parentCommit": "f5a1f373cac0262d9dabc8eccd2ca9532848f47a",
+  "runtime": {
+    "node": "v24.15.0",
+    "next": "16.4.6",
+    "playwright": "1.64.1",
+    "engine": "Chromium"
+  },
+  "quality": {
+    "command": "npm run check",
+    "formatting": "passed",
+    "eslint": "passed",
+    "typescript": "passed",
+    "productionBuild": "passed",
+    "unit": {
+      "files": 28,
+      "passed": 237,
+      "failed": 0,
+      "flaky": 0,
+      "retries": 0,
+      "skipped": 0,
+      "durationSeconds": 2.07
+    }
+  },
+  "focused": {
+    "tests": 151,
+    "files": 23,
+    "passed": 151,
+    "failed": 0,
+    "flaky": 0,
+    "retries": 0,
+    "skipped": 0,
+    "workers": 2,
+    "durationSeconds": 605.238532
+  },
+  "full": {
+    "tests": 378,
+    "files": 49,
+    "passed": 378,
+    "failed": 0,
+    "flaky": 0,
+    "retries": 0,
+    "skipped": 0,
+    "workers": 2,
+    "durationSeconds": 1571.724961
+  },
+  "dependencyAudit": {
+    "fullFindings": 0,
+    "productionFindings": 0
+  },
+  "assets": {
+    "originalImageCount": 6,
+    "originalImageBytes": 6839670,
+    "originalFontCount": 19,
+    "designFontFamilies": 12,
+    "designFontFileCount": 29,
+    "designFontBytes": 1273848,
+    "interfaceFontBytes": 36932
+  },
+  "unverified": [
+    "Physical iOS and Android hardware",
+    "Safari and Firefox engines",
+    "Hardware screen readers",
+    "Manufacturing registration and print output"
+  ]
+}
