@@ -17,7 +17,12 @@ next-env.d.ts
 *.key
 .aws/
 .codex/
+
+# Keep local agent state private while allowing shared repository skills.
 .agents/
+!/.agents/
+/.agents/*
+!/.agents/skills/
 
 # Local tooling, provider state, logs and OS files
 .cache/
