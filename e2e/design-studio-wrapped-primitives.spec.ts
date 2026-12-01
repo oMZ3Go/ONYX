@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import sharp from "sharp";
 import { test, expect, type Page } from "./browser-test";
 import en from "../messages/en.json";
@@ -166,7 +167,9 @@ for (const side of ["front", "back"] as const) {
     side +
       ": detaching one corner from the flank preserves the numbered artwork throughout the movement",
     async ({ page }, info) => {
-      const diagnostic = await sharp("e2e/fixtures/wrap-registration.svg").png().toBuffer();
+      // The SVG is the editable source. Freeze its raster for the movement
+      // oracle so system-font glyphs cannot change which pixels it probes.
+      const diagnostic = await readFile("e2e/fixtures/wrap-registration.png");
       await page.route("**/prints/print-crown.png", (route) =>
         route.fulfill({ contentType: "image/png", body: diagnostic }),
       );

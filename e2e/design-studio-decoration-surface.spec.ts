@@ -406,27 +406,38 @@ test("shaped text, its outline and its shadow keep their registered pixels on th
   await page.locator(".ds-view-control button").nth(0).click();
   await page.locator("#ds-tool-text").click();
   const lib = page.locator(".ds-text-library:visible");
-  await lib.locator("textarea").fill("MMM\nMMM");
-  await lib.locator(".ds-text-add").click();
   const inspector = page.locator(".ds-properties:visible");
-  const ink = async (name: string, value: string) => {
-    const field = inspector.getByRole("textbox", { name: name + " · HEX", exact: true });
-    await field.fill(value);
-    await field.press("Enter");
-  };
   const labels = copy.textTools;
-  await spin(page, labels.size, 145);
-  await inspector.locator(".ds-type-details summary").click();
-  await ink(labels.ink, "#ec315a");
-  await inspector.getByRole("checkbox", { name: labels.stroke, exact: true }).check();
-  await ink(labels.strokeColor, "#12eafd");
-  await spin(page, labels.strokeWidth, 12);
-  await inspector.getByRole("checkbox", { name: labels.shadow, exact: true }).check();
-  await ink(labels.shadowColor, "#e8ee09");
-  await spin(page, labels.shadowOpacity, 1);
-  await spin(page, labels.offsetX, 24);
-  await spin(page, labels.offsetY, 18);
-  await spin(page, labels.blur, 2);
+  async function addText() {
+    await lib.locator("textarea").fill("MMM\nMMM");
+    await lib.locator(".ds-text-add").click();
+    const ink = async (name: string, value: string) => {
+      const field = inspector.getByRole("textbox", { name: name + " · HEX", exact: true });
+      await field.fill(value);
+      await field.press("Enter");
+    };
+    await spin(page, labels.size, 145);
+    const details = inspector.locator(".ds-type-details");
+    if ((await details.getAttribute("open")) === null) await details.locator("summary").click();
+    await ink(labels.ink, "#ec315a");
+    await inspector.getByRole("checkbox", { name: labels.stroke, exact: true }).check();
+    await ink(labels.strokeColor, "#12eafd");
+    await spin(page, labels.strokeWidth, 12);
+    await inspector.getByRole("checkbox", { name: labels.shadow, exact: true }).check();
+    await ink(labels.shadowColor, "#e8ee09");
+    await spin(page, labels.shadowOpacity, 1);
+    await spin(page, labels.offsetX, 24);
+    await spin(page, labels.offsetY, 18);
+    await spin(page, labels.blur, 2);
+  }
+  async function setFlankText() {
+    await spin(page, labels.strokeWidth, 24);
+    await spin(page, labels.offsetX, 46);
+    await spin(page, labels.offsetY, 36);
+    await spin(page, labels.blur, 0);
+    await spin(page, copy.editor.width, 380);
+  }
+  await addText();
   await spin(page, copy.editor.centerX, 887);
   await spin(page, copy.editor.centerY, 170);
   await page.getByRole("button", { name: copy.workspace.zoomIn, exact: true }).click();
@@ -453,13 +464,9 @@ test("shaped text, its outline and its shadow keep their registered pixels on th
   };
   const counts = await count(await surface(page, "front").screenshot({ style: screenshotStyle }));
   for (const n of Object.values(counts)) expect(n).toBeGreaterThan(35);
-  await spin(page, labels.strokeWidth, 24);
-  await spin(page, labels.offsetX, 46);
-  await spin(page, labels.offsetY, 36);
-  await spin(page, labels.blur, 0);
   // Span the photographed torso edge. Some deep overflow also approaches the
   // sleeve and the hem, which have their own physical correspondences.
-  await spin(page, copy.editor.width, 380);
+  await setFlankText();
   await spin(page, copy.editor.centerX, 580);
   await spin(page, copy.editor.centerY, 704);
   await inspector.getByRole("checkbox", { name: copy.seams.toggle, exact: true }).check();
@@ -558,7 +565,10 @@ test("shaped text, its outline and its shadow keep their registered pixels on th
   );
   async function sample(side: "front" | "back") {
     return surface(page, side).evaluate(
-      (el, { probes, source }) => {
+      async (el, { probes, source }) => {
+        await new Promise<void>((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+        );
         const host = el.getBoundingClientRect(),
           c = el.querySelector("canvas")!,
           cb = c.getBoundingClientRect(),
@@ -586,12 +596,31 @@ test("shaped text, its outline and its shadow keep their registered pixels on th
   await page.getByRole("button", { name: copy.editor.clip, exact: true }).click();
   await expect(back.locator("[data-seam-source]")).toHaveCount(0);
   const originalPixels = await sample("front");
+  // Place the same text natively on the receiving face with the measured photo
+  // transform. A rotated glyph is rasterized on a different pixel lattice than
+  // the source glyph. This reference matches the receiving angle and sampling
+  // grid without using the wrap mapper or any of its clips.
+  await lib
+    .getByRole("button", { name: `${copy.workspace.back} · ${labels.target}`, exact: true })
+    .click();
+  await addText();
+  await setFlankText();
+  const receiverCenter = torsoTarget(580, 704);
+  await spin(page, copy.editor.centerX, receiverCenter.x);
+  await spin(page, copy.editor.centerY, receiverCenter.y);
+  await spin(page, copy.editor.rotationDeg, (angle * 180) / Math.PI);
+  await expect(back.locator(".ds-object-hit")).toHaveCount(1);
+  await expect(back.locator("[data-seam-source]")).toHaveCount(0);
+  const receiverPixels = await sample("back");
   const checked = [0, 0, 0];
+  let peakReceiverError = 0;
   const palette = [
     [236, 49, 90, 255],
     [18, 234, 253, 255],
     [232, 238, 9, 255],
   ];
+  const pixelError = (expected: number[], actual: number[]) =>
+    Math.max(...expected.map((color, c) => Math.abs(color - actual[c]!)));
   for (const pixel of originalPixels[flankProbeCount]!) expect(pixel).toEqual(palette[0]);
   expect(targetPixels[flankProbeCount]![0], "Inner sleeve keeps the original ink").toEqual(
     palette[0],
@@ -599,10 +628,25 @@ test("shaped text, its outline and its shadow keep their registered pixels on th
   expect(targetPixels[flankProbeCount + 1]![0]![3], "The torso cannot duplicate that ink").toBe(0);
   for (const [k, ink] of palette.entries())
     for (const [i, area] of originalPixels.slice(0, flankProbeCount).entries()) {
-      const error = (p: number[]) => Math.max(...ink.map((color, c) => Math.abs(color - p[c]!)));
-      if (area.some((p) => error(p) > 4)) continue;
+      if (area.some((p) => pixelError(ink, p) > 4)) continue;
+      const expected = receiverPixels[i]![0]!;
+      const actual = targetPixels[i]![0]!;
       expect(
-        error(targetPixels[i]![0]!),
+        expected[3],
+        "Native receiving reference retains the opaque ink",
+      ).toBeGreaterThanOrEqual(247);
+      expect(actual[3], "Wrapped receiving paint retains the opaque ink").toBeGreaterThanOrEqual(
+        247,
+      );
+      const nearestInk = Math.min(...palette.map((color) => pixelError(color, expected)));
+      expect(
+        pixelError(ink, expected),
+        "Native receiving reference retains the same ink color",
+      ).toBe(nearestInk);
+      const receiverError = pixelError(expected, actual);
+      peakReceiverError = Math.max(peakReceiverError, receiverError);
+      expect(
+        receiverError,
         "Independently paired native flank coordinate " + JSON.stringify(probes[i]),
       ).toBeLessThanOrEqual(8);
       checked[k]!++;
@@ -616,7 +660,7 @@ test("shaped text, its outline and its shadow keep their registered pixels on th
   await writeFile(
     evidence + "/text-effects.json",
     JSON.stringify(
-      { native: counts, linked: linkCounts, independentFlankChecks: checked },
+      { native: counts, linked: linkCounts, independentFlankChecks: checked, peakReceiverError },
       null,
       2,
     ),

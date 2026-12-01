@@ -1,4 +1,11 @@
+import type { CDPSession } from "@playwright/test";
 import { test, expect } from "./browser-test";
+
+async function platformFontsFor(cdp: CDPSession, selector: string) {
+  const { root } = await cdp.send("DOM.getDocument");
+  const { nodeId } = await cdp.send("DOM.querySelector", { nodeId: root.nodeId, selector });
+  return (await cdp.send("CSS.getPlatformFontsForNode", { nodeId })).fonts;
+}
 
 for (const width of [390, 1440]) {
   for (const held of ["body", "both"] as const) {
@@ -62,14 +69,7 @@ for (const width of [390, 1440]) {
         await page.waitForFunction(
           () => performance.getEntriesByName("first-contentful-paint").length > 0,
         );
-        const fontsFor = async (selector: string) => {
-          const { root } = await cdp.send("DOM.getDocument");
-          const { nodeId } = await cdp.send("DOM.querySelector", {
-            nodeId: root.nodeId,
-            selector,
-          });
-          return (await cdp.send("CSS.getPlatformFontsForNode", { nodeId })).fonts;
-        };
+        const fontsFor = (selector: string) => platformFontsFor(cdp, selector);
         const fallbackFonts = await fontsFor(".hero-description");
         expect(
           fallbackFonts.some(
@@ -200,30 +200,75 @@ for (const width of [390, 1440]) {
   }
 }
 
-test("English hero preserves its two lines while the interface font loads", async ({ page }) => {
-  await page.setViewportSize({ width: 1100, height: 900 });
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  let resumeFont!: () => void;
-  const hold = new Promise<void>((resolve) => (resumeFont = resolve));
-  let requested = false;
-  await page.route(/\/dm[_-]sans[^/]*\.woff2$/, async (route) => {
-    requested = true;
-    await hold;
-    await route.continue();
-  });
-  try {
-    await page.goto("/en", { waitUntil: "domcontentloaded" });
-    await expect.poll(() => requested).toBe(true);
-    const paragraph = page.locator(".hero-description");
-    const lineCount = () =>
-      paragraph.evaluate(
-        (el) => el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight),
+for (const width of [1100, 1440]) {
+  test(`English hero preserves its two lines while the interface font loads at ${width}px`, async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("DOM.enable");
+    await cdp.send("CSS.enable");
+    let resumeFont!: () => void;
+    const hold = new Promise<void>((resolve) => (resumeFont = resolve));
+    let requested = false;
+    await page.route(/\/dm[_-]sans[^/]*\.woff2$/, async (route) => {
+      requested = true;
+      await hold;
+      await route.continue();
+    });
+    try {
+      await page.goto("/en", { waitUntil: "domcontentloaded" });
+      await expect.poll(() => requested).toBe(true);
+      await page.waitForFunction(
+        () => performance.getEntriesByName("first-contentful-paint").length > 0,
       );
-    await expect.poll(lineCount).toBeCloseTo(2, 2);
-    resumeFont();
-    await page.evaluate(() => document.fonts.ready);
-    await expect.poll(lineCount).toBeCloseTo(2, 2);
-  } finally {
-    resumeFont();
-  }
-});
+      const measure = () =>
+        page.locator(".hero-description").evaluate((paragraph) => {
+          const box = paragraph.getBoundingClientRect();
+          const range = document.createRange();
+          range.selectNodeContents(paragraph);
+          const actions = document.querySelector(".hero-actions")!.getBoundingClientRect();
+          return {
+            lines: box.height / parseFloat(getComputedStyle(paragraph).lineHeight),
+            contained: [...range.getClientRects()].every(
+              (line) => line.left >= box.left && line.right <= box.right,
+            ),
+            top: box.top,
+            actionsTop: actions.top,
+          };
+        });
+      const before = await measure();
+      const fallback = await platformFontsFor(cdp, ".hero-description");
+      // Capture the actual fallback paint while the DM Sans request is still held.
+      await testInfo.attach("english-hero-fallback", {
+        body: Buffer.from(
+          (await cdp.send("Page.captureScreenshot", { format: "png" })).data,
+          "base64",
+        ),
+        contentType: "image/png",
+      });
+      expect(fallback.some((font) => !font.isCustomFont && font.glyphCount > 0)).toBe(true);
+      expect(before.lines).toBeCloseTo(2, 2);
+      expect(before.contained).toBe(true);
+
+      resumeFont();
+      await page.evaluate(() => document.fonts.ready);
+      const after = await measure();
+      const loaded = await platformFontsFor(cdp, ".hero-description");
+      await testInfo.attach("english-hero-loaded", {
+        body: await page.screenshot(),
+        contentType: "image/png",
+      });
+      expect(loaded.some((font) => /^DM Sans\b/.test(font.familyName) && font.isCustomFont)).toBe(
+        true,
+      );
+      expect(after.lines).toBeCloseTo(2, 2);
+      expect(after.contained).toBe(true);
+      expect(Math.abs(after.top - before.top)).toBeLessThan(1);
+      expect(Math.abs(after.actionsTop - before.actionsTop)).toBeLessThan(1);
+    } finally {
+      resumeFont();
+    }
+  });
+}

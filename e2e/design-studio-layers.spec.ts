@@ -213,42 +213,60 @@ test.describe("touch layers", () => {
     await expect(page.locator(".ds-page")).toHaveAttribute("data-panel-dock", "top");
     const original = await order(page);
     const row = rows(page).nth(3);
-    await row.evaluate((el) => el.scrollIntoView({ block: "center" }));
+    await row.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
     const client = await context.newCDPSession(page);
     const touch = (
       type: "touchStart" | "touchMove" | "touchEnd" | "touchCancel",
       p?: { x: number; y: number },
     ) => client.send("Input.dispatchTouchEvent", { type, touchPoints: p ? [{ ...p, id: 1 }] : [] });
-    const scroll = () =>
-      row.evaluate((el) => {
-        let parent = el.parentElement;
-        while (
-          parent &&
-          !(
-            parent.scrollHeight > parent.clientHeight &&
-            /auto|scroll/.test(getComputedStyle(parent).overflowY)
-          )
-        )
-          parent = parent.parentElement;
-        return parent?.scrollTop ?? 0;
-      });
-    const initialScroll = await scroll();
+    const scroller = page.locator("#ds-inspector-panel .ds-inspector");
+    const initialScroll = await scroller.evaluate((el) => el.scrollTop);
     const start = await point(row.locator(".ds-layer-name"));
     await touch("touchStart", start);
     for (const dy of [8, 20, 36, 56]) await touch("touchMove", { x: start.x, y: start.y - dy });
     await touch("touchEnd");
-    await expect.poll(scroll).toBeGreaterThan(initialScroll);
+    // Chromium can keep moving the panel after the finger lifts, even across an instant recenter.
+    // Sample rendered positions because CDP touch gestures do not always deliver scrollend.
+    const settledScroll = await scroller.evaluate(async (el, initial) => {
+      let previous = el.scrollTop;
+      let stableFrames = 0;
+      while (stableFrames < 3) {
+        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+        const current = el.scrollTop;
+        stableFrames = current > initial && current === previous ? stableFrames + 1 : 0;
+        previous = current;
+      }
+      return previous;
+    }, initialScroll);
+    expect(settledScroll).toBeGreaterThan(initialScroll);
     expect(await order(page)).toEqual(original);
     const target = rows(page).nth(2);
+    const sheet = page.locator(".ds-panel-dialog");
     const beginReorder = async () => {
+      await expect(sheet).toHaveJSProperty("open", true);
+      await sheet.evaluate(async (el) => {
+        await Promise.allSettled(el.getAnimations().map((animation) => animation.finished));
+      });
       // Native scroll and grip edge scrolling both move rows between gestures.
       await target.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
       const grip = row.locator(".ds-layer-grip");
-      const from = await point(grip);
-      const dest = await point(target, 0.25);
-      expect(
-        await grip.evaluate((el, p) => el.contains(document.elementFromPoint(p.x, p.y)), from),
-      ).toBe(true);
+      const { from, dest, ownsFrom, ownsDest } = await grip.evaluate((el, targetId) => {
+        const destination = el
+          .closest("ol")!
+          .querySelector(`[data-layer-id="${CSS.escape(targetId)}"]`)!;
+        const start = el.getBoundingClientRect();
+        const end = destination.getBoundingClientRect();
+        const from = { x: start.left + start.width / 2, y: start.top + start.height / 2 };
+        const dest = { x: end.left + end.width / 2, y: end.top + end.height / 4 };
+        return {
+          from,
+          dest,
+          ownsFrom: el.contains(document.elementFromPoint(from.x, from.y)),
+          ownsDest: destination.contains(document.elementFromPoint(dest.x, dest.y)),
+        };
+      }, original[2]!);
+      expect(ownsFrom, "The drag handle owns its physical center").toBe(true);
+      expect(ownsDest, "The destination row is exposed at the insertion point").toBe(true);
       await touch("touchStart", from);
       await touch("touchMove", dest);
       await expect(row).toHaveAttribute("data-dragging", "true");
@@ -257,6 +275,7 @@ test.describe("touch layers", () => {
     const count = Number(await page.locator(".ds-page").getAttribute("data-undo-count"));
     await beginReorder();
     await touch("touchCancel");
+    await expect(row).toHaveAttribute("data-dragging", "false");
     expect(await order(page)).toEqual(original);
     await beginReorder();
     await page.keyboard.press("Escape");
@@ -280,6 +299,13 @@ test.describe("touch layers", () => {
     await expect.poll(() => order(page)).toEqual(reordered);
     await expect(page.locator(".ds-page")).toHaveAttribute("data-undo-count", String(count + 1));
     await expect(page.locator(".ds-page")).toHaveAttribute("data-panel-dock", "top");
+    for (const [action, expected] of [
+      [copy.workspace.undo, original],
+      [copy.workspace.redo, reordered],
+    ] as const) {
+      await page.getByRole("button", { name: action, exact: true }).press("Space");
+      await expect.poll(() => order(page)).toEqual(expected);
+    }
     await client.detach();
   });
 });
