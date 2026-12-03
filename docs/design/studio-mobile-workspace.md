@@ -1,6 +1,18 @@
 # Mobile Studio workspace
 
-## Evaluation
+## Current mobile architecture
+
+Below 1000 CSS pixels the Studio presents the top bar, two navigation buttons, the hoodie, a seven-command toolbar and the selected panel. With the panel closed, the lower workflow footer returns. Each navigation button opens its menu. Choosing a destination opens its content. The panel header holds its title, fullscreen, pin and close. The fullscreen title opens the same destinations. Pin keeps the panel in place for canvas taps. An unpinned tap finishes selection before dismissal. Drags, transforms, pinches and cancellations keep ownership through release.
+
+The centered view menu offers Front, Back and Both directly. The physical right edge holds selection commands. Tools groups guide and clipping preferences and keyboard-accessible zoom. The native content scroller owns scrolling inside the panel. Panel fullscreen persists across tabs, closes and reloads independently of the hoodie workspace fullscreen command. The desktop arrangement still applies from 1000 CSS pixels.
+
+[Navigation implementation and verification](../phase-03/studio-final-mobile-navigation.md) · [December 2 baseline](../phase-03/studio-final-mobile.md)
+
+## Previous mobile layout study
+
+The sections below document the earlier multi-dock design for comparison.
+
+### Evaluation
 
 The incoming phone layout asked the user to distinguish panel destinations, camera actions and object-editing preferences in the same bottom area. At 320 × 568 the two command rows took 99 CSS pixels and the vertical view rail left a 250px-wide camera. The 234 × 117 fitted garment image grew when the Library opened because the rail then moved out of its column. Opening the Library at 390px also left the first artwork row below multiple category rows. The camera remained safe to manipulate, but the available garment size, visible choices and control positions changed together.
 
@@ -16,7 +28,7 @@ The direct destinations keep Library, Upload, Properties and Layers within one t
 
 Illustrator on iPad groups frequent tools in a toolbar and separates object-specific actions from the document taskbar. ONYX uses this distinction for the physical editing and view rails and for the selection toolbar. Adobe Express mobile makes the selected content the starting point for secondary actions. ONYX keeps a card's preview and explicit placement together, then shows the placed object's controls. WCAG 2.2 informed the visible focus treatment, pointer-target spacing and single-pointer alternatives for operations such as reordering. The workspace control targets are at least 44 CSS pixels. [Illustrator on iPad workspace](https://helpx.adobe.com/illustrator/ipad/get-started/overview-and-setup/workspace-on-iPad.html) · [Adobe Express quick replace](https://helpx.adobe.com/express/mobile/create-with-templates/quick-replace.html) · [WCAG 2.2](https://www.w3.org/TR/WCAG22/) · [Alternatives to dragging](https://www.w3.org/WAI/WCAG22/Understanding/dragging-movements)
 
-## Finding and operating controls
+### Finding and operating controls
 
 - The bottom destinations open one retained, independently scrolling sheet. Library contains Artwork, Text, Stickers and Shapes. Upload opens local-image selection directly. Inspecting an asset leaves the document untouched. Add places it on the chosen side. Properties includes material wrapping where supported. Layers provides visibility, lock and order controls.
 - The physical left holds Select, Hand, Snap to Grid, Smart Alignment, Clip to Hoodie and Show Hoodie Outline. Snap appears when Grid is enabled. Outline and its Inspector control share a preference. On phones, Edit tools opens a labeled palette. Its trigger shows a hand when Hand is active, and choosing a mode returns to the canvas. Short displays arrange the palette in two columns. Escape dismisses an open palette before dismissing the sheet or leaving fullscreen.
@@ -31,7 +43,7 @@ Short landscape layouts place an open floating sheet beside the camera. At 700 �
 
 At 375 × 812 in Both view, the Arabic Layers title and two side choices initially forced the ordering button onto a second line. The resulting 96px header revealed only 9.6% of the second layer. The title now uses the flexible space between the sheet edge and its two control groups. Both English and Arabic headers measure 48px across all five expanded docks. The bottom sheet displays two complete 46px rows and each touch action retains its 44px target. Seven-layer lists scroll to the last item. [Arabic Layers before and after](../spikes/evidence/studio-reconstruction/workspace/ar-375-layer-dock.webp) · [Desktop and touch regression](../../e2e/design-studio-layer-density.spec.ts)
 
-## Screen and pixel measurements
+### Screen and pixel measurements
 
 Eleven viewport sizes were captured in Chromium. Phone runs include the closed canvas, Library, Layers and the returned canvas. The paired images below show the incoming build on the left. The rectangle measures the fitted image element including transparent source pixels. [Arabic 320px comparison](../spikes/evidence/studio-reconstruction/workspace/ar-320-workspace.webp) · [390px Library comparison](../spikes/evidence/studio-reconstruction/workspace/en-390-library.webp) · [Short landscape comparison](../spikes/evidence/studio-reconstruction/workspace/en-568-landscape.webp) · [Desktop rails](../spikes/evidence/studio-reconstruction/workspace/desktop-rails.webp)
 
@@ -48,7 +60,7 @@ Eleven viewport sizes were captured in Chromium. Phone runs include the closed c
 
 At 390px, opening the default Library keeps the fitted 358 × 179 image visible. Its first category row scrolls horizontally within the sheet and the artwork thumbnails now appear below it. At short landscape height, the open panel retains a 77px-high fitted preview. The bottom command group remained one 48px row. No horizontal page overflow appeared in the measured states. The source data also records the desktop 1024, 1180 and 1440px cases, including returns from panel changes. [Screen rectangles and control counts](../spikes/evidence/studio-reconstruction/workspace/measurements.json)
 
-## Grid reference
+### Grid reference
 
 The previous repeating background used the camera viewport's center. A panel resized or relocated that viewport, changing both the pattern phase and the intersections used for artwork dragging. The grid now covers the complete main workspace below the Studio header. Its first intersection is at the physical left and top of that region in RTL and LTR. Docked or floating panels obscure parts of this single plane. Opening fullscreen places that workspace at the fullscreen origin. Returning restores the original workspace origin.
 
@@ -60,7 +72,7 @@ At inspection zoom the garment photo extends beneath the stationary rail. A nati
 
 The short-height palette previously extended 32px into camera and history targets at 320 × 568. The revised short layout presents one labeled row per command group. A second issue came from a legacy fullscreen selector hiding the right rail. With the final stylesheet applied to the production candidate in Chromium, all 16 active-layout command targets measured at least 44 × 44 CSS pixels and received their physical center hit at nine viewport sizes, in both normal and fullscreen views, for both Arabic and English. This covers 36 states. The existing fullscreen round-trip test independently passed in both languages. The targeted production run for the English catalog touch journey and both grid scenarios passed 3/3 in 14 seconds. It includes pinch takeover, resize, Undo, every dock and a central hit test after moving the floating panel to its upper limit. The Arabic shape journey also exercises touch corner editing, cancel, resize, color, stroke and layer reordering.
 
-## Phone journey verification
+### Phone journey verification
 
 | Journey             | Completed interaction sequence                                                                                                                                    | Production browser coverage                                                                                                                                                                                                                                       |
 | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -74,7 +86,7 @@ The production focused suite passed 62/62, including both artwork journeys, the 
 
 The subsequent compact-sheet production pilot passed both desktop and both touch layer-density cases, both universal Pin cases and the grid case that positions the floating sheet at its travel limit. A separate run passed all four Pin lifecycle and delayed-release cases in 2.1 minutes. The five-size floating-panel journey with the final side-by-side landscape styling passed in 45.2 seconds, including resizing, camera exposure and fullscreen return.
 
-## Device verification
+### Device verification
 
 Chromium emulation exercises direction, theme, touch sequences, keyboard events, precise center hits, orientation sizes and dock geometry. The Studio uses dynamic viewport units and safe-area insets. The text editor follows the visual viewport when an on-screen keyboard occludes the page.
 

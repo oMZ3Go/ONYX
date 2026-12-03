@@ -1,6 +1,20 @@
 # ONYX Codex handoff
 
-## Current checkpoint
+## Current mobile workspace
+
+On `feat/design-studio-editor`, the Studio now follows the supplied small-screen wireframe below 1000 CSS pixels. The two upper menus open Artwork, Upload, Text, Shapes & Stickers, Saved, Properties and Layers. The centered hoodie has a single seven-command toolbar. Existing selections expose five physical-right actions. Pin governs canvas-tap dismissal, and the fullscreen title switches tabs while retaining the user's fullscreen preference. Closing restores the workflow footer. The desktop docks and Arrange Workspace retain their preceding layout.
+
+Application commit `dd4eedeb740ecb4cad539bd22c74d6600001f34a` passed 240 unit tests and 429 production Chromium tests on each of Windows and Ubuntu. The final Ubuntu build also passed four Firefox and four WebKit checks. The [navigation release record](../phase-03/studio-final-mobile-navigation.md) contains platform results, input integrity, the sequence of corrections and release checks. The [visual review](../spikes/evidence/studio-mobile-navigation/README.md) includes before/after comparisons and a recording. The [performance report](../phase-03/studio-mobile-navigation-performance.md) records the measured device emulation, bitmap allocations and limitations. To review locally, use the English or Arabic `/design-studio` route. The original garment, artwork, upload trust boundary, canonical document and V4 preview mapping remain in use.
+
+## Prior local verification
+
+The December 2 owner-review candidate passed 240 unit tests and 416 Chromium cases on each of Windows and Ubuntu. Its [verification record](../phase-03/studio-final-mobile.md) supplies the visual baseline for the December 3 changes.
+
+The preceding December 2 reference implementation passed 238 unit tests, 118 focused cases and all 410 Chromium regressions on both platforms. Its [reference implementation log](../phase-03/studio-brand-polish-progress.md) preserves those earlier results.
+
+The release and wrapping records below describe earlier revisions.
+
+## December 1 recovery checkpoint
 
 ONYX is building a bilingual custom-apparel storefront and a 2D hoodie design Studio for a future DTF ordering workflow. The December 1, 2026 recovery continues Phase 03.2 editor reconstruction on `feat/design-studio-editor` from application commit `b15226a`. The local worktree inherited the portable Codex setup from the previous task. Check the live branch, upstream and index when resuming.
 
@@ -37,7 +51,7 @@ Ubuntu passed the corrected category, Hero, wrap and layer cases in the focused 
 
 Use Node 24, npm 11, and the locked dependencies. In PowerShell, use `npm.cmd ci` when dependencies need installation. `npm.cmd run check` runs formatting, lint, typecheck, unit tests and the production build. If the npm version on PATH is incompatible, run the check with the project’s pinned npm using `npm.cmd exec --yes --package=npm@11.19.1 -- npm run check`. After a successful build, run `npm.cmd run test:e2e`. The default Playwright configuration starts the loopback production server. Set `$env:ONYX_E2E_DEV='1'` in PowerShell for the development server and use Chromium from the configured cache. [Package scripts](../../package.json) · [Playwright configuration](../../playwright.config.ts)
 
-## Next development action
+## Recovery follow-up recorded December 1
 
 Verify write access to `oMZ3Go/ONYX`, then verify the Quality run for the corrective Git revision on `feat/design-studio-editor`. If a case fails, inspect the first failed trace and rerun that case on the same production revision, runtime and two-worker configuration. [Quality runs](https://github.com/oMZ3Go/ONYX/actions/workflows/quality.yml?query=branch%3Afeat%2Fdesign-studio-editor) · [Quality workflow](../../.github/workflows/quality.yml)
 
