@@ -79,22 +79,8 @@
   width: 18px;
   height: 18px;
 }
-.ds-page .ds-image-preview button,
 .ds-page .ds-upload-library button {
   min-height: var(--ds-panel-control);
-}
-.ds-page .ds-arrange-dialog {
-  padding: calc(var(--ds-panel-pad) * 1.5);
-}
-.ds-page .ds-arrange-dialog > p,
-.ds-page .ds-arrange-column h3 {
-  margin-block-end: var(--ds-panel-gap);
-}
-.ds-page .ds-arrange-dialog footer {
-  margin-block-start: var(--ds-panel-gap);
-}
-.ds-page .ds-arrange-column {
-  padding: var(--ds-panel-gap);
 }
 .ds-page .ds-library .ds-artwork-grid {
   gap: var(--ds-panel-gap);
@@ -243,108 +229,6 @@
     display: none;
   }
 }
-.ds-image-preview {
-  color: var(--ds-text);
-  background: var(--ds-bg);
-  border: 1px solid var(--ds-line);
-  border-radius: 14px;
-  width: min(760px, calc(100% - 32px));
-  max-height: calc(100dvh - 32px);
-  margin: auto;
-  padding: var(--ds-panel-pad);
-  overflow: auto;
-}
-.ds-image-preview::backdrop {
-  background: rgb(2 12 18 / 72%);
-}
-.ds-image-preview header,
-.ds-image-preview footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--ds-panel-gap);
-  padding: var(--ds-panel-gap);
-}
-.ds-image-preview header div {
-  min-width: 0;
-}
-.ds-image-preview h2 {
-  font-size: 1.1rem;
-  overflow-wrap: anywhere;
-}
-.ds-image-preview header p,
-.ds-image-preview footer small {
-  display: block;
-  color: var(--ds-muted);
-  font-size: 0.76rem;
-}
-.ds-preview-image {
-  --ds-check-base: #62717a;
-  --ds-check-tile: #6e7d85;
-  display: grid;
-  place-items: center;
-  height: min(52dvh, 470px);
-  padding: var(--ds-panel-pad);
-  border: 1px solid var(--ds-line);
-  border-radius: 7px;
-  background-color: var(--ds-check-base);
-  background-image: repeating-conic-gradient(var(--ds-check-tile) 0 25%, transparent 0 50%);
-  background-size: 18px 18px;
-}
-.ds-page[data-theme="light"] .ds-preview-image {
-  --ds-check-base: #6b777e;
-  --ds-check-tile: #77838a;
-}
-.ds-preview-image img {
-  height: 100%;
-  width: 100%;
-  min-height: 0;
-  max-height: 100%;
-  object-fit: contain;
-}
-.ds-preview-close,
-.ds-preview-add {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  color: var(--ds-text);
-  background: var(--ds-control);
-  border: 1px solid var(--ds-line);
-  border-radius: 8px;
-  cursor: pointer;
-}
-.ds-preview-close {
-  width: 44px;
-  height: 44px;
-  flex: none;
-}
-.ds-preview-add {
-  background: var(--ds-selected);
-  color: var(--ds-selected-ink);
-  padding: 5px 12px;
-}
-.ds-preview-add svg,
-.ds-preview-close svg {
-  width: 18px;
-  height: 18px;
-}
-.ds-image-preview footer bdi {
-  font-variant-numeric: tabular-nums;
-  font-size: 0.83rem;
-}
-@media (max-width: 599px) {
-  .ds-image-preview {
-    width: calc(100% - 12px);
-    max-height: calc(100dvh - max(12px, env(safe-area-inset-bottom)));
-  }
-  .ds-preview-image {
-    height: clamp(100px, 50dvh, 480px);
-  }
-  .ds-image-preview footer {
-    flex-wrap: wrap;
-  }
-}
 .ds-tool-tooltip {
   position: fixed;
   z-index: 120;
@@ -353,17 +237,23 @@
   pointer-events: none;
   padding: 6px 9px;
   color: var(--ds-text);
-  background: var(--ds-bg);
-  border: 1px solid var(--ds-selection-line);
-  border-radius: 6px;
+  background: var(--ds-chrome-surface);
+  border: 1px solid var(--ds-chrome-edge);
+  border-radius: var(--ds-tool-radius);
+  box-shadow: 0 4px 14px var(--ds-shadow);
   font-size: 12px;
+  font-weight: 600;
   line-height: 1.4;
 }
 .ds-tool-tooltip kbd {
   display: inline-block;
   margin-inline-start: 6px;
+  padding-inline: 4px;
+  border-radius: 3px;
+  background: var(--ds-chrome-hover);
   color: var(--ds-muted);
   font-size: 11px;
+  font-weight: 500;
 }
 /* A landscape phone has two useful columns and too little vertical room to
    stack a floating palette, the garment and both rows of workspace controls. */

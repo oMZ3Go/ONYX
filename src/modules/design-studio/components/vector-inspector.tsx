@@ -378,7 +378,10 @@ export function VectorInspector({
             stroke: { ...stroke, width: n },
           }))}
           <details>
-            <summary>{labels.style}</summary>
+            <summary>
+              <StudioIcon className="ds-label-icon" name="stroke" />
+              {labels.style}
+            </summary>
             <div>
               {measure(
                 labels.strokeOpacity,
@@ -410,6 +413,7 @@ export function VectorInspector({
             })
           }
         />
+        <StudioIcon className="ds-label-icon" name="shadow" />
         {copy.textTools.shadow}
       </label>
       {shadow && (

@@ -1,8 +1,9 @@
+import { selectMobileTab } from "./studio-controls";
 import sharp from "sharp";
 import { expect, test, type Page } from "./browser-test";
 import en from "../messages/en.json";
 import ar from "../messages/ar.json";
-import { setStudioTheme } from "./studio-controls";
+import { setStudioTheme, setStudioView } from "./studio-controls";
 import type { TestInfo } from "@playwright/test";
 async function capture(page: Page, info: TestInfo, name: string) {
   const path = info.outputPath(name + ".png");
@@ -31,11 +32,7 @@ const fixture = async (format: "png" | "jpeg" | "webp", oriented = false) => {
 async function open(page: Page, lang: "en" | "ar" = "en", mobile = false) {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/" + lang + "/design-studio");
-  if (mobile)
-    await page
-      .getByRole("button", { name: ar.designStudio.tools.upload, exact: true })
-      .first()
-      .click();
+  if (mobile) await selectMobileTab(page, "upload");
   else await page.locator("#ds-tool-upload").click();
   await expect(page.locator(".ds-upload-drop")).toBeVisible();
 }
@@ -272,34 +269,26 @@ test("mobile Arabic picker, light theme and panel navigation retain session imag
   await expect(hits(page)).toHaveCount(0);
   await cards(page).first().locator(".ds-upload-add").click();
   await expect(hits(page)).toHaveCount(1);
-  await page.locator("#ds-toggle-inspector").click();
+  await selectMobileTab(page, "properties");
   const width = page.getByRole("spinbutton", { name: ar.designStudio.editor.width, exact: true });
   await width.fill("250");
   await width.press("Enter");
   expect(JSON.parse((await hits(page).first().getAttribute("data-transform"))!).width).toBe(250);
   await capture(page, info, "mobile-ar-upload");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
-  await page
-    .getByRole("button", { name: ar.designStudio.layers.title, exact: true })
-    .first()
-    .click();
+  await selectMobileTab(page, "layers");
   await expect(page.locator(".ds-layer-thumbnail img:visible")).toHaveCount(1);
   const lock = page.locator(".ds-editor-layer:visible .ds-layer-button").first();
   await lock.click();
   await expect(lock).toHaveAttribute("aria-pressed", "true");
   await page.locator(".ds-sheet-close:visible").click();
-  await page.locator(".ds-view-control button").first().click();
-  await expect(page.locator(".ds-view-control")).toHaveAttribute("data-view", "front");
+  await setStudioView(page, "front");
   await expect(hits(page)).toHaveCount(0);
-  await page.getByRole("button", { name: ar.designStudio.workspace.back, exact: true }).click();
-  await expect(page.locator(".ds-view-control")).toHaveAttribute("data-view", "back");
-  await page.locator("#ds-toggle-layers").click();
+  await setStudioView(page, "back");
+  await selectMobileTab(page, "layers");
   await expect(lock).toHaveAttribute("aria-pressed", "true");
   await page.locator(".ds-sheet-close:visible").click();
-  await page
-    .getByRole("button", { name: ar.designStudio.tools.upload, exact: true })
-    .first()
-    .click();
+  await selectMobileTab(page, "upload");
   await expect(cards(page)).toHaveCount(1);
   page.once("dialog", (dialog) => dialog.accept());
   await page.reload();

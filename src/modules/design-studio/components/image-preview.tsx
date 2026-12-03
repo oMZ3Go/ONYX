@@ -1,8 +1,10 @@
 import Image from "next/image";
-import { useRef, useState, type ReactNode } from "react";
+import { Icon } from "@/components/icon";
+import { useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import type { LocalizedStudioProps, Side } from "../types";
 import { clickedBackdrop, useStudioDialog } from "./use-studio-dialog";
 import { StudioIcon } from "./studio-icon";
+import { StudioOverlayHeading } from "./studio-overlay-heading";
 
 export interface PreviewImage {
   id: string;
@@ -17,6 +19,8 @@ export interface PreviewImage {
 export function ImagePreview({
   image,
   graphic,
+  caption,
+  icon,
   side,
   locale,
   copy,
@@ -25,6 +29,8 @@ export function ImagePreview({
 }: LocalizedStudioProps & {
   image: PreviewImage;
   graphic?: ReactNode;
+  caption?: string;
+  icon?: ComponentProps<typeof StudioIcon>["name"];
   side: Side;
   onAdd: () => void;
   onClose: () => void;
@@ -45,6 +51,13 @@ export function ImagePreview({
       setOpen(true);
     }
   });
+  useLayoutEffect(() => {
+    if (open && placementError) {
+      ref.current
+        ?.querySelector<HTMLButtonElement>(".ds-overlay-close")
+        ?.focus({ preventScroll: true });
+    }
+  }, [open, placementError, ref]);
   const dismiss = () => setOpen(false);
   const format = new Intl.NumberFormat(locale);
   const size =
@@ -60,7 +73,8 @@ export function ImagePreview({
       className="ds-overlay ds-image-preview"
       data-open={open}
       inert={!open}
-      aria-labelledby="ds-preview-title"
+      aria-labelledby="ds-preview-name"
+      aria-describedby="ds-preview-title"
       onCancel={(event) => {
         event.stopPropagation();
         event.preventDefault();
@@ -77,64 +91,76 @@ export function ImagePreview({
         if (clickedBackdrop(event)) dismiss();
       }}
     >
-      <header className="ds-overlay-heading">
-        <span className="ds-overlay-mark">
-          <StudioIcon name="previewImage" />
-        </span>
-        <div>
-          <p>{copy.imagePreview.title}</p>
-          <h2 id="ds-preview-title" dir="auto">
-            {image.name}
-          </h2>
+      <StudioOverlayHeading
+        id="ds-preview-title"
+        title={
+          image.file
+            ? copy.imagePreview.title
+            : icon === "sticker"
+              ? copy.imagePreview.sticker
+              : icon === "shapes"
+                ? copy.imagePreview.shape
+                : copy.imagePreview.artwork
+        }
+        closeLabel={copy.imagePreview.close}
+        closeClassName="ds-preview-close"
+        onClose={dismiss}
+      />
+      <div className="ds-overlay-body ds-preview-body">
+        <div className="ds-preview-image">
+          {graphic ??
+            (image.src && (
+              <Image
+                unoptimized
+                loading="eager"
+                alt={image.name}
+                src={image.src}
+                width={image.width}
+                height={image.height}
+              />
+            ))}
         </div>
-        <button
-          className="ds-overlay-close ds-preview-close"
-          type="button"
-          onClick={dismiss}
-          aria-label={copy.imagePreview.close}
-        >
-          <StudioIcon name="closePreview" />
-        </button>
-      </header>
-      <div className="ds-preview-image">
-        {graphic ??
-          (image.src && (
-            <Image
-              unoptimized
-              loading="eager"
-              alt={image.name}
-              src={image.src}
-              width={image.width}
-              height={image.height}
-            />
-          ))}
-      </div>
-      <footer>
-        <div>
-          {image.unit !== "viewBox" && (
-            <bdi dir="ltr">
-              {format.format(image.width)} × {format.format(image.height)} px
-            </bdi>
-          )}
+        <div className="ds-preview-metadata">
+          <strong id="ds-preview-name" dir="auto" title={caption}>
+            {image.name}
+          </strong>
+          <bdi dir="ltr">
+            {format.format(image.width)} × {format.format(image.height)}{" "}
+            {image.unit === "viewBox" ? "SVG" : "px"}
+          </bdi>
+          <span className="ds-preview-target">
+            <StudioIcon name={side} /> {copy.workspace[side]}
+          </span>
           {image.file && (
             <small>
               <bdi>{image.file.type.replace("image/", "").toUpperCase()}</bdi> · {size}
             </small>
           )}
         </div>
+        {placementError && (
+          <p className="ds-preview-error" role="alert">
+            {copy.editor.invalid}
+          </p>
+        )}
+      </div>
+      <footer className="ds-overlay-footer">
+        <button type="button" className="ds-preview-back" onClick={dismiss}>
+          <Icon name="arrow" />
+          {copy.imagePreview.back}
+        </button>
         <button
           type="button"
-          className="ds-preview-add"
+          className="ds-preview-add ds-overlay-primary"
+          aria-label={`${copy.properties.add} · ${copy.workspace[side]}`}
           onClick={() => {
             shouldAdd.current = true;
             dismiss();
           }}
         >
           <StudioIcon name="plus" />
-          {copy.properties.add} · {copy.workspace[side]}
+          {copy.properties.add}
         </button>
       </footer>
-      {placementError && <p role="alert">{copy.editor.invalid}</p>}
     </dialog>
   );
 }

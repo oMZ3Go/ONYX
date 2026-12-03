@@ -1,9 +1,15 @@
 import { useId } from "react";
 import { shapeCatalog, stickerDefinition, type ShapeType } from "./vector-catalog";
-import { defaultShape, defaultSticker, type ShapeObject, type StickerObject } from "./vector-model";
+import {
+  defaultShape,
+  defaultSticker,
+  type ShapeCreationPaint,
+  type ShapeObject,
+  type StickerObject,
+} from "./vector-model";
 import { strokeDash, vectorDrawing } from "./vector-paths";
 type PreviewProps = (
-  | { kind: "shape"; type: ShapeType }
+  | ({ kind: "shape"; type: ShapeType } & ShapeCreationPaint)
   | { kind: "sticker"; id: string; colors?: readonly string[] }
   | { object: ShapeObject | StickerObject }
 ) & { className?: string; title?: string };
@@ -13,7 +19,7 @@ export function VectorPreview(props: PreviewProps) {
     "object" in props
       ? props.object
       : props.kind === "shape"
-        ? defaultShape(props.type)
+        ? defaultShape(props.type, props)
         : { ...defaultSticker(props.id), ...(props.colors ? { colors: props.colors } : {}) };
   const drawing = vectorDrawing(object),
     [x, y, w, h] = drawing.box;

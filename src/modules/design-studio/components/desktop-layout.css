@@ -13,8 +13,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.ds-arrange-trigger,
-.ds-arrange-dialog button {
+.ds-arrange-trigger {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -29,8 +28,7 @@
   min-height: 44px;
   flex: none;
 }
-.ds-arrange-trigger:hover,
-.ds-arrange-dialog button:not(:disabled):hover {
+.ds-arrange-trigger:hover {
   background: var(--ds-hover);
 }
 .ds-panel-host[data-collapsed="true"] .ds-column-heading {
@@ -57,139 +55,10 @@
   height: 100%;
   min-height: 0;
   overflow-y: auto;
-  scrollbar-width: thin;
-  scrollbar-color: var(--ds-line) transparent;
   overscroll-behavior-y: contain;
 }
 .ds-desktop-stack:has(.ds-inspector-divider) .ds-library > h2 {
   display: block;
-}
-.ds-arrange-dialog {
-  margin: auto;
-  padding: 22px;
-  width: min(720px, calc(100vw - 32px));
-  max-height: calc(100dvh - 40px);
-  overflow: auto;
-  border: 1px solid var(--ds-line);
-  border-radius: 16px;
-  background: var(--ds-bg);
-  color: var(--ds-text);
-  box-shadow: 0 20px 60px rgb(0 0 0 / 30%);
-}
-.ds-arrange-dialog::backdrop {
-  background: rgb(0 12 19 / 48%);
-}
-.ds-arrange-dialog > h2 {
-  font-size: 20px;
-}
-.ds-arrange-dialog > p {
-  margin-block: 5px 18px;
-  color: var(--ds-muted);
-}
-.ds-arrange-columns {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-  align-items: stretch;
-}
-.ds-arrange-column {
-  padding: 12px;
-  background: var(--ds-panel-inset);
-  border: 1px solid var(--ds-line);
-  border-radius: 12px;
-}
-.ds-arrange-column[data-destination="true"] {
-  border-color: var(--ds-selection-line);
-}
-.ds-arrange-column h3 {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 14px;
-  margin-block-end: 10px;
-}
-.ds-arrange-column h3 svg {
-  color: var(--ds-icon-accent);
-}
-.ds-arrange-row {
-  position: relative;
-  margin-top: 7px;
-  padding: 6px;
-  border: 1px solid var(--ds-line);
-  border-radius: 8px;
-  background: var(--ds-bg);
-}
-.ds-arrange-row[data-dragged="true"] {
-  opacity: 0.65;
-}
-.ds-arrange-row[data-hidden="true"] strong {
-  color: var(--ds-muted);
-}
-.ds-arrange-row[data-drop-before="true"]::before,
-.ds-arrange-end[data-drop-end="true"]::after {
-  content: "";
-  display: block;
-  height: 3px;
-  border-radius: 4px;
-  background: var(--ds-selection-line);
-}
-.ds-arrange-row[data-drop-before="true"]::before {
-  position: absolute;
-  inset: -6px 0 auto;
-}
-.ds-arrange-end {
-  min-height: 12px;
-  padding-top: 5px;
-}
-.ds-arrange-name,
-.ds-arrange-actions,
-.ds-arrange-dialog footer {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-.ds-arrange-name strong {
-  flex: 1;
-}
-.ds-arrange-dialog button {
-  min-height: 36px;
-  min-width: 36px;
-  padding-inline: 8px;
-}
-.ds-arrange-dialog button svg {
-  width: 18px;
-  height: 18px;
-  flex: none;
-}
-.ds-arrange-grip {
-  display: grid;
-  place-items: center;
-  height: 36px;
-  width: 32px;
-  cursor: grab;
-  touch-action: none;
-  color: var(--ds-muted);
-}
-.ds-arrange-grip:active {
-  cursor: grabbing;
-}
-.ds-arrange-actions {
-  justify-content: end;
-  margin-top: 5px;
-}
-.ds-arrange-actions button:first-child {
-  margin-inline-end: auto;
-}
-.ds-arrange-dialog footer {
-  margin-block-start: 16px;
-  justify-content: space-between;
-}
-.ds-arrange-dialog footer button {
-  padding: 6px 14px;
-}
-.ds-arrange-dialog .ds-arrange-done {
-  background: var(--ds-selected);
-  color: var(--ds-selected-ink);
 }
 .ds-header-workspace {
   display: inline-flex;
@@ -199,8 +68,89 @@
   padding: 2px;
   gap: 2px;
   border: 1px solid var(--ds-line);
-  border-radius: 13px;
+  border-radius: 11px;
   background: var(--ds-control);
+}
+/* A wide, shallow dock has room for the draft and its action on the same row. */
+@container studio-compact-panel (min-width: 520px) {
+  .ds-page[data-panel-expanded="false"]
+    .ds-panel-dialog:not([data-composing-text])
+    .ds-text-library {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(160px, 30%);
+    align-items: start;
+    > * {
+      grid-column: 1 / -1;
+    }
+    > .ds-draft-field {
+      grid-area: 1 / 1;
+    }
+    > .ds-text-add {
+      grid-area: 1 / 2;
+      position: static;
+      align-self: stretch;
+    }
+  }
+}
+/* Taller phones can keep both product identity and the named steps visible during editing. */
+@media (min-width: 360px) and (max-width: 699px) and (min-height: 740px) and (orientation: portrait) {
+  .ds-page[data-focus="false"] .ds-workflow {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto auto;
+    gap: 5px 8px;
+    padding: 6px max(10px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom))
+      max(10px, env(safe-area-inset-left));
+  }
+  .ds-page[data-focus="false"] .ds-workflow-product {
+    grid-area: 1 / 1;
+    display: flex;
+    gap: 7px;
+  }
+  .ds-workflow-product .ds-product-thumbnail {
+    display: grid;
+    place-items: center;
+    width: 42px;
+    height: 36px;
+    border-radius: 8px;
+  }
+  .ds-product-thumbnail img {
+    width: 38px;
+  }
+  .ds-page[data-focus="false"] .ds-workflow-actions {
+    grid-area: 1 / 2;
+  }
+  .ds-workflow .ds-save {
+    position: relative;
+    width: 44px;
+    padding: 0;
+  }
+  .ds-workflow .ds-save span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .ds-page[data-focus="false"] .ds-steps {
+    grid-area: 2 / 1 / 3 / -1;
+    justify-self: center;
+    gap: 8px;
+  }
+  .ds-page[data-focus="false"] .ds-steps li {
+    gap: 5px;
+  }
+  .ds-page[data-focus="false"] .ds-steps li > span:last-child {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+  }
+  .ds-page[data-focus="false"] .ds-steps li + li::before {
+    display: block;
+    width: 12px;
+    margin-inline-end: 2px;
+  }
 }
 .ds-header-workspace :is(.ds-home-link, .ds-arrange-trigger) {
   display: inline-flex;
@@ -230,20 +180,6 @@
 .ds-header-workspace .ds-arrange-trigger[aria-expanded="true"] {
   background: var(--ds-selection-fill);
   box-shadow: inset 0 0 0 1px var(--ds-selection-line);
-}
-.ds-arrange-dialog {
-  transform-origin: center top;
-}
-.ds-arrange-dialog::backdrop {
-  transition: opacity var(--ds-micro) var(--ds-ease);
-}
-.ds-arrange-dialog[data-open="false"]::backdrop {
-  opacity: 0;
-}
-@starting-style {
-  .ds-arrange-dialog[open]::backdrop {
-    opacity: 0;
-  }
 }
 @media (min-width: 1000px) and (max-width: 1279px) {
   .ds-title-status {
@@ -376,11 +312,6 @@
     gap: 0;
     line-height: 1.2;
     padding: 3px;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .ds-arrange-dialog::backdrop {
-    transition: none;
   }
 }
 /* A landscape phone has room for a single bottom toolbar and one workflow row. */

@@ -30,8 +30,8 @@ async function place(page: Page, kind: Kind) {
   } else if (kind === "ring" || kind === "sticker") {
     await page.locator("#ds-tool-shapes").click();
     const library = page.locator(".ds-vector-library:visible");
-    if (kind === "ring")
-      await library.getByRole("button", { name: copy.vectors.shapes, exact: true }).click();
+    if (kind === "sticker")
+      await library.getByRole("button", { name: copy.vectors.stickers, exact: true }).click();
     await library
       .locator('[data-vector-id="' + (kind === "ring" ? "ring" : "afterburn") + '"]')
       .click();

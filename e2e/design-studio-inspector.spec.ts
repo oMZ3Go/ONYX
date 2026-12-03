@@ -1,6 +1,6 @@
 import { mkdir } from "node:fs/promises";
 import { test, expect } from "./browser-test";
-import { setStudioTheme } from "./studio-controls";
+import { selectMobileTab, setStudioTheme } from "./studio-controls";
 import en from "../messages/en.json";
 import ar from "../messages/ar.json";
 
@@ -137,20 +137,19 @@ for (const locale of ["en", "ar"] as const) {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto(`/${locale}/design-studio`);
     await setStudioTheme(page, locale === "en" ? "light" : "dark");
-    await page.locator("#ds-toggle-library").click();
-    await page.locator(".ds-artwork").first().click();
     const panel = page.locator(".ds-panel-dialog");
+    await selectMobileTab(page, "layers");
+    await expect(panel.getByRole("heading", { name: copy.layers.empty })).toBeVisible();
+    await selectMobileTab(page, "properties");
+    await expect(panel.locator(".ds-variants button")).toHaveAttribute("aria-pressed", "true");
+    await selectMobileTab(page, "artwork");
+    await page.locator(".ds-artwork").first().click();
     await panel.getByRole("button", { name: copy.properties.add, exact: true }).click();
     for (const width of [320, 375, 390, 768]) {
       await page.setViewportSize({ width, height: width === 768 ? 1024 : 812 });
-      const tabs = panel.locator(".ds-property-tabs");
-      await tabs.getByRole("button", { name: copy.layers.title, exact: true }).click();
+      await selectMobileTab(page, "layers");
       await expect(panel.locator(".ds-editor-layer")).toHaveCount(1);
-      await expect(tabs).toBeHidden();
-      await panel.getByRole("button", { name: copy.arrangement.properties, exact: true }).click();
-      await tabs.getByRole("button", { name: copy.properties.garment, exact: true }).click();
-      await expect(panel.locator(".ds-variants button")).toHaveAttribute("aria-pressed", "true");
-      await tabs.getByRole("button", { name: copy.properties.element, exact: true }).click();
+      await selectMobileTab(page, "properties");
       const controls = panel.locator(".ds-transform-controls");
       const field = controls.getByRole("spinbutton", { name: copy.editor.width, exact: true });
       await field.scrollIntoViewIfNeeded();

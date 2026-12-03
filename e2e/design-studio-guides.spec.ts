@@ -1,6 +1,6 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { expect, test, type Locator, type Page } from "./browser-test";
-import { setStudioTheme, showEditingTools } from "./studio-controls";
+import { selectMobileTab, setStudioTheme, showEditingTools } from "./studio-controls";
 import en from "../messages/en.json";
 import ar from "../messages/ar.json";
 import type { Transform } from "../src/modules/design-studio/editor/document";
@@ -173,20 +173,20 @@ test.describe("magnetic touch gestures", () => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/en/design-studio");
     const view = viewport(page),
-      grid = page.locator(".ds-grid-toggle"),
-      magnet = page.locator(".ds-snap-toggle");
+      grid = page.locator("#ds-tools-menu-menu [data-item=grid]"),
+      magnet = page.locator("#ds-tools-menu-menu [data-item=snap]");
     const sizes = [];
     for (const width of [320, 375, 430]) {
       await page.setViewportSize({ width, height: 844 });
       await frames(page);
       const height = (await view.boundingBox())!.height;
-      await grid.tap();
       await showEditingTools(page);
+      await grid.tap();
       const m = (await magnet.boundingBox())!,
         g = (await grid.boundingBox())!;
       expect(m.width).toBeGreaterThanOrEqual(44);
       expect(m.height).toBeGreaterThanOrEqual(44);
-      expect(m.y + m.height).toBeLessThan(g.y);
+      expect(m.y).toBeGreaterThanOrEqual(g.y + g.height);
       expect((await view.boundingBox())!.height).toBeCloseTo(height, 0);
       sizes.push({
         width,
@@ -195,15 +195,16 @@ test.describe("magnetic touch gestures", () => {
         verticalOffset: m.y - g.y,
         viewportHeightChange: (await view.boundingBox())!.height - height,
       });
-      await page.keyboard.press("Escape");
       await grid.tap();
+      await expect(magnet).toHaveCount(0);
+      await page.keyboard.press("Escape");
     }
     await page.setViewportSize({ width: 390, height: 844 });
-    await grid.tap();
     await showEditingTools(page);
+    await grid.tap();
     await magnet.tap();
     await page.keyboard.press("Escape");
-    await page.locator("#ds-toggle-library").click();
+    await selectMobileTab(page, "artwork");
     await page.locator(".ds-library-add").first().tap();
     const close = page.locator(".ds-sheet-close");
     if (await close.isVisible()) await close.click();
@@ -230,8 +231,7 @@ test.describe("magnetic touch gestures", () => {
       const now = await center(art);
       expect(residual(now.x, origin.x, 32)).toBeLessThan(0.8);
       expect(residual(now.y, origin.y, 32)).toBeLessThan(0.8);
-      const hand = page.locator(".ds-hand");
-      await showEditingTools(page);
+      const hand = page.locator(".ds-mode-toggle");
       await hand.scrollIntoViewIfNeeded();
       const handCenter = await center(hand);
       await touch("touchStart", [{ ...handCenter, id: 2 }]);

@@ -2,7 +2,12 @@ import { test, expect, type Page, type Locator } from "./browser-test";
 import en from "../messages/en.json";
 import ar from "../messages/ar.json";
 import type { Transform } from "../src/modules/design-studio/editor/document";
-import { setStudioTheme, showEditingTools } from "./studio-controls";
+import {
+  selectMobileTab,
+  setStudioTheme,
+  setStudioView,
+  showEditingTools,
+} from "./studio-controls";
 import { mkdir } from "node:fs/promises";
 
 const copies = { en: en.designStudio, ar: ar.designStudio };
@@ -23,19 +28,20 @@ test.describe("mobile artwork", () => {
       await page.goto(`/${locale}/design-studio`);
       await add(page, locale, true);
       await showEditingTools(page);
-      const clip = page.getByRole("button", { name: copy.editor.clip, exact: true });
+      const clip = page.getByRole("menuitemcheckbox", { name: copy.editor.clip, exact: true });
       const revisionBeforeClip = await page
         .locator(".ds-page")
         .getAttribute("data-document-revision");
       await clip.click();
-      await expect(clip).toHaveAttribute("aria-pressed", "false");
+      await expect(clip).toHaveAttribute("aria-checked", "false");
       await clip.click();
-      await expect(clip).toHaveAttribute("aria-pressed", "true");
+      await expect(clip).toHaveAttribute("aria-checked", "true");
       await expect(page.locator(".ds-page")).toHaveAttribute(
         "data-document-revision",
         revisionBeforeClip!,
       );
       await page.keyboard.press("Escape");
+      await expect(page.locator("#ds-mobile-tools")).toBeVisible();
       await page.locator(".ds-sheet-close").click();
       // A layout change cancels a gesture by contract. Start after the panel settles.
       await page.evaluate(async () => {
@@ -85,7 +91,7 @@ test.describe("mobile artwork", () => {
         .poll(async () => Number(await page.locator(".ds-viewport").getAttribute("data-zoom")))
         .toBeGreaterThan(100);
       await page.getByRole("button", { name: copy.workspace.fit, exact: true }).click();
-      await page.locator("#ds-toggle-inspector").click();
+      await selectMobileTab(page, "properties");
       const beforeResize = await transform(hit(page));
       await number(page, copy.editor.width, 250);
       expect((await transform(hit(page))).width).toBe(250);
@@ -93,20 +99,16 @@ test.describe("mobile artwork", () => {
       expect(await transform(hit(page))).toEqual(beforeResize);
       await number(page, copy.editor.rotationDeg, 20);
       const edited = await transform(hit(page));
-      for (const [dock, label] of [
-        ["left", copy.dockLeft],
-        ["right", copy.dockRight],
-        ["top", copy.dockTop],
-        ["floating", copy.floating],
-        ["bottom", copy.dockBottom],
-      ]) {
-        await page.locator(".ds-sheet-settings").click();
-        await page.getByRole("button", { name: label!, exact: true }).click();
-        await expect(page.locator(".ds-page")).toHaveAttribute("data-panel-dock", dock!);
+      await page.locator(".ds-sheet-fullscreen").click();
+      await expect(page.locator("#ds-mobile-tools")).toHaveAttribute("aria-modal", "true");
+      await expect(page.locator(".ds-center")).toHaveAttribute("inert", "");
+      for (const tab of ["artwork", "properties"] as const) {
+        await selectMobileTab(page, tab);
         expect(await transform(hit(page))).toEqual(edited);
       }
+      await page.locator(".ds-sheet-fullscreen").click();
       await page.locator(".ds-sheet-close").click();
-      await page.locator(".ds-view-control button").nth(2).click();
+      await setStudioView(page, "both");
       await page.getByRole("button", { name: copy.fullscreen, exact: true }).click();
       await expect(page.locator(".ds-garments")).toHaveAttribute("data-stacked", "true");
       await expect(hit(page)).toHaveCount(1);
@@ -128,7 +130,7 @@ async function move(page: Page, locator: Locator, dx: number, dy: number, finish
 async function add(page: Page, locale: "en" | "ar", mobile = false) {
   const copy = copies[locale];
   if (mobile) {
-    await page.locator("#ds-toggle-library").click();
+    await selectMobileTab(page, "artwork");
     await page.locator(".ds-library-preview").first().click();
     await expect(page.locator(".ds-preview-image img")).toBeVisible();
     await page.locator(".ds-preview-close").click();

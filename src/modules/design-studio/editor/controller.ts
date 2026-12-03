@@ -18,6 +18,7 @@ import {
   validateStickerData,
   vectorLimits,
   type ShapeObject,
+  type ShapeCreationPaint,
   type StickerObject,
   type ShapePatch,
 } from "./vector-model";
@@ -398,22 +399,25 @@ export class EditorController {
     this.select(side, [object.id]);
     return object;
   }
-  addShape(side: Side, type: ShapeType): ShapeObject {
+  addShape(side: Side, type: ShapeType, paint?: ShapeCreationPaint): ShapeObject {
     const def = shapeCatalog.find((entry) => entry.type === type);
     if (!def) throw new Error("Unknown shape");
     return this.insertVector(side, {
       ...this.newVector(side, def.name.en, def.size[0], def.size[1]),
-      ...defaultShape(type),
+      ...defaultShape(type, paint),
     });
   }
-  addSticker(side: Side, id: string): StickerObject {
+  addSticker(side: Side, id: string, colors?: readonly string[]): StickerObject {
     const def = stickerDefinition(id),
       w = def.viewBox[2],
       h = def.viewBox[3],
       scale = 215 / Math.max(w, h);
+    const sticker = defaultSticker(id);
+    if (colors) validateStickerData(sticker.sticker, colors);
     return this.insertVector(side, {
       ...this.newVector(side, def.name.en, w * scale, h * scale),
-      ...defaultSticker(id),
+      ...sticker,
+      colors: colors ? [...colors] : sticker.colors,
     });
   }
   private selectedVector(id: string) {

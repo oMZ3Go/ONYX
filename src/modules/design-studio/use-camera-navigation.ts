@@ -212,7 +212,9 @@ export function useCameraNavigation(
       finish();
     };
     const wheel = (e: WheelEvent) => {
-      if (editing()) return;
+      // Ctrl+wheel (including a trackpad browser pinch) belongs to the browser.
+      // Two real pointers on the garment continue to navigate the editor camera.
+      if (editing() || e.ctrlKey || e.metaKey) return;
       if (
         e.target instanceof Element &&
         e.target.closest("[data-text-editing],textarea,input,select,[contenteditable=true]")

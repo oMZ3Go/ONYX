@@ -16,7 +16,11 @@ function snapshot() {
     return memory ?? "";
   }
 }
-function parse(raw: string) {
+function parse(raw: string, defaultWidth: number) {
+  if (raw === "legacy:" || raw === "") {
+    const layout = readDesktopLayout(null);
+    return { ...layout, widths: { left: defaultWidth, right: defaultWidth } };
+  }
   return raw.startsWith("legacy:") ? readDesktopLayout(null, raw.slice(7)) : readDesktopLayout(raw);
 }
 function subscribe(notify: () => void) {
@@ -35,11 +39,11 @@ function subscribe(notify: () => void) {
     window.removeEventListener(changed, notify);
   };
 }
-export function useDesktopLayout() {
+export function useDesktopLayout(defaultWidth: number) {
   const raw = useSyncExternalStore(subscribe, snapshot, () => "");
-  const layout = useMemo(() => parse(raw), [raw]);
+  const layout = useMemo(() => parse(raw, defaultWidth), [raw, defaultWidth]);
   function update(change: (current: DesktopLayout) => DesktopLayout) {
-    const current = parse(snapshot());
+    const current = parse(snapshot(), defaultWidth);
     const next = change(current);
     if (current === next) return;
     memory = JSON.stringify(next);

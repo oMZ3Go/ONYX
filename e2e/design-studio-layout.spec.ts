@@ -1,4 +1,9 @@
-import { setStudioTheme } from "./studio-controls";
+import {
+  selectMobileTab,
+  showEditingTools,
+  setStudioView,
+  setStudioTheme,
+} from "./studio-controls";
 import { mkdir, writeFile } from "node:fs/promises";
 import { test, expect, type Page } from "./browser-test";
 import { studioImagesReady } from "./studio-images";
@@ -140,28 +145,39 @@ for (const locale of ["en", "ar"] as const) {
       await contained(page);
     }
   });
-  test(`${locale}: fullscreen preserves every view, appearance and layout with working zoom and keyboard exit`, async ({
-    page,
-  }) => {
-    test.setTimeout(90000);
-    const grid = page.locator(".ds-grid-toggle");
-    let gridEnabled = false;
-    for (const [width, height] of [
-      [320, 568],
-      [390, 844],
-      [1440, 900],
-    ]) {
+  for (const [width, height] of [
+    [320, 568],
+    [390, 844],
+    [1440, 900],
+  ] as const)
+    test(`${locale}: fullscreen preserves every view, appearance and layout with working zoom and keyboard exit at ${width}px`, async ({
+      page,
+    }) => {
       await page.setViewportSize({ width: width!, height: height! });
       await page.goto(`/${locale}/design-studio`);
       await setStudioTheme(page, "light");
-      await expect(grid).toHaveAttribute("aria-pressed", String(gridEnabled));
+      const mobile = width! < 1000;
+      const grid = page.locator(
+        mobile ? "#ds-tools-menu-menu [data-item=grid]" : ".ds-grid-toggle",
+      );
+      const checked = mobile ? "aria-checked" : "aria-pressed";
+      // Exercise both values and verify an actual stored preference on a fresh page.
+      let gridEnabled = width === 390;
+      if (gridEnabled) {
+        await showEditingTools(page);
+        await grid.click();
+        await page.reload();
+      }
+      if (mobile) await showEditingTools(page);
+      await expect(grid).toHaveAttribute(checked, String(gridEnabled));
       await grid.click();
       gridEnabled = !gridEnabled;
-      await expect(grid).toHaveAttribute("aria-pressed", String(gridEnabled));
+      await expect(grid).toHaveAttribute(checked, String(gridEnabled));
+      if (mobile) await page.keyboard.press("Escape");
       if (width! >= 1000) await page.locator("#ds-desktop-library").click();
-      else await page.locator("#ds-toggle-inspector").click();
+      else await selectMobileTab(page, "properties");
       for (const view of ["front", "back", "both"] as const) {
-        await page.getByRole("button", { name: copy.workspace[view], exact: true }).click();
+        await setStudioView(page, view);
         await settled(page);
         await page.locator("#ds-fullscreen").click();
         await expect(page.locator(".ds-page")).toHaveAttribute("data-focus", "true");
@@ -178,32 +194,42 @@ for (const locale of ["en", "ar"] as const) {
         await expect(page.locator(".ds-page")).toHaveAttribute("data-theme", "light");
         await expect(page.locator(".ds-center")).toHaveAttribute("aria-modal", "true");
         await settled(page);
-        const zoom = page.locator(".ds-zoom output");
-        await expect(zoom).toHaveText("100%");
-        await page.getByRole("button", { name: copy.workspace.zoomIn, exact: true }).click();
-        expect(parseInt(await zoom.innerText())).toBeGreaterThan(100);
+        const viewport = page.locator(".ds-viewport");
+        await expect(viewport).toHaveAttribute("data-zoom", "100");
+        if (mobile) await showEditingTools(page);
+        await page
+          .locator(
+            mobile ? "#ds-tools-menu-menu [data-item=zoomIn]" : ".ds-zoom button:nth-of-type(2)",
+          )
+          .click();
+        expect(Number(await viewport.getAttribute("data-zoom"))).toBeGreaterThan(100);
         await contained(page);
-        await page.getByRole("button", { name: copy.workspace.zoomOut, exact: true }).click();
-        expect(parseInt(await zoom.innerText())).toBe(100);
+        await page
+          .locator(
+            mobile ? "#ds-tools-menu-menu [data-item=zoomOut]" : ".ds-zoom button:first-of-type",
+          )
+          .click();
+        await expect(viewport).toHaveAttribute("data-zoom", "100");
+        if (mobile) await page.keyboard.press("Escape");
         await page.getByRole("button", { name: copy.workspace.fit, exact: true }).click();
-        await expect(zoom).toHaveText("100%");
+        await expect(viewport).toHaveAttribute("data-zoom", "100");
         await capture(page, `${locale}-${width}-fullscreen-${view}`);
         await contained(page);
-        await page.locator("#ds-fullscreen").focus();
+        const last = page.locator(mobile ? "#ds-tools-menu" : "#ds-fullscreen");
+        await last.focus();
         await page.keyboard.press("Tab");
-        const nextCommand = (await page.locator(".ds-tools-trigger").isVisible())
-          ? page.locator(".ds-tools-trigger")
-          : page.locator(".ds-select-tool");
-        await expect(nextCommand).toBeFocused();
+        await expect(page.locator(mobile ? ".ds-mode-toggle" : ".ds-select-tool")).toBeFocused();
         await page.keyboard.press("Shift+Tab");
-        await expect(page.locator("#ds-fullscreen")).toBeFocused();
+        await expect(last).toBeFocused();
         if (view === "back")
           await page.getByRole("button", { name: copy.exitFullscreen, exact: true }).click();
         else await page.keyboard.press("Escape");
         await expect(page.locator(".ds-page")).toHaveAttribute("data-focus", "false");
         await expect(page.locator("#ds-fullscreen")).toBeFocused();
         await expect(page.locator(".ds-save-status")).toContainText(copy.notSaved);
-        await expect(grid).toHaveAttribute("aria-pressed", String(gridEnabled));
+        if (mobile) await showEditingTools(page);
+        await expect(grid).toHaveAttribute(checked, String(gridEnabled));
+        if (mobile) await page.keyboard.press("Escape");
         if (width! >= 1000)
           await expect(page.locator("#ds-desktop-library")).toHaveAttribute(
             "aria-expanded",
@@ -212,8 +238,7 @@ for (const locale of ["en", "ar"] as const) {
         else await expect(page.locator("#ds-mobile-tools")).toBeVisible();
         await contained(page);
       }
-    }
-  });
+    });
   test(`${locale}: mobile header, measured garment, reversible sheet motion and rapid tools`, async ({
     page,
   }) => {
@@ -267,7 +292,7 @@ for (const locale of ["en", "ar"] as const) {
         };
         return effects;
       });
-      await page.locator("#ds-toggle-library").click();
+      await selectMobileTab(page, "artwork");
       await expect
         .poll(() =>
           motion.evaluate((effects) =>
@@ -277,35 +302,50 @@ for (const locale of ["en", "ar"] as const) {
         .toBe(true);
       await capture(page, `${locale}-${width}-library`);
       const open = await garment(page);
-      expect(open.image.height).toBeGreaterThanOrEqual(width === 320 ? 140 : 178);
-      expect(open.silhouette.height).toBeGreaterThanOrEqual(width === 320 ? 135 : 168);
+      // Both side slots remain available for touch even while the inspector is empty.
+      // Verify that the hoodie fills the usable stage on its limiting axis and
+      // that the independently decoded silhouette occupies the expected image area.
+      const stage = (await page.locator(".ds-stage").boundingBox())!;
+      const ratio = open.image.width / open.image.height;
+      expect(
+        Math.min((stage.width - 8) / ratio, stage.height - 8) - open.image.height,
+      ).toBeLessThan(1);
+      expect(open.image.width).toBeGreaterThan(width! * 0.53);
+      expect(open.silhouette.height / open.image.height).toBeGreaterThanOrEqual(0.94);
+      expect(open.silhouette.width / open.image.width).toBeGreaterThanOrEqual(0.94);
       measurements.push({ locale, width, height, closed, open });
       await sheet.evaluate((el) => el.setAttribute("data-retained", "yes"));
-      for (const tool of ["text", "upload", "shapes", "saved", "artwork", "text", "artwork"])
-        await page.locator(`#ds-tool-${tool}`).evaluate((el: HTMLButtonElement) => el.click());
-      await expect(page.locator("#ds-tool-artwork")).toHaveAttribute("aria-expanded", "true");
+      for (const tool of [
+        "text",
+        "upload",
+        "shapes",
+        "saved",
+        "artwork",
+        "text",
+        "artwork",
+      ] as const)
+        await selectMobileTab(page, tool);
+      await expect(sheet).toHaveAttribute("data-tab", "artwork");
       await expect(sheet).toHaveAttribute("data-retained", "yes");
       await expect(page.locator("dialog[open]")).toHaveCount(1);
       await settled(page);
       const original = await sheet.boundingBox();
-      await page.locator(".ds-sheet-settings").click();
-      await page.getByRole("button", { name: copy.expandedSize, exact: true }).click();
+      await page.locator(".ds-sheet-fullscreen").click();
       await settled(page);
       expect((await sheet.boundingBox())!.height).toBeGreaterThan(original!.height);
       await contained(page);
-      await page.getByRole("button", { name: copy.compactSize, exact: true }).click();
+      await page.locator(".ds-sheet-fullscreen").click();
       await settled(page);
-      await page.locator(".ds-sheet-settings").click();
       await page.locator(".ds-library-tools").evaluate((el) => {
         el.scrollTop = el.scrollHeight;
       });
       expect(
         await page.locator(".ds-library-tools").evaluate((el) => el.scrollTop),
       ).toBeGreaterThan(0);
-      await page.locator("#ds-toggle-inspector").click();
+      await selectMobileTab(page, "properties");
       await expect(sheet).toHaveAttribute("data-retained", "yes");
       await capture(page, `${locale}-${width}-properties`);
-      await expect(page.locator(".ds-workflow-actions")).toBeInViewport({ ratio: 1 });
+      await expect(page.locator(".ds-workflow-actions")).toBeHidden();
       await page.getByRole("button", { name: copy.closePanel, exact: true }).click();
       await expect
         .poll(() =>
@@ -317,7 +357,7 @@ for (const locale of ["en", "ar"] as const) {
       await expect(sheet).toBeHidden();
       await expect(page.locator("#ds-toggle-inspector")).toBeFocused();
       await page.emulateMedia({ reducedMotion: "reduce" });
-      await page.locator("#ds-toggle-library").click();
+      await selectMobileTab(page, "artwork");
       await settled(page);
       expect(
         await sheet.evaluate(

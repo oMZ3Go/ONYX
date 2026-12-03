@@ -15,7 +15,7 @@
   gap: 2px;
 }
 .ds-vector-modes button,
-.ds-vector-preview {
+.ds-vector-placement .ds-vector-preview {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -35,7 +35,7 @@
   color: var(--ds-selected-ink);
 }
 .ds-vector-modes svg,
-.ds-vector-preview svg {
+.ds-vector-placement .ds-vector-preview svg {
   width: 17px;
   height: 17px;
   flex: 0 0 auto;
@@ -51,9 +51,10 @@
   overflow-wrap: anywhere;
 }
 .ds-vector-placement .ds-add-reference {
-  margin: 2px 0 0;
+  margin: 0;
+  padding-inline: 5px;
 }
-.ds-vector-preview {
+.ds-vector-placement .ds-vector-preview {
   color: var(--ds-icon-accent);
   background: var(--ds-panel-inset);
   min-width: 34px;
@@ -63,7 +64,7 @@
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 86px), 1fr));
   gap: 7px;
 }
-.ds-vector-card {
+.ds-vector-grid .ds-vector-card {
   display: grid;
   align-content: start;
   gap: 4px;
@@ -80,7 +81,7 @@
   cursor: pointer;
   overflow-wrap: anywhere;
 }
-.ds-vector-card[aria-pressed="true"] {
+.ds-vector-grid .ds-vector-card[aria-pressed="true"] {
   background: var(--ds-selection-fill);
   border-color: var(--ds-selection-line);
   box-shadow: inset 0 0 0 1px var(--ds-icon-accent);
@@ -115,10 +116,22 @@
   height: 6px;
   border-radius: 50%;
 }
-.ds-vector-palette-label {
+.ds-sticker-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 112px), 1fr));
+  gap: var(--ds-panel-gap, 8px);
+}
+.ds-sticker-card .ds-artwork-image > svg {
   display: block;
-  color: var(--ds-muted);
-  font-size: 0.73rem;
+  width: 100%;
+  height: 100%;
+}
+.ds-page .ds-sticker-card .ds-artwork > .ds-library-artwork-name {
+  inline-size: 100%;
+}
+.ds-sticker-card .ds-library-preview:focus-visible {
+  outline: 2px solid var(--ds-chrome-focus);
+  outline-offset: -2px;
 }
 .ds-geometry-anchor {
   position: absolute;
@@ -227,20 +240,217 @@
   color: var(--ds-text);
 }
 @media (hover: hover) {
-  .ds-vector-card:hover,
-  .ds-vector-preview:hover {
+  .ds-vector-grid .ds-vector-card:hover,
+  .ds-vector-placement .ds-vector-preview:hover {
     border-color: var(--ds-icon-accent);
     background: var(--ds-hover);
   }
 }
 @media (pointer: coarse), (max-width: 999px) {
   .ds-vector-modes button,
-  .ds-vector-preview,
+  .ds-vector-placement .ds-vector-preview,
   .ds-vector-toggle,
   .ds-vector-range input {
     min-height: 44px;
   }
-  .ds-vector-preview {
+  .ds-vector-placement .ds-vector-preview {
     min-width: 44px;
+  }
+}
+
+.ds-vector-placement {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+  padding: var(--ds-panel-pad, 10px);
+  border: 1px solid var(--ds-chrome-edge);
+  border-radius: 8px;
+  background: linear-gradient(155deg, var(--ds-control), var(--ds-panel-inset) 72%);
+}
+.ds-vector-choice {
+  justify-content: start;
+}
+.ds-vector-choice-sample {
+  display: grid;
+  place-items: center;
+  flex: 0 0 48px;
+  height: 42px;
+  border: 1px solid var(--ds-chrome-edge);
+  border-radius: 6px;
+  background: var(--ds-art);
+}
+.ds-vector-choice-sample svg {
+  width: 76%;
+  height: 76%;
+}
+.ds-vector-browse {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-inline-start: auto;
+  min-height: var(--ds-panel-control, 34px);
+  padding: 3px 4px;
+  color: var(--ds-icon-accent);
+  font: inherit;
+  font-size: var(--onyx-type-caption);
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.ds-vector-browse svg {
+  width: 14px;
+  height: 14px;
+  transform: scaleX(-1);
+}
+.ds-vector-browse:dir(rtl) svg {
+  transform: none;
+}
+.ds-vector-actions {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 6px;
+}
+.ds-vector-actions .ds-vector-preview {
+  border: 1px solid var(--ds-chrome-edge);
+}
+.ds-vector-fixed {
+  color: var(--ds-muted);
+  font-size: var(--onyx-type-caption);
+}
+.ds-sticker-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.ds-sticker-grid .ds-sticker-card {
+  display: grid;
+  align-content: start;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 3px;
+  padding: 4px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--ds-panel-inset);
+}
+.ds-sticker-card .ds-artwork {
+  grid-column: 1/-1;
+}
+.ds-sticker-card .ds-artwork-image {
+  aspect-ratio: 1.65;
+  padding: 8px;
+  background: transparent;
+  border: 0;
+}
+.ds-page .ds-sticker-card .ds-artwork > .ds-library-artwork-name {
+  min-height: 0;
+  padding: 3px 4px 6px;
+  text-align: start;
+  line-height: 1.25;
+}
+.ds-page .ds-sticker-card :is(.ds-library-add, .ds-library-preview) {
+  position: static;
+  inset: auto;
+  margin: 0;
+  width: 100%;
+  min-width: 0;
+  min-height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--ds-chrome-edge);
+  border-radius: 6px;
+  padding: 3px 2px;
+  gap: 2px;
+  background: var(--ds-control);
+  color: var(--ds-text);
+  font-size: 11px;
+}
+.ds-page .ds-sticker-card .ds-library-add {
+  background: var(--ds-selection-fill);
+  border-color: var(--ds-selection-line);
+}
+.ds-page .ds-sticker-card :is(.ds-library-add, .ds-library-preview) svg {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+}
+.ds-sticker-card .ds-vector-palette {
+  inset-block: 4px auto;
+  inset-inline: 3px auto;
+  background: transparent;
+}
+.ds-sticker-card .ds-vector-palette i {
+  width: 10px;
+  height: 10px;
+  border: 1px solid var(--ds-chrome-edge);
+}
+.ds-sticker-ink {
+  display: grid;
+  gap: 5px;
+}
+.ds-sticker-regions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.ds-sticker-regions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid var(--ds-chrome-edge);
+  border-radius: 5px;
+  background: var(--ds-control);
+  color: var(--ds-text);
+  padding: 4px 7px;
+  font: inherit;
+}
+.ds-sticker-regions button[aria-pressed="true"] {
+  border-color: var(--ds-selection-line);
+  background: var(--ds-selected);
+  color: var(--ds-selected-ink);
+}
+.ds-sticker-regions i {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 1px solid var(--ds-chrome-edge);
+}
+@container (max-width: 116px) {
+  .ds-page .ds-sticker-card .ds-library-preview span {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+}
+@media (pointer: coarse), (max-width: 999px) {
+  .ds-mobile-sheet .ds-vector-library {
+    padding-block-start: 2px;
+  }
+  .ds-page .ds-sticker-card :is(.ds-library-add, .ds-library-preview),
+  .ds-vector-browse,
+  .ds-sticker-regions button {
+    min-height: 44px;
+  }
+}
+
+.ds-vector-navigation {
+  display: grid;
+  gap: 5px;
+  align-items: stretch;
+}
+.ds-vector-navigation:has(.ds-type-field) {
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+}
+.ds-vector-navigation .ds-type-field {
+  align-content: stretch;
+}
+.ds-vector-navigation .ds-vector-modes button {
+  padding-inline: 3px;
+}
+@container vector-library (max-width: 330px) {
+  .ds-vector-navigation .ds-vector-modes svg {
+    display: none;
+  }
+}
+@container vector-library (max-width: 230px) {
+  .ds-vector-navigation:has(.ds-type-field) {
+    grid-template-columns: 1fr;
   }
 }

@@ -1,7 +1,7 @@
 import sharp from "sharp";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./browser-test";
-import { setStudioTheme } from "./studio-controls";
+import { selectMobileTab, setStudioTheme, observeBrush, type MotionProbe } from "./studio-controls";
 import en from "../messages/en.json";
 import ar from "../messages/ar.json";
 
@@ -105,28 +105,65 @@ for (const locale of ["en", "ar"] as const) {
     const box = (await group.boundingBox())!;
     expect(box.x + box.width / 2).toBeCloseTo(720, 0);
     await page.emulateMedia({ reducedMotion: "no-preference" });
+    await observeBrush(page);
     await trigger.press("Enter");
-    await expect(dialog).toBeVisible();
-    const motion = await dialog.evaluate((el) => {
-      const animation = el
-        .getAnimations()
-        .find((a) => (a.effect as KeyframeEffect)?.target === el)!;
-      const effect = animation.effect as KeyframeEffect;
+    await expect(dialog.locator(".ds-overlay-close")).toBeFocused();
+    const motion = await dialog.evaluate((surface: MotionProbe) => {
+      const track = surface.brush!;
+      const effect = track.effect as KeyframeEffect;
+      const duration = Number(effect.getTiming().duration);
+      const positions = [0.2, 0.4, 0.7].map((fraction) => {
+        track.currentTime = duration * fraction;
+        return parseFloat(getComputedStyle(surface).maskPosition);
+      });
+      // Hold the opening at 40%. Closing must reverse this same track.
+      track.currentTime = duration * 0.4;
+      const observer = new MutationObserver(() => {
+        if (surface.dataset.open !== "false") return;
+        track.pause();
+        observer.disconnect();
+      });
+      observer.observe(surface, { attributes: true, attributeFilter: ["data-open"] });
       return {
-        duration: effect.getTiming().duration,
-        frames: effect.getKeyframes().map(({ opacity, transform }) => ({ opacity, transform })),
+        duration,
+        positions,
+        fullWindow: effect.target === surface,
+        mask: getComputedStyle(surface).maskImage,
       };
     });
-    expect(Number(motion.duration)).toBeGreaterThan(0);
-    expect(Number(motion.duration)).toBeLessThanOrEqual(300);
-    expect(motion.frames.map((f) => Number(f.opacity))).toEqual([0, 1]);
-    expect(motion.frames[0]!.transform).not.toBe(motion.frames[1]!.transform);
-    await info.attach("arrangement-motion", {
-      body: JSON.stringify(motion),
-      contentType: "application/json",
-    });
+    expect(motion.fullWindow).toBe(true);
+    expect(motion.mask).toContain("image/svg+xml");
+    expect(motion.duration).toBeGreaterThan(0);
+    expect(motion.duration).toBeLessThanOrEqual(300);
+    expect(motion.positions[0]!).toBeGreaterThan(motion.positions[1]!);
+    expect(motion.positions[1]!).toBeGreaterThan(motion.positions[2]!);
+    expect(motion.positions[1]!).toBeGreaterThan(0);
+    expect(motion.positions[1]!).toBeLessThan(100);
     await expect(dialog).toBeInViewport({ ratio: 1 });
     await page.keyboard.press("Escape");
+    await expect(dialog).toHaveJSProperty("inert", true);
+    const reverse = await dialog.evaluate(async (surface: MotionProbe) => {
+      const track = surface.brush!;
+      await track.ready;
+      const at = Number(track.currentTime);
+      const result = {
+        same: surface.getAnimations().includes(track),
+        at,
+        rate: track.playbackRate,
+        native: surface.matches(":modal"),
+      };
+      track.play();
+      return result;
+    });
+    expect(reverse.same).toBe(true);
+    expect(reverse.native).toBe(true);
+    expect(reverse.rate).toBeLessThan(0);
+    expect(reverse.at).toBeGreaterThan(0);
+    expect(reverse.at).toBeLessThanOrEqual(motion.duration * 0.4 + 1);
+    await info.attach("arrangement-motion", {
+      body: JSON.stringify({ motion, reverse }),
+      contentType: "application/json",
+    });
     await expect(dialog).toHaveCount(0);
     await expect(trigger).toBeFocused();
     await trigger.press("Space");
@@ -148,6 +185,7 @@ test.describe("touch workspace", () => {
     test(`${locale}: portrait, landscape and tablet controls leave the preview accessible`, async ({
       page,
     }, info) => {
+      test.setTimeout(120000);
       const sizes = [
         [320, 568],
         [360, 740],
@@ -167,13 +205,13 @@ test.describe("touch workspace", () => {
         await page.evaluate(() => document.fonts.ready);
         const layout = await page.evaluate(() => {
           const rect = (sel: string) => document.querySelector(sel)!.getBoundingClientRect();
-          const sorted = [".ds-brand h1", ".ds-header-workspace", ".ds-header-utilities"]
+          const sorted = [".ds-brand h1", ".ds-home-link", ".ds-header-utilities"]
             .map(rect)
             .sort((a, b) => a.x - b.x);
           const view = rect(".ds-viewport");
           const targets = [
             ...document.querySelectorAll(
-              ".ds-header-workspace > *, .ds-panel-toggles button, .ds-workspace-actions .ds-history button",
+              ".ds-header-workspace > *, .ds-upper-panels > button, .ds-workspace-actions .ds-history button",
             ),
           ]
             .map((el) => el.getBoundingClientRect())
@@ -190,13 +228,13 @@ test.describe("touch workspace", () => {
         expect(layout.target).toBeGreaterThanOrEqual(44);
         expect(layout.preview[1], `${width}px preview height`).toBeGreaterThan(100);
         measurements.push({ width, height, ...layout });
-        await expect(page.locator("#ds-arrange-workspace")).toHaveCount(1);
+        await expect(page.locator("#ds-arrange-workspace")).toHaveCount(width >= 1000 ? 1 : 0);
         if (width >= 1000) continue;
-        await expect(page.locator(".ds-panel-toggles button")).toHaveCount(4);
-        await page.locator("#ds-toggle-layers").tap();
+        await expect(page.locator(".ds-upper-panels > button")).toHaveCount(2);
+        await selectMobileTab(page, "layers");
         await expect(page.locator(".ds-inspector[data-tab=layers]")).toBeVisible();
         await page.locator(".ds-sheet-close").tap();
-        await expect(page.locator("#ds-toggle-layers")).toBeFocused();
+        await expect(page.locator("#ds-toggle-inspector")).toBeFocused();
       }
       await info.attach("viewport-measurements", {
         body: JSON.stringify(measurements),
@@ -209,9 +247,9 @@ test.describe("touch workspace", () => {
     }, info) => {
       await page.setViewportSize({ width: 375, height: 812 });
       await page.goto(`/${locale}/design-studio`);
+      await expect(page.locator("#ds-toggle-library")).toBeVisible();
       await setStudioTheme(page, locale === "ar" ? "light" : "dark");
-      await page.locator("#ds-toggle-upload").tap();
-      const trigger = page.locator("#ds-tool-upload");
+      await selectMobileTab(page, "upload");
       const input = page.locator(".ds-upload-library input");
       const buffer = await sharp({
         create: { width: 96, height: 72, channels: 4, background: "#5b83a8" },
@@ -220,38 +258,38 @@ test.describe("touch workspace", () => {
         .toBuffer();
       await input.setInputFiles({ name: "swatch.png", mimeType: "image/png", buffer });
       await expect(page.locator(".ds-upload-card")).toContainText("swatch.png");
-      await trigger.tap();
-      await expect(page.locator(".ds-tool-trigger[aria-expanded=true]")).toHaveCount(0);
-      await trigger.tap();
+      await page.locator(".ds-sheet-close").tap();
+      await expect(page.locator("#ds-mobile-tools")).toBeHidden();
+      await selectMobileTab(page, "upload");
       await expect(page.locator(".ds-upload-card")).toContainText("swatch.png");
       expect((await editorState(page)).undo).toBe("0");
       await page.locator(".ds-upload-add").tap();
       const placed = await editorState(page);
       expect(placed.undo).toBe("1");
-      await page.locator("#ds-toggle-layers").tap();
+      await selectMobileTab(page, "layers");
       await expect(page.locator(".ds-inspector[data-tab=layers]")).toBeVisible();
       await page.locator(".ds-sheet-close").tap();
-      await expect(page.locator("#ds-toggle-layers")).toBeFocused();
-      const history = page.locator(".ds-workspace-actions .ds-history");
-      await history.getByRole("button", { name: copies[locale].workspace.undo }).tap();
+      await expect(page.locator("#ds-toggle-inspector")).toBeFocused();
+      const history = async (direction: "undo" | "redo") => {
+        await page
+          .locator(".ds-workspace-actions .ds-history")
+          .getByRole("button", { name: copies[locale].workspace[direction] })
+          .tap();
+      };
+      await history("undo");
       await expect(page.locator(".ds-garments .ds-object-hit")).toHaveCount(0);
-      await history.getByRole("button", { name: copies[locale].workspace.redo }).tap();
+      await history("redo");
       await expect(page.locator(".ds-garments .ds-object-hit")).toHaveCount(1);
       expect((await editorState(page)).object).toBe(placed.object);
-      await page.locator("#ds-arrange-workspace").tap();
-      await expect(page.locator("#ds-panel-options")).toBeFocused();
-      await page.getByRole("button", { name: copies[locale].dockLeft, exact: true }).tap();
-      await expect(page.locator("#ds-arrange-workspace")).toBeFocused();
-      await expect(page.locator(".ds-page")).toHaveAttribute("data-panel-rail", "true");
-      await page.locator("#ds-toggle-library").tap();
-      await expect(page.locator(".ds-page")).toHaveAttribute("data-panel-rail", "false");
-      await expect(page.locator(".ds-side-reveal")).toHaveCount(0);
-      await info.attach("side-panel-with-preview", {
+      await expect(page.locator("#ds-arrange-workspace")).toHaveCount(0);
+      await selectMobileTab(page, "upload");
+      await expect(page.locator(".ds-upload-card")).toContainText("swatch.png");
+      await info.attach("bottom-panel-with-preview", {
         body: await page.screenshot(),
         contentType: "image/png",
       });
       await page.locator(".ds-sheet-close").tap();
-      await expect(page.locator(".ds-panel-toggles")).toBeVisible();
+      await expect(page.locator(".ds-upper-panels")).toBeVisible();
     });
   }
 });

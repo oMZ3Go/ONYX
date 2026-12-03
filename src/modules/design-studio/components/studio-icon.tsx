@@ -3,6 +3,8 @@ import type { SVGProps } from "react";
 // The highlighted square is the selected layer. The third plane denotes the end of the stack.
 const pair = "M15 9V3H3v12h6M9 9h12v12H9Z";
 const stack = "M12 6V2H2v10h4M16 10V6H6v10h4M10 10h12v12H10Z";
+const hoodie =
+  "M8 5.7C8 3.2 9.6 2 12 2s4 1.2 4 3.7l3 1.9 3.2 8-2.9 1.2-2.8-5.4v10h-9v-10l-2.8 5.4-2.9-1.2 3.2-8Z";
 const highlightedPlanes = {
   forward: "M9 9h12v12H9Z",
   backward: "M3 3h12v6H9v6H3Z",
@@ -11,8 +13,13 @@ const highlightedPlanes = {
 };
 
 const paths = {
-  garmentOutline:
-    "M8 6c0-5 8-5 8 0l3 2 3 8-3 1-2-5v9H7v-9l-2 5-3-1 3-8 3-2Zm0 0c1.2.6 2.6.9 4 .9s2.8-.3 4-.9",
+  fill: "m9 3 8 8-7 7-8-8 7-7Zm-5.5 8h12M16 19c0-1.6 2-4 2-4s2 2.4 2 4a2 2 0 0 1-4 0Z",
+  stroke: "m4 16 11-11 4 4L8 20H4v-4Zm9-9 4 4M13 20h8",
+  shadow: "M3 3h12v12H3zM18 7h3v14H7v-3",
+  rotation: "M5 10a7 7 0 1 1 2 7M5 5v5h5",
+  eyedropper: "m14 4 2 2 2-2a2 2 0 0 1 3 3l-2 2 1 1-2 2-2-2-8 8-4 1 1-4 8-8-1-1Z",
+  garmentOutline: hoodie,
+  more: "M4 12h.1M12 12h.1M20 12h.1",
   workspaceTools: "M4 7h6m4 0h6M4 17h10m4 0h2M10 4v6m6 4v6",
   typeText: "M3 6V4h14v2m-7-2v16m-4 0h8m1-9h7m-3.5 0v9",
   editText: "M3 5h10M8 5v14M5 19h5m3-5 7-7 2 2-7 7-3 1Z",
@@ -22,6 +29,7 @@ const paths = {
   selectPointer: "M5 3 20 12.5l-7 1.1 3.2 6.1-3.1 1.5-3.2-6.1-3.7 4.1Z",
   magnet: "M4 4h5v9a3 3 0 0 0 6 0V4h5v9a8 8 0 0 1-16 0ZM4 8h5m6 0h5",
   panelUp: "M12 19V5m-6 6 6-6 6 6",
+  panelPin: "M8 3h8l-1 7 3 4v1H6v-1l3-4-1-7Zm4 12v7",
   panelDown: "M12 5v14m-6-6 6 6 6-6",
   flipX: "M12 2v3m0 3v3m0 3v3m0 3v2M3 18l6-11v11H3Zm18 0L15 7v11h6Z",
   flipY: "M2 12h3m3 0h3m3 0h3m3 0h2M6 3l11 6H6V3Zm0 18 11-6H6v6Z",
@@ -48,32 +56,28 @@ const paths = {
   delete: "M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7",
   lock: "M5 10h14v11H5V10Zm3 0V6a4 4 0 0 1 8 0v4M12 14v3",
   unlock: "M5 10h14v11H5V10Zm3 0V6a4 4 0 0 1 8 0M12 14v3",
-  clip: "m8 3-6 4 3 5 3-2v11h8V10l3 2 3-5-6-4M8 3l4 4 4-4M10 13l2 2 4-4",
+  clip: `${hoodie}M9.5 13.5l1.75 1.75 3.5-3.5`,
   sun: "M12 8a4 4 0 1 1 0 8 4 4 0 0 1 0-8ZM12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5",
   moon: "M20 15.5A9 9 0 0 1 8.5 4a9 9 0 1 0 11.5 11.5Z",
-  front:
-    "M8 6c0-5.2 8-5.2 8 0l3 2 3 8-3 1-2-5v9H7v-9l-2 5-3-1 3-8 3-2Zm1-1 3 3 3-3m-4 4v3m2-3v3m-3 3h4l1.5 3h-7L10 15Z",
-  back: "M8 6c0-5.2 8-5.2 8 0l3 2 3 8-3 1-2-5v9H7v-9l-2 5-3-1 3-8 3-2Zm0 0c0 3 1.5 5 4 6 2.5-1 4-3 4-6m-7 13h6",
-  both: "M5 9c0-3.8 5.5-3.8 5.5 0l2.2 1.4 2 5.3-2.1.8-1.3-3v7h-7v-7l-1.4 3-2-.8 2.1-5.3L5 9Zm.5 0L8 11l2-2m2.2-3.4c.2-3.5 5.6-3.5 5.9 0l2.3 1.6 2.6 6.3-2 .8-1.6-3.8v7.8h-3.6M13 6c.2 2.2 1.4 3.6 2.8 4.1 1.5-.6 2.6-2 2.7-4.1",
-  width: "M3 6v12M21 6v12M4 12h16M7 9l-3 3 3 3m10-6 3 3-3 3",
-  pin: "m8 3 8 0-1 7 4 4v2H5v-2l4-4-1-7Zm4 13v6",
+  front: `${hoodie}M8.8 5.8 12 8.1l3.2-2.3M9 17.6l1.4-3h3.2l1.4 3`,
+  back: `${hoodie}M8 5.7c.2 3.6 1.6 5.4 4 6.5 2.4-1.1 3.8-2.9 4-6.5`,
+  both: "M5.8 10c0-3.6 5.4-3.6 5.4 0l2 1.2 2.3 5.5-2 .8-1.6-3.4v7H5.1v-7l-1.5 3.4-2-.8 2.3-5.5ZM6.4 10l2.1 1.7 2.1-1.7M11.5 5.6c0-4.1 6-4.1 6 0l2.6 1.6 2.4 6.5-2.2.9-1.9-4v7.3h-2M12 5.7c.3 1.7 1.2 3 2.5 3.7 1.6-.7 2.5-2.1 2.8-3.7",
   compact: "M4 9h16v11H4V9Zm0 0V4h16v5M8 15h8",
   panel: "M4 4h16v16H4V4Zm0 7h16",
   expand: "M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5",
-  dockTop: "M4 4h16v16H4V4Zm0 5h16m-8 9v-6m-3 3 3-3 3 3",
-  dockBottom: "M4 4h16v16H4V4Zm0 11h16M12 6v6m-3-3 3 3 3-3",
   dockLeft: "M4 4h16v16H4V4Zm5 0v16m9-8h-6m3-3-3 3 3 3",
   dockRight: "M4 4h16v16H4V4Zm11 0v16M6 12h6m-3-3 3 3-3 3",
   reset: "M4 10a8 8 0 1 1 0 5M4 4v6h6",
-  hand: "M8 13V5a2 2 0 0 1 4 0v7-9a2 2 0 0 1 4 0v9-6a2 2 0 0 1 4 0v9c0 4-2 7-6 7h-2c-2 0-4-2-5-4l-4-5a2 2 0 0 1 3-3l2 3Z",
+  hand: "M7.5 13V6.5a1.5 1.5 0 0 1 3 0v4.75-7a1.5 1.5 0 1 1 3 0v7-5a1.5 1.5 0 0 1 3 0v5-3a1.5 1.5 0 0 1 3 0v6a7 7 0 0 1-13 3.6l-3-4.7a1.7 1.7 0 0 1 2.6-2.1Z",
   move: "M12 2v20M2 12h20M8 6l4-4 4 4M8 18l4 4 4-4M6 8l-4 4 4 4m12-8 4 4-4 4",
   resize: "M12 3v18M8 7l4-4 4 4M8 17l4 4 4-4",
-  undo: "M9 4 4 9l5 5M4 9h10a6 6 0 0 1 0 12h-3",
-  redo: "m15 4 5 5-5 5m5-5H10a6 6 0 0 0 0 12h3",
+  undo: "M8.5 4.5 3 10l5.5 5.5M3 10h10.5c4.2 0 6.5 2.1 6.5 5.2S17.8 20 14.2 20H12",
+  redo: "m15.5 4.5 5.5 5.5-5.5 5.5M21 10H10.5C6.3 10 4 12.1 4 15.2S6.2 20 9.8 20H12",
   minus: "M5 12h14",
   plus: "M5 12h14M12 5v14",
   fit: "M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5",
   fullscreen: "M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6M3 3l6 6m6 6 6 6M21 3l-6 6M9 15l-6 6",
+  exitFullscreen: "M9 3v6H3m12-6v6h6M3 15h6v6m12-6h-6v6M3 3l6 6m6 6 6 6M21 3l-6 6M9 15l-6 6",
   upload: "M12 16V3m-5 5 5-5 5 5M4 15v6h16v-6",
   cloud: "M7 18H5a4 4 0 0 1-.7-7.94A7 7 0 0 1 18 9a4.5 4.5 0 0 1 1 8.9M12 21V11m-4 4 4-4 4 4",
   folder: "M3 7V4h6l3 3h9v14H3V7Zm0 3h18",
@@ -97,7 +101,7 @@ export function StudioIcon({
       height="22"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.5"
+      strokeWidth={name === "more" ? 3.5 : 1.5}
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"

@@ -3,7 +3,7 @@ import sharp from "sharp";
 import { expect, test, type Page } from "./browser-test";
 import en from "../messages/en.json";
 import ar from "../messages/ar.json";
-import { setStudioTheme } from "./studio-controls";
+import { selectMobileTab, setStudioTheme } from "./studio-controls";
 import { desktopLayoutKey } from "../src/modules/design-studio/desktop-layout";
 import { panelPreferenceKey } from "../src/modules/design-studio/panel-layout";
 
@@ -134,15 +134,11 @@ for (const locale of ["en", "ar"] as const) {
     await expect.poll(() => panels(page, "left")).toEqual(["layers", "properties"]);
     await expect(left).toHaveAttribute("aria-valuenow", "346");
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.locator("#ds-toggle-inspector").click();
+    await selectMobileTab(page, "properties");
     await expect(page.locator("#ds-mobile-tools")).toBeVisible();
-    await expect(page.locator(".ds-page")).toHaveAttribute("data-panel-dock", "floating");
-    await expect(page.locator(".ds-arrange-trigger")).toHaveCount(1);
-    await expect(page.locator(".ds-arrange-trigger")).toHaveAttribute(
-      "aria-controls",
-      "ds-panel-options",
-    );
-    await expect(page.locator(".ds-inspector .ds-property-tabs")).toBeVisible();
+    await expect(page.locator(".ds-page")).toHaveAttribute("data-panel-dock", "bottom");
+    await expect(page.locator(".ds-arrange-trigger")).toHaveCount(0);
+    await expect(page.locator("#ds-inspector-panel .ds-garment-settings")).toBeVisible();
     expect(await store(page, panelPreferenceKey)).toBe(legacy);
     await page.setViewportSize({ width: 1440, height: 900 });
     await expect.poll(() => panels(page, "right")).toEqual(["library"]);
@@ -300,7 +296,7 @@ test("a failed storage write keeps the current layout usable and another tab can
   await other.close();
 });
 
-test("selected artwork keeps its exposed pixels under a pinned floating tablet inspector", async ({
+test("selected artwork keeps its exposed pixels above the migrated bottom tablet inspector", async ({
   page,
 }) => {
   await page.addInitScript(
@@ -320,35 +316,29 @@ test("selected artwork keeps its exposed pixels under a pinned floating tablet i
   await page.goto("/en/design-studio");
   await setStudioTheme(page, "dark");
   await page.locator(".ds-library-add").first().click();
+  await expect(page.locator(".ds-garments .ds-object-hit")).toHaveCount(1);
   const project = await documentState(page);
   await page.setViewportSize({ width: 820, height: 1000 });
-  await page.locator("#ds-toggle-inspector").click();
+  await selectMobileTab(page, "properties");
   const panel = page.locator("#ds-mobile-tools");
   await expect(panel).toBeVisible();
-  const pin = page.locator(".ds-sheet-pin");
-  if ((await pin.getAttribute("aria-pressed")) !== "true") await pin.click();
-  await expect(panel).toHaveAttribute("data-pinned", "true");
   await settle(page);
-  const obj = (await page.locator(".ds-garments .ds-object-hit").boundingBox())!,
-    box = (await panel.boundingBox())!,
-    viewport = page.locator(".ds-viewport");
-  const dx = box.x - (obj.x + obj.width / 2);
-  await page.locator(".ds-hand").click();
-  await page.mouse.move(150, obj.y + obj.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(150 + dx, obj.y + obj.height / 2, { steps: 6 });
-  await page.mouse.up();
-  await expect
-    .poll(async () => Number(await viewport.getAttribute("data-pan-x")))
-    .toBeCloseTo(dx, 0);
+  const object = (await page.locator(".ds-garments .ds-object-hit").boundingBox())!;
+  const box = (await panel.boundingBox())!;
+  const viewport = page.locator(".ds-viewport");
+  expect(box.y).toBeGreaterThanOrEqual(object.y + object.height);
   const crop = {
-    x: Math.floor(box.x - 23),
-    y: Math.ceil(obj.y),
-    width: 22,
-    height: Math.floor(obj.height),
+    x: Math.ceil(object.x),
+    y: Math.ceil(object.y),
+    width: Math.floor(object.width) - 1,
+    height: Math.floor(object.height) - 1,
   };
   for (const clipped of [true, false]) {
-    if (!clipped) await page.locator(".ds-clip-toggle").click();
+    if (!clipped) {
+      await page.locator("#ds-tools-menu").click();
+      await page.locator("#ds-tools-menu-menu [data-item=clip]").click();
+      await page.keyboard.press("Escape");
+    }
     await settle(page);
     const { data, info } = await sharp(await page.screenshot({ clip: crop, scale: "css" }))
       .raw()
@@ -360,13 +350,12 @@ test("selected artwork keeps its exposed pixels under a pinned floating tablet i
     expect(
       await panel.evaluate(
         (el, point) => el.contains(document.elementFromPoint(point.x, point.y)),
-        { x: box.x + 10, y: obj.y + obj.height / 2 },
+        { x: box.x + box.width / 2, y: box.y + 20 },
       ),
     ).toBe(true);
   }
   await page.locator(".ds-sheet-close").click();
   await expect(panel).toBeHidden();
-  await page.locator(".ds-hand").click();
   await page.locator(".ds-fit").click();
   await expect(viewport).toHaveAttribute("data-pan-x", "0");
   expect(await documentState(page)).toEqual(project);
@@ -455,6 +444,24 @@ for (const paint of ["compact", "expanded"] as const)
       }
       await page.mouse.up();
       await expect(handle).toHaveAttribute("aria-valuenow", "348");
+      await expect(page.locator(".ds-page")).toHaveAttribute("data-resizing", "false");
+      // Releasing the column publishes its final fit through ResizeObserver.
+      // The compact renderer then commits its backing density on a later frame.
+      await expect
+        .poll(async () => {
+          const result = await monitor.evaluate((report) => report());
+          return before.garmentWidth - result.garmentWidth;
+        })
+        .toBeCloseTo(28, 0);
+      await expect
+        .poll(async () => {
+          const result = await monitor.evaluate((report) => report());
+          return Math.max(
+            Math.abs(result.width - result.cssWidth),
+            Math.abs(result.height - result.cssHeight),
+          );
+        })
+        .toBeLessThan(1.1);
       await settle(page);
       const after = await monitor.evaluate((report) => report());
       const file = `${root}/panel-resize-${paint}.json`;

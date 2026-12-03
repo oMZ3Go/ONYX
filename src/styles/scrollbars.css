@@ -1,0 +1,52 @@
+﻿@property --onyx-scroll-thumb {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: transparent;
+}
+
+:root {
+  --onyx-scroll-ink: #718e9f;
+}
+.ds-page {
+  --onyx-scroll-ink: color-mix(in srgb, var(--ds-muted) 72%, var(--ds-line));
+}
+@media (forced-colors: none) {
+  * {
+    --onyx-scroll-paint: var(--onyx-scroll-thumb);
+    scrollbar-width: thin;
+    scrollbar-color: var(--onyx-scroll-thumb) transparent;
+  }
+  [data-scroll-activity="scrolling"] {
+    --onyx-scroll-thumb: var(--onyx-scroll-ink);
+  }
+
+  /* Modern Chromium draws native arrow buttons even at scrollbar-width: thin.
+     Use its track parts only for a measured, space-reserving scrollbar. */
+  @supports selector(::-webkit-scrollbar) {
+    html[data-scroll-gutter],
+    html[data-scroll-gutter] * {
+      scrollbar-width: auto;
+      scrollbar-color: auto;
+    }
+    html[data-scroll-gutter]::-webkit-scrollbar,
+    html[data-scroll-gutter] ::-webkit-scrollbar {
+      width: var(--onyx-scroll-gutter);
+      height: var(--onyx-scroll-gutter);
+    }
+    ::-webkit-scrollbar-track,
+    ::-webkit-scrollbar-corner {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: var(--onyx-scroll-paint);
+      border: 2px solid transparent;
+      background-clip: padding-box;
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-button {
+      display: none;
+      width: 0;
+      height: 0;
+    }
+  }
+}

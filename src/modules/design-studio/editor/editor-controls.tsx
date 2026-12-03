@@ -324,7 +324,7 @@ export function TransformControls({
           </fieldset>
           <fieldset className="ds-element-group">
             <legend>
-              <StudioIcon name="reset" />
+              <StudioIcon name="rotation" />
               {labels.rotation}
             </legend>
             <div className="ds-element-rotation">

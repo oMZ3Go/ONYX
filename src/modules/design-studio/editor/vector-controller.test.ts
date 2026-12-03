@@ -17,6 +17,26 @@ function fresh() {
   );
 }
 describe("canonical sticker and shape commands", () => {
+  it("places configured vector ink in one transaction and rejects invalid or fixed color overrides", () => {
+    const c = fresh();
+    const color = "#264d72";
+    const line = c.addShape("back", "line", { ink: color });
+    expect(line.fill).toBeNull();
+    expect(line.stroke).toMatchObject({ color, width: 12 });
+    const frame = c.addShape("back", "rounded-rectangle", { ink: color, outline: true });
+    expect(frame.fill).toBeNull();
+    expect(frame.stroke?.color).toBe(color);
+    expect(frame.geometry).toEqual({ type: "rounded-rectangle", radius: 16 });
+    const colors = [color, "#bc7822"];
+    const sticker = c.addSticker("front", "afterburn", colors);
+    colors[0] = "#ffff00";
+    expect(sticker.colors[0]).toBe(color);
+    expect(c.getSnapshot().undoCount).toBe(3);
+    expect(() => c.addSticker("back", "night-shift", [color])).toThrow();
+    expect(() => c.addShape("back", "star", { ink: "invalid" })).toThrow();
+    expect(c.getSnapshot().undoCount).toBe(3);
+    expect(c.getSnapshot().project.sides.back.layerOrder).toEqual([line.id, frame.id]);
+  });
   it("owns a direct corner edit through cancel, stale release, undo and layer protection", () => {
     const c = fresh(),
       a = c.addShape("front", "rectangle"),

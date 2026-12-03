@@ -282,7 +282,10 @@ export function TextInspector({
       )}
       {numeric("layoutWidth", labels.boxWidth)}
       <details className="ds-type-details">
-        <summary>{labels.appearance}</summary>
+        <summary>
+          <StudioIcon className="ds-label-icon" name="fill" />
+          {labels.appearance}
+        </summary>
         <div className="ds-type-section">
           <Ink
             label={labels.ink}
@@ -303,6 +306,7 @@ export function TextInspector({
                 update({ stroke: e.target.checked ? { color: "#102e40", width: 2 } : null })
               }
             />{" "}
+            <StudioIcon className="ds-label-icon" name="stroke" />
             {labels.stroke}
           </label>
           {s.stroke && (
@@ -329,6 +333,7 @@ export function TextInspector({
               checked={!!s.shadow}
               onChange={(e) => update({ shadow: e.target.checked ? blankShadow : null })}
             />{" "}
+            <StudioIcon className="ds-label-icon" name="shadow" />
             {labels.shadow}
           </label>
           {s.shadow && (

@@ -5,12 +5,7 @@ import {
   parsePanelPreferences,
   panelWidths,
   sheetSizes,
-  nearestSheetSize,
-  floatingPanel,
   inspectorSplit,
-  mobileDock,
-  mobilePanelWidth,
-  sideSheetSizes,
 } from "./panel-layout";
 const g = {
   width: 400,
@@ -53,65 +48,28 @@ describe("viewport camera", () => {
   });
 });
 describe("independent panel preferences", () => {
-  it("migrates older panel preferences and validates all five docks and mobile widths", () => {
-    expect(parsePanelPreferences('{"dock":"floating"}').mobileWidth).toBe(320);
-    for (const dock of ["top", "bottom", "left", "right", "floating"] as const)
-      expect(parsePanelPreferences(JSON.stringify({ dock, mobileWidth: 999 }))).toMatchObject({
+  it.each(["top", "bottom", "left", "right", "floating", "unknown"])(
+    "migrates %s to the bottom without changing stored desktop dimensions or valid sheet sizes",
+    (dock) => {
+      const legacy = {
         dock,
-        mobileWidth: 440,
+        size: "medium",
+        library: 390,
+        inspector: 310,
+        split: 0.4,
+        mobileWidth: 400,
+        floatX: 0.7,
+        floatY: 0.2,
+      };
+      expect(parsePanelPreferences(JSON.stringify(legacy))).toEqual({
+        dock: "bottom",
+        size: "medium",
+        library: 390,
+        inspector: 310,
+        split: 0.4,
       });
-    expect(parsePanelPreferences('{"mobileWidth":-50}').mobileWidth).toBe(284);
-    expect(parsePanelPreferences('{"mobileWidth":null}').mobileWidth).toBe(320);
-  });
-  it("adapts short landscape docks without overwriting the saved portrait choice", () => {
-    expect(mobileDock("bottom", 844, 390)).toBe("right");
-    expect(mobileDock("top", 844, 390)).toBe("left");
-    for (const dock of ["top", "bottom", "left", "right", "floating"] as const) {
-      expect(mobileDock(dock, 390, 844)).toBe(dock);
-      expect(mobileDock(dock, 768, 1024)).toBe(dock);
-    }
-  });
-  it("bounds mobile widths, reserves a usable adjacent preview and recovers after rotation", () => {
-    for (const width of [304, 374, 752, 828])
-      for (const requested of [284, 320, 440]) {
-        const beside = width >= 684;
-        const result = mobilePanelWidth(width, requested, beside);
-        expect(result.value).toBeGreaterThanOrEqual(284);
-        expect(result.value).toBeLessThanOrEqual(width - (beside ? 308 : 0));
-        expect(mobilePanelWidth(828, requested, true).value).toBe(requested);
-      }
-    for (const height of [220, 440, 850]) {
-      const sizes = sideSheetSizes(height);
-      expect(sizes.compact).toBeLessThan(sizes.medium);
-      expect(sizes.medium).toBeLessThan(sizes.expanded);
-      expect(sizes.expanded).toBe(height);
-    }
-  });
-  it("keeps floating panels reachable after rotation and clamps saved positions", () => {
-    const narrow = floatingPanel(270, 340, 148, 1, 0);
-    expect(narrow.width).toBe(266);
-    expect(narrow.left).toBe(2);
-    expect(narrow.left + narrow.width).toBe(268);
-    for (const [w, h] of [
-      [320, 420],
-      [844, 220],
-      [768, 850],
-    ]) {
-      for (const x of [-5, 0.5, 10])
-        for (const y of [-5, 0.5, 10]) {
-          const p = floatingPanel(w!, h!, 400, x, y);
-          expect(p.left).toBeGreaterThanOrEqual(8);
-          expect(p.top).toBeGreaterThanOrEqual(8);
-          expect(p.left + p.width).toBeLessThanOrEqual(w! - 8);
-          expect(p.top + p.height).toBeLessThanOrEqual(h! - 8);
-        }
-    }
-    expect(parsePanelPreferences('{"floatX":9,"floatY":-2,"split":100}')).toMatchObject({
-      floatX: 1,
-      floatY: 0,
-      split: 1,
-    });
-  });
+    },
+  );
   it("redistributes inspector space without sacrificing either section on short screens", () => {
     for (const height of [180, 300, 700])
       for (const ratio of [0, 0.2, 0.55, 0.9, 1]) {
@@ -149,8 +107,7 @@ describe("independent panel preferences", () => {
       expect(sizes.compact).toBeLessThanOrEqual(sizes.medium);
       expect(sizes.medium).toBeLessThanOrEqual(sizes.expanded);
       expect(sizes.expanded).toBeLessThanOrEqual(available! * 0.62);
-      expect(nearestSheetSize(-100, sizes)).toBe("compact");
-      expect(nearestSheetSize(9999, sizes)).toBe("expanded");
+      expect(available! - sizes.expanded).toBeGreaterThanOrEqual(124);
     }
   });
 });

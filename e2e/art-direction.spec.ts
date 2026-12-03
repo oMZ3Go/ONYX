@@ -101,20 +101,35 @@ for (const locale of ["en", "ar"]) {
       await page.mouse.move(box.x + 80, box.y + 90);
       await page.mouse.move(box.x + 520, box.y + 150, { steps: 16 });
     };
-    for (let i = 0; i < 3; i++) {
-      await move();
-      await expect
-        .poll(() => dots.first().evaluate((el) => Number(getComputedStyle(el).opacity)))
-        .toBeGreaterThan(0);
-      expect(
-        await dots.evaluateAll(
-          (els) => new Set(els.map((el) => getComputedStyle(el).transform)).size,
+    const moveWithTrail = async () => {
+      // Observe during movement. The entire trail can fade between a mouse
+      // command returning to the test runner and a subsequent geometry read.
+      const [frame] = await Promise.all([
+        page.waitForFunction(
+          () => {
+            const styles = Array.from(
+              document.querySelectorAll("#categories .category-dots i"),
+              (dot) => getComputedStyle(dot),
+            );
+            return (
+              styles.length === 4 &&
+              styles.every((style) => Number(style.opacity) > 0) &&
+              new Set(styles.map((style) => style.transform)).size > 1
+            );
+          },
+          undefined,
+          { polling: "raf", timeout: 7000 },
         ),
-      ).toBeGreaterThan(1);
+        move(),
+      ]);
+      await frame.dispose();
+    };
+    for (let i = 0; i < 3; i++) {
+      await moveWithTrail();
       await page.mouse.move(2, 110);
       await expect(dots.first()).toHaveCSS("opacity", "0");
     }
-    await move();
+    await moveWithTrail();
     await expect(dots.first()).toHaveCSS("opacity", "0");
     const settled = await dots.evaluateAll((els) => els.map((el) => el.getAttribute("style")));
     await page.waitForTimeout(100);
@@ -125,7 +140,7 @@ for (const locale of ["en", "ar"]) {
     await expect(section).toHaveCSS("cursor", "auto");
     await expect(section.locator("a").first()).toHaveCSS("cursor", "pointer");
     await expect(page.locator(".category-dots")).toHaveAttribute("aria-hidden", "true");
-    await move();
+    await moveWithTrail();
     await page.locator(".motion-toggle").evaluate((el) => (el as HTMLButtonElement).click());
     await expect(dots.first()).toHaveCSS("opacity", "0");
     await move();
@@ -195,7 +210,7 @@ test("touch never activates the magnet or category dots and still scrolls the sh
     await expect(page.locator(".category-dots i").first()).toHaveCSS("opacity", "0");
     await page.locator(".mobile-navigation summary").tap();
     const menu = page.locator("#mobile-menu");
-    await expect(menu).toHaveCSS("scrollbar-width", "none");
+    await expect(menu).toHaveCSS("scrollbar-width", "thin");
     await expect
       .poll(() => menu.evaluate((el) => el.getAnimations({ subtree: true }).length))
       .toBe(0);

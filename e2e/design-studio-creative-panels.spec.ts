@@ -1,3 +1,4 @@
+import { selectMobileTab } from "./studio-controls";
 import { expect, test } from "./browser-test";
 import sharp from "sharp";
 import en from "../messages/en.json";
@@ -34,7 +35,7 @@ for (const locale of ["en", "ar"] as const) {
       ).toContain("ONYX Studio reem-kufi");
       await face.click();
       await expect(face).toHaveAttribute("aria-pressed", "true");
-      await expect(library.locator(".ds-font-specimen")).toHaveText(draft);
+      await expect(library.locator(".ds-draft-specimen")).toHaveValue(draft);
       await expect(root).toHaveAttribute("data-undo-count", "0");
       await library.locator(".ds-text-add").click();
       const properties = page.locator(".ds-text-inspector");
@@ -78,6 +79,7 @@ for (const locale of ["en", "ar"] as const) {
       await expect(inspected).toContainText("studio-proof.png");
       await page.locator("#ds-tool-shapes").click();
       const library = page.locator(".ds-vector-library:visible");
+      await library.getByRole("button", { name: copy.vectors.stickers, exact: true }).click();
       await library.locator(".ds-vector-card").first().click();
       await expect(inspected).toHaveAttribute("data-inspection-kind", "sticker");
       await library.getByRole("button", { name: copy.vectors.shapes, exact: true }).click();
@@ -103,10 +105,11 @@ test("desktop modal blurs only the backdrop and uses a plain scrim in reduced mo
   await expect.poll(blur).toBe("blur(3px)");
   await expect(dialog).toHaveCSS("filter", "none");
   await expect(dialog.locator(".ds-preview-image")).toHaveCSS("filter", "none");
-  await expect(dialog.locator(".ds-overlay-heading")).toHaveCSS(
-    "background-image",
-    /repeating-linear-gradient/,
-  );
+  expect(
+    await dialog
+      .locator(".ds-overlay-heading")
+      .evaluate((el) => getComputedStyle(el, "::before").maskImage),
+  ).toContain("brush-stroke.webp");
   await page.emulateMedia({ reducedMotion: "reduce" });
   await expect.poll(blur).toBe("none");
   await page.keyboard.press("Escape");
@@ -123,15 +126,15 @@ test.describe("touch text editing", () => {
         await page.setViewportSize({ width: locale === "ar" ? 390 : 375, height: 844 });
         await page.emulateMedia({ reducedMotion: "reduce" });
         await page.goto("/" + locale + "/design-studio");
-        await page.locator("#ds-toggle-library").tap();
-        await page.locator("#ds-tool-text").tap();
+        await selectMobileTab(page, "text");
         const library = page.locator(".ds-text-library:visible");
         await library.locator("textarea").fill("دمشق • ONYX 42");
+        await library.locator(".ds-font-browser summary").tap();
         await library.locator("select[data-font]").selectOption("aref-ruqaa");
-        await expect(library.locator(".ds-font-specimen")).toHaveText("دمشق • ONYX 42");
+        await expect(library.locator(".ds-draft-specimen")).toHaveValue("دمشق • ONYX 42");
         await library.locator(".ds-text-add").tap();
         const panel = page.locator(".ds-panel-dialog");
-        await panel.getByRole("button", { name: copy.arrangement.properties, exact: true }).tap();
+        await selectMobileTab(page, "properties");
         await panel.getByRole("button", { name: copy.textEditing.edit, exact: true }).tap();
         const native = page.locator(".ds-native-text-dialog[open]"),
           field = native.locator("textarea");

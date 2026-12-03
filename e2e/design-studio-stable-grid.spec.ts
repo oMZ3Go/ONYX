@@ -1,7 +1,7 @@
+import { selectMobileTab, showEditingTools } from "./studio-controls";
 import sharp from "sharp";
 import { expect, test, type Page } from "./browser-test";
 import en from "../messages/en.json";
-import ar from "../messages/ar.json";
 
 async function sampleGrid(page: Page) {
   const grid = page.locator(".ds-position-grid");
@@ -63,46 +63,24 @@ test("docked column resize, stack split, relocation and restoration reveal the s
   await expect(page.locator(".ds-page")).toHaveAttribute("data-document-revision", revision!);
 });
 
-test("mobile sheets and all five docks retain the physical grid origin and pitch", async ({
+test("mobile panel switches and both sheet sizes retain the physical grid origin and pitch", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/ar/design-studio");
-  await page.locator(".ds-grid-toggle").click();
+  await showEditingTools(page);
+  await page.locator("#ds-tools-menu-menu [data-item=grid]").click();
+  await page.keyboard.press("Escape");
   const baseline = await sampleGrid(page);
-  await page.locator("#ds-toggle-library").click();
-  expect(await sampleGrid(page)).toEqual(baseline);
-  const copy = ar.designStudio;
-  for (const label of [
-    copy.dockLeft,
-    copy.dockRight,
-    copy.dockTop,
-    copy.floating,
-    copy.dockBottom,
-  ]) {
-    await page.locator(".ds-sheet-settings").click();
-    await page.getByRole("button", { name: label, exact: true }).click();
-    if (label === copy.floating) {
-      const handle = page.locator(".ds-sheet-position");
-      for (let step = 0; step < 12; step++) await handle.press("Shift+ArrowUp");
-      const reachable = await page
-        .locator(".ds-editing-rail button:visible, .ds-view-control button:visible")
-        .evaluateAll((buttons) =>
-          buttons.map((button) => {
-            const rect = button.getBoundingClientRect();
-            const hit = document.elementFromPoint(
-              rect.x + rect.width / 2,
-              rect.y + rect.height / 2,
-            );
-            return { name: button.getAttribute("aria-label"), reachable: button.contains(hit) };
-          }),
-        );
-      expect(reachable.length).toBeGreaterThan(1);
-      expect(reachable.filter((target) => !target.reachable)).toEqual([]);
-    }
+  for (const tab of ["artwork", "properties", "layers"] as const) {
+    await selectMobileTab(page, tab);
     expect(await sampleGrid(page)).toEqual(baseline);
   }
+  await page.locator(".ds-sheet-fullscreen").click();
+  await selectMobileTab(page, "artwork");
+  await page.locator(".ds-sheet-fullscreen").click();
+  expect(await sampleGrid(page)).toEqual(baseline);
   await page.locator(".ds-sheet-close").click();
   expect(await sampleGrid(page)).toEqual(baseline);
   await page.locator("#ds-fullscreen").click();

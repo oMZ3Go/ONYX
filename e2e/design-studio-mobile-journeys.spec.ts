@@ -1,23 +1,103 @@
-import { expect, test } from "./browser-test";
-import { showEditingTools } from "./studio-controls";
+import { expect, test, type Locator } from "./browser-test";
+import { selectMobileTab, setStudioMode, setStudioView, showEditingTools } from "./studio-controls";
 import ar from "../messages/ar.json";
 import en from "../messages/en.json";
 
 test.use({ hasTouch: true, viewport: { width: 390, height: 844 }, reducedMotion: "reduce" });
+
+async function expectControlsReachable(controls: Locator, count: number) {
+  await expect(controls).toHaveCount(count);
+  await expect
+    .poll(() =>
+      controls.evaluateAll((elements) =>
+        elements.every((element) => {
+          const r = element.getBoundingClientRect();
+          return (
+            r.width > 0 &&
+            r.height > 0 &&
+            [r.top + 2, r.top + r.height / 2, r.bottom - 2].every((y) =>
+              element.contains(document.elementFromPoint(r.left + r.width / 2, y)),
+            )
+          );
+        }),
+      ),
+    )
+    .toBe(true);
+}
+
+for (const locale of ["en", "ar"] as const) {
+  test(`${locale} library tabs stay reachable after configuring a below-fold sticker and typing`, async ({
+    page,
+  }) => {
+    const copy = { en, ar }[locale].designStudio;
+    for (const [width, height] of [
+      [320, 568],
+      [360, 640],
+      [390, 844],
+      [667, 375],
+      [768, 1024],
+    ] as const) {
+      await test.step(`${width} × ${height}`, async () => {
+        await page.setViewportSize({ width, height });
+        await page.goto(`/${locale}/design-studio`);
+        await page.locator("#ds-toggle-library").tap();
+        const sheet = page.locator("#ds-mobile-tools");
+        const header = sheet.locator(".ds-sheet-heading > button");
+        await expectControlsReachable(page.locator("#ds-toggle-library-menu [data-item]"), 5);
+        await page.evaluate(() => document.fonts.ready);
+        const labelsFit = await page
+          .locator("#ds-toggle-library-menu [data-item]")
+          .evaluateAll((buttons) =>
+            buttons.every(
+              (button) =>
+                button.getBoundingClientRect().width >= 44 &&
+                button.getBoundingClientRect().height >= 44 &&
+                button.scrollWidth <= button.clientWidth + 1,
+            ),
+          );
+        expect(labelsFit, "Each localized tab caption fits its own touch target").toBe(true);
+        await selectMobileTab(page, "shapes");
+        await sheet.getByRole("button", { name: copy.vectors.stickers, exact: true }).tap();
+        const card = sheet.locator(".ds-sticker-card .ds-vector-card").last();
+        const scroller = sheet.locator(".ds-library-tools");
+        const cardBounds = (await card.boundingBox())!;
+        const scrollBounds = (await scroller.boundingBox())!;
+        expect(cardBounds.y).toBeGreaterThan(scrollBounds.y + scrollBounds.height);
+        await card.tap();
+        const placement = sheet.locator(".ds-vector-placement");
+        await expect(placement).toBeFocused();
+        await expectControlsReachable(header, 3);
+        const browse = placement.locator(".ds-vector-browse");
+        await expectControlsReachable(browse, 1);
+        await browse.tap();
+        await expect(card).toBeFocused();
+        await expectControlsReachable(header, 3);
+        await selectMobileTab(page, "text");
+        const field = sheet.locator("textarea");
+        await field.tap();
+        await expect(field).toBeFocused();
+        await field.fill("ONYX دمشق");
+        await field.press("Tab");
+        await expect(field).not.toBeFocused();
+        await expectControlsReachable(header, 3);
+      });
+    }
+  });
+}
 
 test("phone text author changes font, ink, outline and content and returns to the artwork", async ({
   page,
 }) => {
   const copy = ar.designStudio;
   await page.goto("/ar/design-studio");
-  await page.locator("#ds-toggle-library").tap();
-  await page.locator("#ds-tool-text").tap();
+  await selectMobileTab(page, "text");
   const draft = page.locator(".ds-text-library:visible");
   await draft.locator("textarea").fill("دمشق ONYX");
+  await draft.locator(".ds-font-browser summary").tap();
   await draft.locator("select[data-font]").selectOption("reem-kufi");
   await draft.locator(".ds-text-add").tap();
   const sheet = page.locator(".ds-panel-dialog");
-  await sheet.getByRole("button", { name: copy.arrangement.properties, exact: true }).tap();
+  await selectMobileTab(page, "properties");
   const inspector = sheet.locator(".ds-text-inspector");
   await inspector.locator("summary").filter({ hasText: copy.textTools.appearance }).tap();
   const ink = inspector.getByRole("textbox", { name: copy.textTools.ink + " · HEX", exact: true });
@@ -50,16 +130,17 @@ test("phone workspace user changes panels, pans in Hand, changes sides, fits and
 }) => {
   const copy = en.designStudio;
   await page.goto("/en/design-studio");
-  await page.locator("#ds-toggle-library").tap();
-  await page
-    .locator(".ds-panel-dialog")
-    .getByRole("button", { name: copy.layers.title, exact: true })
-    .tap();
-  await expect(page.locator(".ds-panel-dialog .ds-editor-layers")).toBeVisible();
+  await selectMobileTab(page, "artwork");
+  const sheet = page.locator(".ds-panel-dialog");
+  await expect(sheet.locator("#ds-tool-content-artwork")).toBeVisible();
+  await selectMobileTab(page, "layers");
+  await expect(sheet.locator(".ds-editor-layers")).toBeVisible();
   await page.locator(".ds-sheet-close").tap();
+  await expect(sheet).toBeHidden();
+  await setStudioMode(page, "hand");
   await showEditingTools(page);
-  await page.locator(".ds-hand").tap();
-  await page.getByRole("button", { name: copy.workspace.zoomIn, exact: true }).tap();
+  await page.locator("#ds-tools-menu-menu [data-item=zoomIn]").tap();
+  await page.keyboard.press("Escape");
   const viewport = page.locator(".ds-viewport");
   const panBefore = await viewport.getAttribute("data-pan-x");
   const rect = (await viewport.boundingBox())!;
@@ -76,7 +157,7 @@ test("phone workspace user changes panels, pans in Hand, changes sides, fits and
   await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   await client.detach();
   await expect(viewport).not.toHaveAttribute("data-pan-x", panBefore!);
-  await page.getByRole("button", { name: copy.workspace.front, exact: true }).tap();
+  await setStudioView(page, "front");
   await expect(page.locator(".ds-garments")).toHaveAttribute("data-view", "front");
   await page.getByRole("button", { name: copy.workspace.fit, exact: true }).tap();
   await expect(viewport).toHaveAttribute("data-zoom", "100");
@@ -86,4 +167,100 @@ test("phone workspace user changes panels, pans in Hand, changes sides, fits and
   await page.locator("#ds-fullscreen").tap();
   await expect(page.locator(".ds-page")).toHaveAttribute("data-focus", "false");
   await expect(page.locator(".ds-page")).toHaveAttribute("data-document-revision", "0");
+});
+
+test("panel pin distinguishes completed artwork taps from touch edits, cancellation and pinch", async ({
+  page,
+  context,
+}) => {
+  await page.goto("/en/design-studio");
+  await selectMobileTab(page, "artwork");
+  await page.locator(".ds-library-add").first().tap();
+  const panel = page.locator("#ds-mobile-tools");
+  const object = page.locator(".ds-garments .ds-object-hit");
+  const editor = page.locator(".ds-page");
+  const pin = panel.locator(".ds-sheet-pin");
+  const original = await object.getAttribute("data-transform");
+  await expect(editor).toHaveAttribute("data-undo-count", "1");
+  await selectMobileTab(page, "properties");
+  await expect(panel.locator(".ds-transform-controls")).toBeVisible();
+  await pin.tap();
+  await expect(pin).toHaveAttribute("aria-pressed", "true");
+  await object.tap();
+  await expect(object).toHaveAttribute("aria-pressed", "true");
+  await expect(panel).toBeVisible();
+  const blank = await page.locator(".ds-viewport").evaluate((surface) => {
+    const r = surface.getBoundingClientRect();
+    for (let y = r.top + 4; y < r.bottom; y += 6) {
+      for (let x = r.left + 4; x < r.right; x += 6) {
+        const hit = document.elementFromPoint(x, y);
+        if (hit === surface || (hit instanceof HTMLImageElement && hit.closest(".ds-garment")))
+          return { x, y };
+      }
+    }
+    throw new Error("No visible unoccupied garment target");
+  });
+  await page.touchscreen.tap(blank.x, blank.y);
+  await expect(object).toHaveAttribute("aria-pressed", "false");
+  await expect(panel).toBeVisible();
+  await expect(panel.locator(".ds-garment-settings")).toBeVisible();
+  await pin.tap();
+  await object.tap();
+  await expect(object).toHaveAttribute("aria-pressed", "true");
+  await expect(panel).toBeHidden();
+  await expect(page.locator(".ds-workflow")).toBeInViewport();
+  await expect(object).toHaveAttribute("data-transform", original!);
+  await expect(editor).toHaveAttribute("data-undo-count", "1");
+  await selectMobileTab(page, "layers");
+
+  const session = await context.newCDPSession(page);
+  const touch = (
+    type: "touchStart" | "touchMove" | "touchEnd" | "touchCancel",
+    touchPoints: { x: number; y: number; id: number }[],
+  ) => session.send("Input.dispatchTouchEvent", { type, touchPoints });
+  const center = async (locator: Locator) => {
+    const box = (await locator.boundingBox())!;
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2, id: 1 };
+  };
+  try {
+    const start = await center(object);
+    for (const ending of ["touchCancel", "touchEnd"] as const) {
+      await touch("touchStart", [start]);
+      await touch("touchMove", [{ ...start, x: start.x + 16, y: start.y + 8 }]);
+      await expect(panel).toBeVisible();
+      await touch(ending, []);
+      await expect(panel).toBeVisible();
+      if (ending === "touchCancel") {
+        await expect(object).toHaveAttribute("data-transform", original!);
+        await expect(editor).toHaveAttribute("data-undo-count", "1");
+      }
+    }
+    await expect(object).not.toHaveAttribute("data-transform", original!);
+    await expect(editor).toHaveAttribute("data-undo-count", "2");
+    const handle = await center(page.locator(".ds-garments [data-handle=se]"));
+    await touch("touchStart", [handle]);
+    await touch("touchMove", [{ ...handle, x: handle.x + 10, y: handle.y + 8 }]);
+    await touch("touchEnd", []);
+    await expect(panel).toBeVisible();
+    await expect(editor).toHaveAttribute("data-undo-count", "3");
+    const beforePinch = await object.getAttribute("data-transform");
+    const viewport = page.locator(".ds-viewport");
+    const mid = await center(viewport);
+    const fingers = (spread: number) => [
+      { ...mid, x: mid.x - spread },
+      { ...mid, id: 2, x: mid.x + spread },
+    ];
+    const zoom = Number(await viewport.getAttribute("data-zoom"));
+    await touch("touchStart", fingers(28));
+    await touch("touchMove", fingers(45));
+    await touch("touchEnd", []);
+    await expect
+      .poll(async () => Number(await viewport.getAttribute("data-zoom")))
+      .toBeGreaterThan(zoom);
+    await expect(panel).toBeVisible();
+    await expect(object).toHaveAttribute("data-transform", beforePinch!);
+    await expect(editor).toHaveAttribute("data-undo-count", "3");
+  } finally {
+    await session.detach();
+  }
 });

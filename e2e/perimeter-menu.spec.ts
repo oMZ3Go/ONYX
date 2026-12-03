@@ -134,7 +134,7 @@ for (const locale of ["en", "ar"]) {
     );
   });
 
-  test(`${locale}: menu hides its scrollbar without losing wheel or keyboard access`, async ({
+  test(`${locale}: the native menu scrollbar preserves wheel and keyboard access`, async ({
     page,
   }) => {
     await page.setViewportSize({ width: 960, height: 510 });
@@ -155,7 +155,11 @@ for (const locale of ["en", "ar"]) {
       await expect
         .poll(() => menu.evaluate((el) => el.scrollHeight - el.clientHeight))
         .toBeLessThanOrEqual(1);
-      await expect(menu).toHaveCSS("scrollbar-width", "none");
+      if (await page.locator("html[data-scroll-gutter=classic]").count()) {
+        expect(
+          await menu.evaluate((el) => getComputedStyle(el, "::-webkit-scrollbar-button").display),
+        ).toBe("none");
+      } else await expect(menu).toHaveCSS("scrollbar-width", "thin");
       expect(await menu.evaluate((el) => (el as HTMLElement).offsetWidth - el.clientWidth)).toBe(0);
       await page.mouse.move(2, 2);
       await expect
@@ -250,3 +254,55 @@ for (const locale of ["en", "ar"]) {
     await expect(page.locator("#studio-title")).toBeInViewport();
   });
 }
+test("landing motion pause cancels the in-flight native thumb fade and suppresses the next one", async ({
+  page,
+}) => {
+  await page.goto("/en");
+  const root = page.locator("html");
+  await expect(page.locator("#categories .brush-art")).toHaveAttribute(
+    "data-reveal-state",
+    "prepared",
+  );
+  await expect(page.locator(".motion-toggle")).toBeEnabled();
+  const pausedFade = await root.evaluate(
+    (el) =>
+      new Promise<boolean>((resolve) => {
+        const observer = new MutationObserver(() => {
+          const fade = el
+            .getAnimations()
+            .find(
+              (animation) =>
+                animation.effect instanceof KeyframeEffect &&
+                animation.effect.getKeyframes().some((frame) => "--onyx-scroll-thumb" in frame),
+            );
+          if (fade) {
+            // Hold this short native animation until the preference change is delivered.
+            fade.pause();
+            observer.disconnect();
+            resolve(true);
+          }
+        });
+        observer.observe(el, { attributes: true, attributeFilter: ["data-scroll-activity"] });
+        window.scrollBy({ top: 160, behavior: "instant" });
+      }),
+  );
+  expect(pausedFade).toBe(true);
+  await page.locator(".motion-toggle").evaluate((button: HTMLButtonElement) => button.click());
+  await expect(root).toHaveAttribute("data-motion-paused", "true");
+  const thumbAnimations = () =>
+    root.evaluate(
+      (el) =>
+        el
+          .getAnimations()
+          .filter(
+            (animation) =>
+              animation.effect instanceof KeyframeEffect &&
+              animation.effect.getKeyframes().some((frame) => "--onyx-scroll-thumb" in frame),
+          ).length,
+    );
+  expect(await thumbAnimations()).toBe(0);
+  await page.evaluate(() => window.scrollBy({ top: 120, behavior: "instant" }));
+  await expect(root).toHaveAttribute("data-scroll-activity", "scrolling");
+  await expect(root).toHaveAttribute("data-scroll-activity", "idle");
+  expect(await thumbAnimations()).toBe(0);
+});

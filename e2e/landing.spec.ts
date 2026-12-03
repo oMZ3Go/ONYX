@@ -205,7 +205,18 @@ for (const locale of ["ar", "en"] as const) {
       await page.setViewportSize({ width, height: 950 });
       await page.goto(`/${locale}`);
       await hydrate(page);
-      for (const image of await page.locator("img").all()) await image.scrollIntoViewIfNeeded();
+      // Exercise native lazy loading without waiting for a second actionability
+      // check on every image that is already visible in the same row.
+      await page.locator("img").evaluateAll(async (images) => {
+        for (const image of images) {
+          const bounds = image.getBoundingClientRect();
+          if (bounds.top < 0 || bounds.bottom > innerHeight) {
+            image.scrollIntoView({ block: "center", behavior: "instant" });
+            await new Promise(requestAnimationFrame);
+          }
+          await (image as HTMLImageElement).decode();
+        }
+      });
       await expect
         .poll(() =>
           page.evaluate(() =>

@@ -1,3 +1,4 @@
+import { selectMobileTab } from "./studio-controls";
 import { mkdir, writeFile } from "node:fs/promises";
 import { test, expect, type Page, type Locator } from "./browser-test";
 import en from "../messages/en.json";
@@ -385,13 +386,15 @@ test.describe("touch transform handles", () => {
     const copy = en.designStudio;
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/en/design-studio");
-    await page.locator("#ds-toggle-library").click();
+    await selectMobileTab(page, "artwork");
     await page.locator(".ds-artwork").first().click();
     await page.getByRole("button", { name: copy.properties.add, exact: true }).click();
     await number(page, copy.editor.rotationDeg, 28);
     await page.locator(".ds-sheet-close").click();
-    const out = page.getByRole("button", { name: copy.workspace.zoomOut, exact: true });
+    await page.locator("#ds-tools-menu").click();
+    const out = page.locator("#ds-tools-menu-menu [data-item=zoomOut]");
     for (let clicks = 0; clicks < 9 && (await out.isEnabled()); clicks++) await out.click();
+    await page.keyboard.press("Escape");
     await expect(page.locator(".ds-viewport")).toHaveAttribute("data-zoom", "25");
     await settle(page);
     const surface = surfaceFor(page, "back"),

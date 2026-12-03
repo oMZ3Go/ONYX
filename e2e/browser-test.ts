@@ -5,11 +5,22 @@ export type { Page, Locator } from "@playwright/test";
 /** Guard the whole suite, including clock-driven tests, against silent browser failures. */
 export const test = base.extend<{ browserErrors: string[] }>({
   browserErrors: [
-    async ({ page }, use, testInfo) => {
+    async ({ page, browserName }, use, testInfo) => {
       const errors: string[] = [];
       page.on("pageerror", (error) => errors.push(error.stack ?? error.message));
       page.on("console", (message) => {
         if (message.type() !== "error") return;
+        // WebKit ignores Chrome's virtual-keyboard viewport option during HTML parsing.
+        // Keep the engine diagnostic in the report alongside its actual keyboard fallback tests.
+        if (
+          browserName === "webkit" &&
+          new URL(page.url()).pathname.endsWith("/design-studio") &&
+          message.text() ===
+            'Viewport argument key "interactive-widget" not recognized and ignored.'
+        ) {
+          testInfo.annotations.push({ type: "browser diagnostic", description: message.text() });
+          return;
+        }
         // The category test deliberately requests this missing route and asserts HTTP 404.
         const expected404 =
           testInfo.title.includes("all category destinations") &&

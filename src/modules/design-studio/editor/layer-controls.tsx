@@ -214,6 +214,7 @@ export function LayerControls({ editor, locale, copy }: { editor: Editor } & Loc
     <div className="ds-editor-layers">
       <header className="ds-layer-heading">
         <h2 id="ds-layers-title">
+          <StudioIcon className="ds-label-icon" name="layers" />
           {copy.layers.title} <span>({rows.length.toLocaleString(locale)})</span>
           {!!rows.length && <small className="ds-layer-direction">{copy.layers.topFirst}</small>}
         </h2>

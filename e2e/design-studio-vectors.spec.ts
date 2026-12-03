@@ -1,3 +1,4 @@
+import { selectMobileTab } from "./studio-controls";
 import { createHash } from "node:crypto";
 import { test, expect, type Page } from "./browser-test";
 import en from "../messages/en.json";
@@ -29,6 +30,7 @@ for (const locale of ["en", "ar"] as const) {
       await page.locator("#ds-tool-shapes").click();
       const library = page.locator(".ds-vector-library"),
         root = page.locator(".ds-page");
+      await library.getByRole("button", { name: copy.vectors.stickers, exact: true }).click();
       await library.getByRole("combobox", { name: copy.vectors.category }).selectOption("energy");
       await expect(library.locator(".ds-vector-card")).toHaveCount(4);
       const sticker = stickerCatalog.find((x) => x.id === "afterburn")!;
@@ -65,6 +67,7 @@ for (const locale of ["en", "ar"] as const) {
       await expect.poll(() => inkPixels(page, [35, 139, 118])).toBeGreaterThan(10);
       await library.getByRole("combobox").selectOption("symbols");
       await library.locator('[data-vector-id="broken-heart"]').click();
+      await expect(library.locator(".ds-vector-placement input[type=color]")).toHaveCount(0);
       await library.locator(".ds-vector-preview").click();
       await dialog.locator(".ds-preview-add").click();
       await expect(page.locator(".ds-vector-inspector")).toContainText(copy.vectors.fixed);
@@ -189,13 +192,12 @@ test.describe("compact vector library", () => {
   }) => {
     const copy = ar.designStudio;
     await page.goto("/ar/design-studio");
-    await page.locator("#ds-toggle-library").tap();
-    await page.locator("#ds-tool-shapes").tap();
+    await selectMobileTab(page, "shapes");
     const lib = page.locator(".ds-vector-library:visible");
     await lib.getByRole("button", { name: copy.vectors.shapes, exact: true }).tap();
     await lib.locator('[data-vector-id="ring"]').tap();
     await lib.locator(".ds-vector-add").tap();
-    await page.locator("#ds-toggle-layers").tap();
+    await selectMobileTab(page, "layers");
     const row = page.locator(".ds-editor-layer:visible");
     await expect(row).toHaveAttribute("data-selected", "true");
     await expect(row).toContainText("حلقة");
@@ -257,9 +259,12 @@ test("the same dimension link applies to catalog artwork, uploads, text, sticker
   await checkFrame();
   await page.locator("#ds-tool-shapes").click();
   const lib = page.locator(".ds-vector-library");
+  await lib.getByRole("button", { name: copy.vectors.stickers, exact: true }).click();
+  await lib.locator(".ds-vector-card").first().click();
   await lib.locator(".ds-vector-add").click();
   await checkFrame();
   await lib.getByRole("button", { name: copy.vectors.shapes, exact: true }).click();
+  await lib.locator('[data-vector-id="rectangle"]').click();
   await lib.locator(".ds-vector-add").click();
   await checkFrame();
 });

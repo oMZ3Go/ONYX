@@ -110,12 +110,23 @@ export function defaultGeometry(type: ShapeType): ShapeGeometry {
       return { type };
   }
 }
-export function defaultShape(type: ShapeType): ShapeSpec {
+export interface ShapeCreationPaint {
+  ink?: string;
+  outline?: boolean;
+}
+export function defaultShape(
+  type: ShapeType,
+  { ink = "#a8d2e6", outline = false }: ShapeCreationPaint = {},
+): ShapeSpec {
+  if (!color(ink)) throw new Error("Invalid shape ink");
   return {
     kind: "shape",
     geometry: defaultGeometry(type),
-    fill: type === "line" ? null : { color: "#a8d2e6", opacity: 1 },
-    stroke: type === "line" ? { ...defaultStroke, color: "#a8d2e6", width: 12 } : null,
+    fill: type === "line" || outline ? null : { color: ink, opacity: 1 },
+    stroke:
+      type === "line" || outline
+        ? { ...defaultStroke, color: ink, width: type === "line" ? 12 : defaultStroke.width }
+        : null,
     shadow: null,
   };
 }

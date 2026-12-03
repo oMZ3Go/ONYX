@@ -2,21 +2,21 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useEffectEvent, useRef, useState, type CSSProperties } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  type CSSProperties,
+  type TransitionEvent,
+} from "react";
 import { initializeLogoMotion } from "@/modules/landing/motion/logo-motion";
 import { usePanelPreferences } from "./use-panel-preferences";
 import { useDesktopLayout } from "./use-desktop-layout";
 import type { DockSide, DesktopPanel } from "./desktop-layout";
 import { DesktopStack } from "./components/desktop-stack";
 import { ArrangeWorkspace } from "./components/arrange-workspace";
-import {
-  mobileDock,
-  mobilePanelWidth,
-  panelWidths,
-  sheetSizes,
-  sideSheetSizes,
-  type PanelPreferences,
-} from "./panel-layout";
+import { panelWidths, sheetSizes } from "./panel-layout";
 import { PanelResizeHandle } from "./components/panel-resize-handle";
 import { initialCamera, type Camera } from "./camera";
 import { useWorkspaceTheme } from "./use-workspace-theme";
@@ -35,6 +35,7 @@ import { Workspace } from "./components/workspace";
 import { WorkflowBar } from "./components/workflow-bar";
 import { StudioIcon } from "./components/studio-icon";
 import { ResponsivePanel, MobileTools, useCompactLayout } from "./components/responsive-panel";
+import { MobileTabMenu, type MobileTab } from "./components/mobile-panel-tabs";
 import { SaveStatus } from "./components/save-status";
 import { AppearanceControl } from "./components/appearance-control";
 import { workspaceAssets } from "./catalog/assets";
@@ -60,17 +61,13 @@ export function StudioShell({
 }) {
   const compact = useCompactLayout();
   const [gridHost, setGridHost] = useState<HTMLDivElement | null>(null);
-  const [desktop, setDesktop] = useDesktopLayout();
   const [liveColumn, setLiveColumn] = useState<{ side: DockSide; width: number } | null>(null);
   const [arranging, setArranging] = useState(false);
   const [arrangePresent, setArrangePresent] = useState(false);
-  const [mobileOptions, setMobileOptions] = useState(false);
   if (compact && arranging) setArranging(false);
   if (compact && arrangePresent) setArrangePresent(false);
-  if (!compact && mobileOptions) setMobileOptions(false);
   const [focus, setFocus] = useState(false);
-  const [panels, setPanels] = usePanelPreferences();
-  const [sideExpanded, setSideExpanded] = useState(false);
+  const { savedSize, fullscreen, pinned, toggleFullscreen, togglePin } = usePanelPreferences();
   const main = useRef<HTMLElement>(null);
   const [mainSize, setMainSize] = useState({
     width: 1200,
@@ -78,9 +75,58 @@ export function StudioShell({
     viewportHeight: 900,
     viewportWidth: 1440,
   });
+  const defaultColumnWidth = Math.max(
+    260,
+    Math.min(320, Math.round(mainSize.viewportWidth * 0.26)),
+  );
+  const [desktop, setDesktop] = useDesktopLayout(defaultColumnWidth);
   const [resizing, setResizing] = useState(false);
-  const [liveSheetHeight, setLiveSheetHeight] = useState<number | null>(null);
-  const [livePanelWidth, setLivePanelWidth] = useState<number | null>(null);
+  const [sheetResizing, setSheetResizing] = useState(false);
+  const sheetRelease = useRef(0);
+  if (!compact && sheetResizing) setSheetResizing(false);
+  function trackSheetResize(event: TransitionEvent<HTMLElement>) {
+    if (
+      event.target !== event.currentTarget ||
+      event.nativeEvent.propertyName !== "grid-template-rows"
+    )
+      return;
+    cancelAnimationFrame(sheetRelease.current);
+    if (event.type === "transitionrun") {
+      setSheetResizing(true);
+    } else {
+      // Let the viewport and garment ResizeObservers commit the final fit before
+      // restoring raster density. A reversed transition cancels this release.
+      sheetRelease.current = requestAnimationFrame(() => {
+        sheetRelease.current = requestAnimationFrame(() => setSheetResizing(false));
+      });
+    }
+  }
+  useEffect(() => () => cancelAnimationFrame(sheetRelease.current), []);
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    const shell = main.current?.parentElement;
+    if (!compact || !viewport || !shell) return;
+    // Some mobile keyboards shrink only the visual viewport. Keep the sheet
+    // and its input actions visible without overriding browser pinch zoom.
+    const measure = () => {
+      if (viewport.scale === 1 && innerHeight - viewport.height > 100) {
+        shell.style.setProperty("--ds-keyboard-height", `${viewport.height}px`);
+        shell.style.setProperty("--ds-keyboard-top", `${viewport.offsetTop}px`);
+      } else {
+        shell.style.removeProperty("--ds-keyboard-height");
+        shell.style.removeProperty("--ds-keyboard-top");
+      }
+    };
+    measure();
+    viewport.addEventListener("resize", measure);
+    viewport.addEventListener("scroll", measure);
+    return () => {
+      viewport.removeEventListener("resize", measure);
+      viewport.removeEventListener("scroll", measure);
+      shell.style.removeProperty("--ds-keyboard-height");
+      shell.style.removeProperty("--ds-keyboard-top");
+    };
+  }, [compact]);
   useEffect(() => {
     const element = main.current!;
     const observer = new ResizeObserver(([entry]) => {
@@ -107,34 +153,11 @@ export function StudioShell({
   const widths = panelWidths(
     mainSize.width,
     {
-      ...panels,
       library: liveColumn?.side === "left" ? liveColumn.width : desktop.widths.left,
       inspector: liveColumn?.side === "right" ? liveColumn.width : desktop.widths.right,
     },
     collapsed,
   );
-  const dock = mobileDock(panels.dock, mainSize.viewportWidth, mainSize.viewportHeight);
-  const sideDock = dock === "left" || dock === "right";
-  const shortLandscape =
-    mainSize.viewportWidth >= 700 &&
-    mainSize.viewportWidth < 1000 &&
-    mainSize.viewportHeight <= 500;
-  const narrowSide = sideDock && mainSize.viewportWidth < 700;
-  const rail = narrowSide && !sideExpanded;
-  const snaps =
-    sideDock && !narrowSide
-      ? sideSheetSizes(mainSize.height)
-      : sheetSizes(mainSize.viewportHeight, mainSize.height);
-  const mobileWidth = mobilePanelWidth(
-    mainSize.viewportWidth - 16,
-    panels.mobileWidth,
-    (sideDock && !narrowSide) || (dock === "floating" && shortLandscape),
-  );
-  const changePanels = (patch: Partial<PanelPreferences>) => {
-    if (patch.dock && patch.dock !== panels.dock) setSideExpanded(false);
-    setPanels(patch);
-  };
-  const expanded = panels.size === "expanded";
   const [camera, setCamera] = useState<Camera>(initialCamera);
   const previousCamera = useRef(initialCamera);
   const revealPlacement = useRef<((transform: Transform) => void) | null>(null);
@@ -149,15 +172,36 @@ export function StudioShell({
     inspectorTab: selectedIds ? ("element" as const) : ("garment" as const),
   }));
   const workspace = { ...workspaceState, view: editor.state.view };
+  // Short portrait screens need enough garment height to keep its action rail narrow.
+  const shortPortrait =
+    mainSize.viewportHeight <= 680 && mainSize.viewportWidth < mainSize.viewportHeight;
+  const panelSize = savedSize ?? (shortPortrait ? "medium" : "expanded");
+  const panelFullscreen = compact && !focus && workspace.panel !== null && fullscreen;
+  const mobileTab: MobileTab =
+    workspace.panel === "inspector"
+      ? workspace.inspectorTab === "layers"
+        ? "layers"
+        : "properties"
+      : (workspace.section ?? "artwork");
+  const expanded = panelSize === "expanded";
+  const snaps = sheetSizes(mainSize.viewportHeight, mainSize.height);
   const [extraInspection, setExtraInspection] = useState<LibraryInspection | null>(null);
   const [previousSelection, setPreviousSelection] = useState(selectedIds);
   if (selectedIds !== previousSelection) {
     setPreviousSelection(selectedIds);
-    if (
-      selectedIds &&
-      !(compact && workspace.panel === "inspector" && workspace.inspectorTab === "layers")
-    )
-      setWorkspace((current) => ({ ...current, inspectorTab: "element" }));
+    if (selectedIds) {
+      // A placed selection takes ownership of Properties. Later deselection
+      // should reveal the hoodie, not resurrect that object's placement form.
+      if (compact) setExtraInspection(null);
+      setWorkspace((current) => ({
+        ...current,
+        inspectedArtworkId: compact ? null : current.inspectedArtworkId,
+        inspectorTab:
+          compact && current.panel === "inspector" && current.inspectorTab === "layers"
+            ? "layers"
+            : "element",
+      }));
+    }
   }
   const restorePanelFocus = useRef<string | null>(null);
   useEffect(() => {
@@ -183,7 +227,6 @@ export function StudioShell({
   const openPanel = (panel: Exclude<Panel, null>) => {
     if (compact) {
       restorePanelFocus.current = `ds-toggle-${panel}`;
-      if (narrowSide) setSideExpanded(true);
       update({ panel });
     } else {
       const id = panel === "library" ? "library" : "properties";
@@ -198,28 +241,24 @@ export function StudioShell({
       });
     }
   };
-  const closePanel = () => {
-    setMobileOptions(false);
-    setSideExpanded(false);
-    update({ panel: null });
-  };
-  const mobileDestination = (destination: "properties" | "layers") => {
-    setMobileOptions(false);
-    if (narrowSide) setSideExpanded(true);
-    restorePanelFocus.current =
-      destination === "layers" ? "ds-toggle-layers" : "ds-toggle-inspector";
-    update({
-      panel: "inspector",
-      inspectorTab:
-        destination === "layers"
-          ? "layers"
-          : workspace.inspectorTab !== "layers"
-            ? workspace.inspectorTab
-            : selectedIds || workspace.inspectedArtworkId || extraInspection
+  const selectMobileTab = (tab: MobileTab) => {
+    if (tab === "properties" || tab === "layers") {
+      restorePanelFocus.current = "ds-toggle-inspector";
+      update({
+        panel: "inspector",
+        inspectorTab:
+          tab === "layers"
+            ? "layers"
+            : selectedObject || artwork || extraInspection
               ? "element"
               : "garment",
-    });
+      });
+    } else {
+      restorePanelFocus.current = "ds-toggle-library";
+      update({ panel: "library", section: tab });
+    }
   };
+  const closePanel = () => update({ panel: null });
   useEffect(() => () => editor.controller.cancelTextEdit(), [locale, editor.controller]);
   const toggleFocus = () => {
     editor.controller.cancelTextEdit();
@@ -259,7 +298,7 @@ export function StudioShell({
         return;
       }
       if (event.key !== "Escape") return;
-      if (document.querySelector(".ds-canvas :popover-open")) return;
+      if (document.querySelector(":popover-open")) return;
       if (editor.controller.getGesture()) {
         editor.controller.cancel();
         event.preventDefault();
@@ -304,7 +343,16 @@ export function StudioShell({
         openPanel("inspector");
       }}
       onInspectUpload={(id) => inspectLibraryItem({ kind: "upload", id }, true)}
-      onInspectVector={(item) => inspectLibraryItem(item, !compact)}
+      onInspectVector={(item, updateDraft) => {
+        if (!updateDraft) return inspectLibraryItem(item, !compact);
+        setExtraInspection((current) => {
+          if (current?.kind === "shape" && item.kind === "shape" && current.type === item.type)
+            return item;
+          if (current?.kind === "sticker" && item.kind === "sticker" && current.id === item.id)
+            return item;
+          return current;
+        });
+      }}
       onAdd={(id) => {
         setExtraInspection(null);
         editor.controller.add(editor.state.activeSide, id);
@@ -340,7 +388,15 @@ export function StudioShell({
         catalog.categories.find((category) => category.id === artwork?.categoryId)?.name[locale]
       }
       extraInspection={extraInspection}
-      tab={workspace.inspectorTab}
+      tab={
+        compact &&
+        workspace.inspectorTab !== "layers" &&
+        !selectedObject &&
+        !artwork &&
+        !extraInspection
+          ? "garment"
+          : workspace.inspectorTab
+      }
       onTab={(inspectorTab) => update({ inspectorTab })}
       onVariant={(variantId) => {
         if (
@@ -432,57 +488,6 @@ export function StudioShell({
       </ResponsivePanel>
     );
   };
-  const tools = (
-    <div className="ds-panel-toggles" aria-label={copy.panels}>
-      <button
-        id="ds-toggle-library"
-        type="button"
-        aria-expanded={workspace.panel === "library"}
-        aria-controls="ds-library-panel"
-        onClick={() => (workspace.panel === "library" ? closePanel() : openPanel("library"))}
-      >
-        <Icon name="image" />
-        {copy.tools.library}
-      </button>
-      <button
-        id="ds-toggle-upload"
-        type="button"
-        aria-controls="ds-library-panel"
-        aria-expanded={workspace.panel === "library" && workspace.section === "upload"}
-        onClick={() => {
-          if (narrowSide) setSideExpanded(true);
-          restorePanelFocus.current = "ds-toggle-upload";
-          update({ panel: "library", section: "upload" });
-        }}
-      >
-        <StudioIcon name="upload" />
-        {copy.tools.upload}
-      </button>
-      <button
-        id="ds-toggle-inspector"
-        type="button"
-        aria-expanded={workspace.panel === "inspector"}
-        aria-controls="ds-inspector-panel"
-        onClick={() => mobileDestination("properties")}
-      >
-        <Icon name="adjustments" />
-        {copy.tools.inspector}
-      </button>
-      <button
-        id="ds-toggle-layers"
-        type="button"
-        aria-controls="ds-inspector-panel"
-        aria-expanded={workspace.panel === "inspector" && workspace.inspectorTab === "layers"}
-        onClick={() => {
-          if (narrowSide) setSideExpanded(true);
-          mobileDestination("layers");
-        }}
-      >
-        <StudioIcon name="layers" />
-        {copy.layers.title}
-      </button>
-    </div>
-  );
   return (
     <div
       className="ds-page"
@@ -491,10 +496,7 @@ export function StudioShell({
       data-redo-count={editor.state.redoCount}
       data-focus={focus}
       data-resizing={resizing}
-      data-panel-dock={dock}
-      data-panel-side={sideDock}
-      data-panel-rail={rail}
-      data-panel-side-expanded={narrowSide && sideExpanded}
+      data-panel-dock="bottom"
       data-library-collapsed={collapsed.library}
       data-inspector-collapsed={collapsed.inspector}
       data-panel-expanded={expanded}
@@ -516,7 +518,7 @@ export function StudioShell({
           aria-hidden="true"
         />
       ))}
-      <header className="ds-header">
+      <header className="ds-header" inert={panelFullscreen}>
         <div className="ds-header-start">
           <div className="ds-brand">
             <Link className="brand-logo" href={`/${locale}`} aria-label={copy.home}>
@@ -543,51 +545,56 @@ export function StudioShell({
             <Icon name="home" />
             <span>{copy.backHome}</span>
           </Link>
-          <button
-            id="ds-arrange-workspace"
-            type="button"
-            className={`ds-arrange-trigger${compact ? " ds-sheet-settings" : ""}`}
-            aria-expanded={compact ? mobileOptions : arranging}
-            aria-haspopup={compact ? undefined : "dialog"}
-            aria-controls={
-              compact ? "ds-panel-options" : arrangePresent ? "ds-arrange-dialog" : undefined
-            }
-            aria-label={copy.arrangement.title}
-            title={compact ? copy.panelPosition : copy.arrangement.title}
-            onClick={() => {
-              if (compact) {
-                if (!workspace.panel) {
-                  openPanel("library");
-                  restorePanelFocus.current = "ds-arrange-workspace";
-                }
-                if (rail) setSideExpanded(true);
-                setMobileOptions(!mobileOptions);
-              } else {
+          {!compact && (
+            <button
+              id="ds-arrange-workspace"
+              type="button"
+              className="ds-arrange-trigger"
+              aria-expanded={arranging}
+              aria-haspopup="dialog"
+              aria-controls={arrangePresent ? "ds-arrange-dialog" : undefined}
+              aria-label={copy.arrangement.title}
+              onClick={() => {
                 setArrangePresent(true);
                 setArranging(!arranging);
-              }
-            }}
-          >
-            <StudioIcon name="panel" />
-            <span>{copy.arrangement.title}</span>
-          </button>
+              }}
+            >
+              <StudioIcon name="panel" />
+              <span>{copy.arrangement.title}</span>
+            </button>
+          )}
         </div>
         <div className="ds-header-utilities">
           <AppearanceControl copy={copy} theme={theme} onTheme={setTheme} />
           <LanguageSwitcher locale={locale} label={copy.language} />
         </div>
       </header>
+      {compact && !focus && (
+        <nav className="ds-upper-panels" aria-label={copy.panels} inert={panelFullscreen}>
+          {(["library", "inspector"] as const).map((id) => (
+            <MobileTabMenu
+              key={id}
+              group={id}
+              copy={copy}
+              selected={workspace.panel === id ? mobileTab : null}
+              onSelect={selectMobileTab}
+            />
+          ))}
+        </nav>
+      )}
       <main
         ref={main}
         id="main-content"
         className="ds-layout"
         tabIndex={-1}
+        onTransitionRun={compact ? trackSheetResize : undefined}
+        onTransitionCancel={compact ? trackSheetResize : undefined}
+        onTransitionEnd={compact ? trackSheetResize : undefined}
         style={
           {
             "--ds-left-width": `${widths.library}px`,
             "--ds-right-width": `${widths.inspector}px`,
-            "--ds-sheet-height": `${liveSheetHeight ?? snaps[panels.size]}px`,
-            "--ds-mobile-width": `${livePanelWidth ?? mobileWidth.value}px`,
+            "--ds-sheet-height": `${snaps[panelSize]}px`,
           } as CSSProperties
         }
       >
@@ -595,19 +602,27 @@ export function StudioShell({
         {!compact && column("left")}
         <div
           className="ds-center"
+          inert={panelFullscreen}
           dir={direction(locale)}
           role={focus ? "dialog" : undefined}
           aria-modal={focus ? true : undefined}
           aria-label={focus ? copy.fullscreen : undefined}
         >
           <Workspace
+            onCanvasTap={
+              compact && workspace.panel && !focus && !pinned && !fullscreen
+                ? () => {
+                    restorePanelFocus.current = null;
+                    closePanel();
+                  }
+                : undefined
+            }
             gridHost={gridHost}
             editor={editor}
-            resizingColumns={resizing}
+            resizingColumns={resizing || (compact && sheetResizing)}
             compact={compact}
             focus={focus}
             onFocus={toggleFocus}
-            tools={compact && !workspace.panel && !focus ? tools : null}
             locale={locale}
             copy={copy}
             variant={variant}
@@ -622,29 +637,16 @@ export function StudioShell({
         {!compact && column("right")}
         {compact && (
           <MobileTools
-            onPanelChange={openPanel}
-            layersActive={workspace.inspectorTab === "layers"}
-            onDestination={mobileDestination}
-            options={mobileOptions}
-            setOptions={setMobileOptions}
-            dock={dock}
-            rail={rail}
-            narrowSide={narrowSide}
-            onSideExpanded={setSideExpanded}
-            mobileWidth={mobileWidth}
-            shortLandscape={shortLandscape}
             locale={locale}
             copy={copy}
             panel={workspace.panel}
             suspended={focus}
-            preferences={panels}
-            onPreferences={changePanels}
-            snaps={snaps}
-            onLiveHeight={setLiveSheetHeight}
-            liveHeight={liveSheetHeight}
-            liveWidth={livePanelWidth}
-            onLiveWidth={setLivePanelWidth}
-            onDragging={setResizing}
+            tab={mobileTab}
+            onTab={selectMobileTab}
+            pinned={pinned}
+            fullscreen={fullscreen}
+            onPin={togglePin}
+            onFullscreen={toggleFullscreen}
             onClose={closePanel}
             library={library}
             inspector={inspector()}
@@ -653,6 +655,14 @@ export function StudioShell({
       </main>
       {!compact && arrangePresent && (
         <ArrangeWorkspace
+          view={workspace.view}
+          columnWidths={[
+            widths.library,
+            mainSize.width - widths.library - widths.inspector,
+            widths.inspector,
+          ]}
+          onView={(view) => editor.controller.setView(view)}
+          onFit={() => setCamera(initialCamera)}
           open={arranging}
           onClosed={() => setArrangePresent(false)}
           layout={desktop}
@@ -662,7 +672,9 @@ export function StudioShell({
           onClose={() => setArranging(false)}
         />
       )}
-      <WorkflowBar locale={locale} copy={copy} product={product} variant={variant} />
+      {(!compact || workspace.panel === null) && (
+        <WorkflowBar locale={locale} copy={copy} product={product} variant={variant} />
+      )}
     </div>
   );
 }

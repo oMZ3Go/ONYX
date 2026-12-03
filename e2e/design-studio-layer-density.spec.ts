@@ -1,4 +1,5 @@
-﻿import { expect, test } from "./browser-test";
+import { selectMobileTab } from "./studio-controls";
+import { expect, test } from "./browser-test";
 import ar from "../messages/ar.json";
 import en from "../messages/en.json";
 
@@ -22,7 +23,7 @@ for (const mobile of [false, true]) {
           for (let i = 0; i < 7; i++) await page.locator(".ds-library-add:visible").first().click();
           if (mobile) {
             await page.setViewportSize({ width: 375, height: 812 });
-            await page.locator("#ds-toggle-layers").tap();
+            await selectMobileTab(page, "layers");
           }
           const panel = page.locator(".ds-layers:visible");
           const rows = panel
@@ -40,18 +41,12 @@ for (const mobile of [false, true]) {
             ).toBeEnabled();
             await order.tap();
             await expect(order).toHaveAttribute("aria-expanded", "false");
-            const sheet = page.locator(".ds-panel-dialog");
-            for (const name of [
-              copy.dockTop,
-              copy.floating,
-              copy.dockLeft,
-              copy.dockRight,
-              copy.dockBottom,
+            for (const view of [
+              { width: 390, height: 844 },
+              { width: 768, height: 1024 },
+              { width: 375, height: 812 },
             ]) {
-              await page.locator(".ds-sheet-settings").tap();
-              await sheet.getByRole("button", { name, exact: true }).tap();
-              if ((await sheet.getAttribute("data-rail")) === "true")
-                await sheet.locator("#ds-toggle-layers").tap();
+              await page.setViewportSize(view);
               await expect(rows.first()).toBeInViewport({ ratio: 0.99 });
               await expect(rows.nth(1)).toBeInViewport({ ratio: 0.99 });
               for (const control of await rows.first().getByRole("button").all()) {

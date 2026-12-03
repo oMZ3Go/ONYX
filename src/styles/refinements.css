@@ -117,16 +117,12 @@
   max-height: calc(100dvh - var(--header-height));
   overflow-y: auto;
   overscroll-behavior-y: contain;
-  scrollbar-width: none;
   background-image: linear-gradient(
     110deg,
     transparent 45%,
     rgb(138 169 186 / 6%),
     transparent 70%
   );
-}
-.mobile-navigation nav::-webkit-scrollbar {
-  display: none;
 }
 .mobile-menu-content {
   position: relative;

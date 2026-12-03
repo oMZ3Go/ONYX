@@ -316,6 +316,7 @@ for (const locale of ["en", "ar"] as const)
     await expect(toolbar).toHaveCount(0);
     await page.locator(".ds-garments .ds-object-hit").click();
     await expect(toolbar).toBeVisible();
+    await expect(toolbar).toBeInViewport({ ratio: 1 });
     await expect(toolbar).toHaveText("");
     expect((await toolbar.boundingBox())!.height).toBeLessThan(60);
     await expect(
@@ -354,12 +355,27 @@ for (const locale of ["en", "ar"] as const)
     await expect(toolbar).toBeVisible();
     await page.setViewportSize({ width: 390, height: 844 });
     await settled(page);
-    const a = (await toolbar.boundingBox())!,
-      v = (await page.locator(".ds-viewport").boundingBox())!;
-    expect(a.x).toBeGreaterThanOrEqual(v.x);
-    expect(a.x + a.width).toBeLessThanOrEqual(v.x + v.width + 1);
-    expect(a.y).toBeGreaterThanOrEqual(v.y);
-    expect(a.y + a.height).toBeLessThanOrEqual(v.y + v.height + 1);
+    await expect(toolbar).toHaveAttribute("data-mobile", "true");
+    await expect(toolbar).toBeInViewport({ ratio: 1 });
+    const rail = (await toolbar.boundingBox())!;
+    const preview = (await page.locator(".ds-viewport").boundingBox())!;
+    const workspace = (await page.locator(".ds-canvas").boundingBox())!;
+    expect(Math.abs(rail.x + rail.width - (preview.x + preview.width))).toBeLessThan(1);
+    const selection = (await page.locator(".ds-selection-box").boundingBox())!;
+    expect(rail.x).toBeGreaterThan(selection.x + selection.width);
+    expect(rail.x + rail.width).toBeLessThanOrEqual(workspace.x + workspace.width);
+    expect(rail.y).toBeGreaterThanOrEqual(workspace.y);
+    expect(rail.y + rail.height).toBeLessThanOrEqual(workspace.y + workspace.height);
+    const commands = toolbar.getByRole("button");
+    await expect(commands).toHaveCount(5);
+    for (const command of await commands.all()) {
+      expect(
+        await command.evaluate((button) => {
+          const { left, top, width, height } = button.getBoundingClientRect();
+          return button.contains(document.elementFromPoint(left + width / 2, top + height / 2));
+        }),
+      ).toBe(true);
+    }
     await toolbar.getByRole("button", { name: copy.editor.delete, exact: true }).click();
     await expect(page.locator(".ds-garments .ds-object-hit")).toHaveCount(1);
   });

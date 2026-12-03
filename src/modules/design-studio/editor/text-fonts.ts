@@ -222,6 +222,22 @@ function loadFace(id: string, face: Face) {
 export async function loadTextFont(id: string, style: "normal" | "italic" = "normal", text = "") {
   await Promise.all(resources(id, style, text).map((f) => loadFace(id, f)));
 }
+
+/** A preset chip displays one script at one weight. Placed text still loads the full face set. */
+export async function loadPresetFont(
+  id: string,
+  style: "normal" | "italic",
+  script: "en" | "ar",
+  weight: number,
+) {
+  const face = resources(id, style, script === "ar" ? "خ" : "A").find((candidate) => {
+    if (candidate.script !== script) return false;
+    const [min, max = min] = candidate.weight.split(" ").map(Number);
+    return weight >= min! && weight <= max!;
+  });
+  if (!face) throw new Error("Preset sample unavailable");
+  await loadFace(id, face);
+}
 export function textFontReady(id: string, style: "normal" | "italic", text: string) {
   const font = textFonts.find((f) => f.id === id);
   if (!font || (style === "italic" && !font.italic)) return false;

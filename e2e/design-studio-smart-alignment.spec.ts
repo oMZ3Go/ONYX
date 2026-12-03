@@ -1,4 +1,4 @@
-import { showEditingTools } from "./studio-controls";
+import { selectMobileTab, showEditingTools } from "./studio-controls";
 import { expect, test } from "./browser-test";
 import en from "../messages/en.json";
 import ar from "../messages/ar.json";
@@ -11,7 +11,7 @@ test.describe("one-finger camera ownership", () => {
   }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/en/design-studio");
-    await page.locator("#ds-toggle-library").click();
+    await selectMobileTab(page, "artwork");
     await page.locator(".ds-library-add").first().click();
     await page.getByRole("button", { name: en.designStudio.closePanel, exact: true }).click();
     const viewport = page.locator(".ds-viewport"),

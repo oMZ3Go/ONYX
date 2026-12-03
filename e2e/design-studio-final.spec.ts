@@ -1,4 +1,4 @@
-import { setStudioTheme } from "./studio-controls";
+import { selectMobileTab, setStudioTheme } from "./studio-controls";
 import { mkdir } from "node:fs/promises";
 import { test, expect, type Page } from "./browser-test";
 import { studioImagesReady } from "./studio-images";
@@ -33,7 +33,11 @@ async function bounds(page: Page) {
     ? await page.locator("#ds-mobile-tools").boundingBox()
     : null;
   if (panel) {
-    const main = await page.locator(".ds-layout").boundingBox();
+    const selector =
+      (await page.locator("#ds-mobile-tools").getAttribute("data-fullscreen")) === "true"
+        ? ".ds-page"
+        : ".ds-layout";
+    const main = await page.locator(selector).boundingBox();
     expect(panel.x).toBeGreaterThanOrEqual(main!.x);
     expect(panel.y).toBeGreaterThanOrEqual(main!.y);
     expect(panel.x + panel.width).toBeLessThanOrEqual(main!.x + main!.width + 1);
@@ -58,10 +62,17 @@ for (const locale of ["en", "ar"] as const) {
     for (const zoom of [150, 200, 300]) {
       while (Number(await page.locator(".ds-viewport").getAttribute("data-zoom")) < zoom)
         await page.getByRole("button", { name: copy.workspace.zoomIn, exact: true }).click();
-      const image = await page.locator(".ds-garment img").boundingBox();
-      const center = await page.locator(".ds-viewport").boundingBox();
-      expect(image!.x).toBeLessThan(center!.x);
-      expect(image!.x + image!.width).toBeGreaterThan(center!.x + center!.width);
+      // Zoom can promote the decoded preview to a new original image element.
+      // Read both live rectangles in one browser task during that handoff.
+      const overhang = await page.locator(".ds-viewport").evaluate((viewport) => {
+        const garment = viewport.querySelector(".ds-garment img");
+        if (!garment) throw new Error("The garment image is missing during zoom");
+        const image = garment.getBoundingClientRect();
+        const camera = viewport.getBoundingClientRect();
+        return { left: camera.left - image.left, right: image.right - camera.right };
+      });
+      expect(overhang.left).toBeGreaterThan(0);
+      expect(overhang.right).toBeGreaterThan(0);
       await expect(page.locator(".ds-viewport")).toHaveCSS("overflow", "visible");
       await expect(page.locator(".ds-layout")).toHaveCSS("overflow", "visible");
       await expect(page.locator(".ds-page")).toHaveCSS("overflow", "clip");
@@ -128,65 +139,65 @@ for (const locale of ["en", "ar"] as const) {
       await capture(page, `${locale}-${width}-both`);
     }
   });
-  test(`${locale}: floating panels stay bounded and upper tool tabs work with mouse and touch`, async ({
+  test(`${locale}: bottom panel stays bounded through orientation changes and both upper destinations accept keyboard and touch`, async ({
     page,
   }) => {
-    test.setTimeout(90_000);
     for (const [width, height] of [
       [320, 568],
       [390, 844],
       [768, 1024],
-    ]) {
-      await page.setViewportSize({ width: width!, height: height! });
+    ] as const) {
+      await page.setViewportSize({ width, height });
       await page.goto(`/${locale}/design-studio`);
-      await page.locator("#ds-toggle-library").click();
-      await page.locator(".ds-sheet-settings").click();
-      await page.getByRole("button", { name: copy.dockTop, exact: true }).click();
-      await expect(page.locator("#ds-panel-options")).toBeHidden();
-      for (const section of ["text", "upload", "shapes", "saved", "artwork", "text", "artwork"]) {
-        const tab = page.locator(`#ds-tool-${section}`);
+      const library = page.locator("#ds-toggle-library");
+      const panel = page.locator(".ds-mobile-sheet");
+      for (const section of ["text", "upload", "shapes", "saved", "artwork"] as const) {
+        await library.press("Enter");
+        const tab = page.locator(`#ds-toggle-library-menu [data-item="${section}"]`);
+        await tab.evaluate(async (el) => {
+          await Promise.allSettled(
+            el
+              .closest("[popover]")!
+              .getAnimations()
+              .map((animation) => animation.finished),
+          );
+        });
+        const box = (await tab.boundingBox())!;
+        expect(box.width).toBeGreaterThanOrEqual(44);
+        expect(box.height).toBeGreaterThanOrEqual(44);
         await tab.tap();
-        await expect(tab).toHaveAttribute("aria-expanded", "true");
-        const box = await tab.boundingBox();
-        expect(box!.width).toBeGreaterThanOrEqual(44);
-        expect(box!.height).toBeGreaterThanOrEqual(44);
-        await expect(page.locator("#ds-mobile-tools")).toBeVisible();
+        await expect(panel).toHaveAttribute("data-tab", section);
       }
-      await capture(page, `${locale}-${width}-above`);
-      await page.locator(".ds-sheet-settings").click();
-      await page.getByRole("button", { name: copy.floating, exact: true }).click();
-      await expect(page.locator("#ds-mobile-tools")).toHaveAttribute("data-floating", "true");
       await settled(page);
       await bounds(page);
-      const before = await page.locator("#ds-mobile-tools").boundingBox();
-      await drag(page, ".ds-sheet-position", -50, -90);
-      await settled(page);
-      expect((await page.locator("#ds-mobile-tools").boundingBox())!.y).toBeLessThan(
-        before!.y - 40,
-      );
-      await page.locator(".ds-sheet-position").focus();
-      await page.keyboard.press("Home");
-      await page.keyboard.press("ArrowUp");
-      await bounds(page);
-      await capture(page, `${locale}-${width}-floating`);
-      await page.locator("#ds-tool-upload").click();
-      await page.locator("#ds-tool-artwork").click();
+      await panel.locator(".ds-sheet-fullscreen").press("Enter");
+      await expect(panel).toHaveAttribute("data-fullscreen", "true");
+      await expect.poll(() => panel.boundingBox()).toEqual({ x: 0, y: 0, width, height });
+      expect(
+        await panel.locator(".ds-sheet-heading > button").evaluateAll((buttons) =>
+          buttons.every((button) => {
+            const r = button.getBoundingClientRect();
+            return button.contains(
+              document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2),
+            );
+          }),
+        ),
+      ).toBe(true);
+      await capture(page, `${locale}-${width}-fullscreen-panel`);
       await page.setViewportSize({ width: 844, height: 390 });
       await settled(page);
       await bounds(page);
-      await page.setViewportSize({ width: width!, height: height! });
-      await page.locator(".ds-sheet-settings").click();
-      await page.getByRole("button", { name: copy.dockTop, exact: true }).click();
-      await page.locator("#ds-tool-text").tap();
-      await page.locator("#ds-tool-artwork").tap();
-      await page.locator(".ds-sheet-settings").click();
-      await page.getByRole("button", { name: copy.dockBottom, exact: true }).click();
-      await page.locator(".ds-sheet-settings").click();
-      await page.getByRole("button", { name: copy.resetPanel, exact: true }).click();
-      await expect(page.locator(".ds-page")).toHaveAttribute("data-panel-dock", "bottom");
+      await selectMobileTab(page, "layers");
+      await expect(panel.locator(".ds-editor-layers")).toBeInViewport();
+      await panel.locator(".ds-sheet-fullscreen").tap();
+      await expect(panel).toHaveAttribute("data-fullscreen", "false");
+      await page.setViewportSize({ width, height });
+      await settled(page);
       await bounds(page);
-      await capture(page, `${locale}-${width}-below`);
-      await expect(page.locator(".ds-save-status")).toContainText(copy.notSaved);
+      await capture(page, `${locale}-${width}-layers`);
+      await panel.locator(".ds-sheet-close").tap();
+      await expect(panel).toBeHidden();
+      await expect(page.locator(".ds-page")).toHaveAttribute("data-undo-count", "0");
     }
   });
 }

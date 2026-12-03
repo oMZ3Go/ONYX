@@ -18,8 +18,10 @@ for (const locale of ["en", "ar"] as const) {
       await page.locator("#ds-tool-text").click();
       const library = page.locator(".ds-text-library");
       await library.locator("textarea").fill(phrase);
+      if (locale === "ar")
+        await library.locator("summary").filter({ hasText: labels.morePresets }).click();
       await library.getByRole("button", { name: labels.display, exact: true }).click();
-      await expect(library.locator(".ds-font-specimen")).toHaveText(phrase);
+      await expect(library.locator(".ds-draft-specimen")).toHaveValue(phrase);
       await expect(library.locator(".ds-text-add")).toBeEnabled();
       expect(await revision()).toBe("0");
       await info.attach("text-library", {

@@ -91,7 +91,15 @@ export function PlacementInspector({
   const [preview, setPreview] = useState(false);
   const [failed, setFailed] = useState(false);
   const asset = describe(item, { copy, locale });
-  const image: PreviewImage = asset;
+  const image: PreviewImage =
+    item.kind === "artwork"
+      ? {
+          ...asset,
+          src: item.artwork.source.originalSrc,
+          width: item.artwork.source.originalWidth ?? asset.width,
+          height: item.artwork.source.originalHeight ?? asset.height,
+        }
+      : asset;
   const side = editor.state.activeSide;
   function add() {
     switch (item.kind) {
@@ -102,10 +110,10 @@ export function PlacementInspector({
         editor.controller.addUpload(side, item.upload.record.id);
         break;
       case "shape":
-        editor.controller.addShape(side, item.type);
+        editor.controller.addShape(side, item.type, item);
         break;
       case "sticker":
-        editor.controller.addSticker(side, item.id);
+        editor.controller.addSticker(side, item.id, item.colors);
         break;
     }
     onPlaced();
@@ -208,6 +216,8 @@ export function PlacementInspector({
         <ImagePreview
           image={image}
           graphic={asset.graphic}
+          caption={asset.category ? `${asset.type} · ${asset.category}` : asset.type}
+          icon={item.kind === "sticker" ? "sticker" : item.kind === "shape" ? "shapes" : undefined}
           copy={copy}
           locale={locale}
           side={side}

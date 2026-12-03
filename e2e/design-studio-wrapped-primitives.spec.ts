@@ -100,16 +100,33 @@ async function wrap(page: Page, side: Side, edges: RegExp) {
   await expect(dest.locator(".ds-object-hit")).toHaveCount(0);
   await expect(dest.locator("[data-seam-source]")).toHaveAttribute("data-seam-edges", edges);
 }
-async function bitmap(page: Page, side: Side) {
+async function bitmap(page: Page, side: Side, line?: { center: Point; tip: Point }) {
   const png = await page
     .locator('.ds-garments [data-editor-side="' + side + '"]')
-    .evaluate(async (el) => {
+    .evaluate(async (el, line) => {
       await new Promise<void>((resolve) =>
         requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
       );
-      const canvas = el.querySelector("canvas")!,
+      const actual = el.querySelector("canvas")!,
         host = el.getBoundingClientRect(),
-        box = canvas.getBoundingClientRect();
+        box = actual.getBoundingClientRect();
+      let canvas = actual;
+      if (line) {
+        // Independent straight strip at the sampled screen density. The tested
+        // cross-sections stop well before its rounded end caps.
+        canvas = document.createElement("canvas");
+        canvas.width = actual.width;
+        canvas.height = actual.height;
+        const ctx = canvas.getContext("2d")!;
+        const pitch = (host.width * window.devicePixelRatio) / 1774;
+        ctx.scale(pitch, pitch);
+        ctx.translate(line.center.x, line.center.y);
+        ctx.rotate(Math.atan2(line.tip.y - line.center.y, line.tip.x - line.center.x));
+        ctx.fillStyle = "#27c4bd";
+        const length = (250 * 100) / 124;
+        const thickness = (100 * 24) / 124;
+        ctx.fillRect(-length / 2, -thickness / 2, length, thickness);
+      }
       const registered = document.createElement("canvas");
       registered.width = 1774;
       registered.height = 887;
@@ -123,7 +140,7 @@ async function bitmap(page: Page, side: Side) {
           (box.height * 887) / host.height,
         );
       return registered.toDataURL().split(",")[1]!;
-    });
+    }, line);
   return sharp(Buffer.from(png, "base64")).ensureAlpha().raw().toBuffer();
 }
 function hemToCrown(a: Buffer, b: Buffer) {
@@ -188,7 +205,44 @@ for (const side of ["front", "back"] as const) {
       if ((await link.getAttribute("aria-pressed")) === "true") await link.click();
       await dimensions(page, 260, 230, 0);
       await move(page, 887, 445);
-      const reference = await bitmap(page, side);
+      const centered = await bitmap(page, side);
+      // Register the original fixture at its authored document transform. Its
+      // available samples must not depend on camera Fit or on the renderer.
+      const resized = await sharp(diagnostic).resize(260, 230, { fit: "fill" }).png().toBuffer();
+      const reference = await sharp({
+        create: { width, height, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } },
+      })
+        .composite([{ input: resized, left: 887 - 130, top: 445 - 115 }])
+        .raw()
+        .toBuffer();
+      const scored = new Map<number, boolean>();
+      const interior = (local: Point, expected: number[]) => {
+        const key = at(local);
+        const cached = scored.get(key);
+        if (cached !== undefined) return cached;
+        // A four-pixel window covers the independent photo fit and physical
+        // pixel footprint. Check every neighbor so a line or numeral between
+        // stencil corners cannot be mistaken for part of a solid interior.
+        const ramp = expected[3]! > 32 && expected[3]! < 230;
+        // The SVG's right half carries a 24%–85% alpha ramp across 130px.
+        const slope = ramp ? ((0.85 - 0.24) * 255) / 130 : 0;
+        for (let dy = -4; dy <= 4; dy++) {
+          for (let dx = -4; dx <= 4; dx++) {
+            const i = at({ x: local.x + dx, y: local.y + dy });
+            if (
+              Math.abs(reference[i]! - expected[0]!) > 4 ||
+              Math.abs(reference[i + 1]! - expected[1]!) > 4 ||
+              Math.abs(reference[i + 2]! - expected[2]!) > 4 ||
+              Math.abs(reference[i + 3]! - expected[3]! - dx * slope) > 4
+            ) {
+              scored.set(key, false);
+              return false;
+            }
+          }
+        }
+        scored.set(key, true);
+        return true;
+      };
       const sign = side === "front" ? 1 : -1;
       const centerX = side === "front" ? 1322 : 457;
       const centerY = side === "front" ? 714 : 719;
@@ -214,7 +268,9 @@ for (const side of ["front", "back"] as const) {
         previous = rendered;
         let colored = 0,
           clear = 0,
-          wrong = 0;
+          wrong = 0,
+          sourceWrong = 0,
+          translucent = 0;
         const mismatchBins: Record<string, number> = {};
         // At upper rows the free space between the lateral body and the
         // underside of the sleeve is narrow. Lower rows have a wider
@@ -230,22 +286,11 @@ for (const side of ["front", "back"] as const) {
             if (!inside(b, q)) continue;
             const local = { x: 887 + p.x - center, y: 445 + p.y - centerY };
             const expected = paint(reference, local);
-            // Independent photo-tangent fits can differ by ~2 native pixels.
-            // Score only constant-color interiors and true transparent interiors.
-            const stable = [
-              [-4, -4],
-              [-4, 4],
-              [4, -4],
-              [4, 4],
-              [4, 0],
-              [0, 4],
-            ].every(
-              ([x, y]) =>
-                delta(expected, paint(reference, { x: local.x + x!, y: local.y + y! })) <= 4,
-            );
-            if (!stable) continue;
+            if (!interior(local, expected)) continue;
             if (expected[3]! > 32) colored++;
             else clear++;
+            if (expected[3]! > 32 && expected[3]! < 230) translucent++;
+            if (delta(expected, paint(centered, local)) > 15) sourceWrong++;
             if (delta(expected, paint(rendered, q)) > 15) {
               wrong++;
               const bin = Math.floor(y / 15) * 15 + "/" + Math.floor(depth / 15) * 15;
@@ -258,11 +303,46 @@ for (const side of ["front", "back"] as const) {
           colored,
           "painted strata of the numbered fixture, including graduated alpha",
         ).toBeGreaterThan(220);
+        if (side === "back") expect(translucent, "transferred alpha ramp").toBeGreaterThan(220);
+        expect(sourceWrong / probes, "centered source against fixture").toBeLessThan(0.015);
         expect(
           wrong / probes,
           JSON.stringify({ dx, colored, clear, wrong, mismatchBins }),
         ).toBeLessThan(0.015);
-        measurements.push({ dx, colored, clear, wrong, transitions });
+        const cutout = [];
+        if (side === "back") {
+          // The SVG window occupies x=202…245, y=103…143. These cells and its
+          // three painted neighbors land on the opposite torso above the hem.
+          const cells = [214, 224, 234].flatMap((x) => [115, 123, 131].map((y) => [x, y, 0]));
+          for (const [x, y, alpha] of [
+            ...cells,
+            [224, 96, 255],
+            [224, 152, 255],
+            [254, 124, 255],
+          ]) {
+            const local = { x: ((x! + 0.5) * 260) / 364 - 130, y: ((y! + 0.5) * 230) / 368 - 115 };
+            const p = { x: center + local.x, y: centerY + local.y };
+            const q = contact.map(p);
+            expect(inside(a, p)).toBe(false);
+            expect(inside(b, q)).toBe(true);
+            expect(paint(reference, { x: 887 + local.x, y: 445 + local.y })[3]).toBe(alpha);
+            const actual = paint(rendered, q)[3]!;
+            expect(Math.abs(actual - alpha!), JSON.stringify({ dx, x, y, q, actual })).toBeLessThan(
+              7,
+            );
+            cutout.push(actual);
+          }
+        }
+        measurements.push({
+          dx,
+          colored,
+          clear,
+          translucent,
+          sourceWrong,
+          wrong,
+          transitions,
+          cutout,
+        });
       }
       await info.attach("native moving-flank sample counts", {
         body: JSON.stringify(measurements),
@@ -350,29 +430,51 @@ test("a diagonal stroke retains its measured slope, color and width across the o
   const registration = flank("back", a, b);
   await move(page, registration.left, 650);
   await wrap(page, "back", /left/);
-  const [source, target] = await Promise.all([bitmap(page, "back"), bitmap(page, "front")]);
-  const radians = (31 * Math.PI) / 180,
-    c = Math.cos(radians),
-    s = Math.sin(radians),
-    readings = [];
-  for (const along of [-82, -62, -42, -22, 22, 42, 62, 82]) {
-    const linked = along < 0,
-      solid: number[] = [];
-    for (let normal = -19; normal <= 19; normal++) {
-      const p = { x: registration.left + c * along - s * normal, y: 650 + s * along + c * normal };
-      const q = linked ? registration.map(p) : p;
-      expect(inside(linked ? b : a, q)).toBe(true);
-      const pixel = paint(linked ? target : source, q);
-      if (pixel[3]! > 128) solid.push(normal);
-      if (Math.abs(normal) <= 5) expect(delta(pixel, [...fill, 255])).toBeLessThan(10);
-      if (Math.abs(normal) >= 15) expect(pixel[3]!).toBeLessThan(7);
+  const center = { x: registration.left, y: 650 };
+  const radians = (31 * Math.PI) / 180;
+  const c = Math.cos(radians),
+    s = Math.sin(radians);
+  const tip = { x: center.x + 90 * c, y: center.y + 90 * s };
+  const readings = [];
+  for (const zoom of [100, 200]) {
+    if (zoom === 200) {
+      const increase = page.getByRole("button", { name: copy.workspace.zoomIn, exact: true });
+      for (let i = 0; i < 4; i++) await increase.click();
     }
-    const first = solid[0]!,
-      last = solid.at(-1)!;
-    // 24 stroke units in the 124-unit padded drawing map to a 100px native height.
-    expect(Math.abs((first + last) / 2)).toBeLessThanOrEqual(2);
-    expect(Math.abs(last - first + 1 - (100 * 24) / 124)).toBeLessThan(3);
-    readings.push({ along, first, last });
+    await expect(page.locator(".ds-viewport")).toHaveAttribute("data-zoom", String(zoom));
+    const [source, target, sourceReference, targetReference] = await Promise.all([
+      bitmap(page, "back"),
+      bitmap(page, "front"),
+      bitmap(page, "back", { center, tip }),
+      bitmap(page, "front", { center: registration.map(center), tip: registration.map(tip) }),
+    ]);
+    for (const along of [-82, -62, -42, -22, 22, 42, 62, 82]) {
+      const linked = along < 0,
+        solid: number[] = [];
+      for (let normal = -19; normal <= 19; normal++) {
+        const p = { x: center.x + c * along - s * normal, y: center.y + s * along + c * normal };
+        const q = linked ? registration.map(p) : p;
+        expect(inside(linked ? b : a, q)).toBe(true);
+        const pixel = paint(linked ? target : source, q);
+        if (pixel[3]! > 128) solid.push(normal);
+        if (Math.abs(normal) <= 5) {
+          const expected = paint(linked ? targetReference : sourceReference, q);
+          expect(
+            delta(pixel, expected),
+            JSON.stringify({ zoom, along, normal, pixel, expected }),
+          ).toBeLessThan(10);
+          // The higher camera density also resolves full opacity at every interior probe.
+          if (zoom === 200) expect(delta(pixel, [...fill, 255])).toBeLessThan(10);
+        }
+        if (Math.abs(normal) >= 15) expect(pixel[3]!).toBeLessThan(7);
+      }
+      const first = solid[0]!,
+        last = solid.at(-1)!;
+      // 24 stroke units in the 124-unit padded drawing map to a 100px native height.
+      expect(Math.abs((first + last) / 2)).toBeLessThanOrEqual(2);
+      expect(Math.abs(last - first + 1 - (100 * 24) / 124)).toBeLessThan(3);
+      readings.push({ zoom, along, first, last });
+    }
   }
   await info.attach("independent stroke cross-sections", {
     body: JSON.stringify(readings),

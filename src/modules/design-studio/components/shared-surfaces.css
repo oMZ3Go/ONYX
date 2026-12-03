@@ -1,0 +1,75 @@
+.ds-page {
+  --ds-surface-radius: 14px;
+  --ds-card-radius: 9px;
+  --ds-control-radius: 8px;
+  --ds-surface-edge: color-mix(in srgb, var(--ds-line) 82%, var(--ds-panel));
+  --ds-card-edge: color-mix(in srgb, var(--ds-line) 60%, var(--ds-panel));
+  --ds-rim: inset 0 1px 0 rgb(255 255 255 / 5%);
+  --ds-secondary: linear-gradient(155deg, var(--ds-chrome-hover), var(--ds-control));
+}
+.ds-page[data-theme="light"] {
+  --ds-rim: inset 0 1px 0 rgb(255 255 255 / 72%);
+}
+.ds-surface,
+.ds-page .ds-mobile-sheet {
+  border-color: var(--ds-surface-edge);
+  border-radius: var(--ds-surface-radius);
+  box-shadow:
+    var(--ds-rim),
+    0 3px 12px var(--ds-shadow);
+}
+.ds-page :is(.ds-library-card, .ds-sticker-card, .ds-upload-card) {
+  border-color: var(--ds-card-edge);
+  border-radius: var(--ds-card-radius);
+}
+.ds-page :is(.ds-library-card, .ds-sticker-card)[data-inspected="true"] {
+  border-color: var(--ds-selection-line);
+  box-shadow: var(--ds-rim);
+}
+.ds-page :is(.ds-upload-add, .ds-add-reference),
+.ds-page .ds-native-text-actions button:last-child {
+  background: var(--ds-primary);
+  color: var(--ds-selected-ink);
+  border-radius: var(--ds-control-radius);
+}
+.ds-page :is(.ds-library-card .ds-library-add, .ds-upload-preview, .ds-preview-back) {
+  background: var(--ds-secondary);
+  color: var(--ds-text);
+}
+.ds-page
+  :is(.ds-add-reference, .ds-upload-add, .ds-overlay-primary, .ds-preview-back, .ds-library-add) {
+  box-shadow: var(--ds-rim);
+  transition:
+    filter var(--ds-micro) var(--ds-ease),
+    border-color var(--ds-micro) var(--ds-ease);
+}
+@media (hover: hover) and (pointer: fine) {
+  .ds-page :is(.ds-add-reference, .ds-upload-add, .ds-preview-back, .ds-library-add):hover:enabled {
+    filter: brightness(1.07);
+    border-color: var(--ds-selection-line);
+  }
+}
+.ds-page :is(.ds-add-reference, .ds-upload-add, .ds-preview-back, .ds-library-add):active:enabled {
+  filter: brightness(0.94);
+}
+.ds-page :is(.ds-upload-remove, [data-action="delete"]):enabled {
+  color: var(--ds-danger);
+}
+.ds-page :is(.ds-add-reference, .ds-upload-add, .ds-overlay-primary):disabled {
+  opacity: 0.56;
+  box-shadow: none;
+}
+.ds-page svg.ds-label-icon {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  margin-inline-end: 6px;
+  vertical-align: -0.16em;
+  color: var(--ds-icon-accent);
+}
+@media (prefers-reduced-motion: reduce) {
+  .ds-page
+    :is(.ds-add-reference, .ds-upload-add, .ds-overlay-primary, .ds-preview-back, .ds-library-add) {
+    transition: none;
+  }
+}

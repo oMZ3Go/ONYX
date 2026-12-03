@@ -107,7 +107,7 @@
   margin-block: 4px 7px;
   border: 1px solid var(--ds-selection-line);
   border-radius: 8px;
-  background: var(--ds-selected);
+  background: var(--ds-primary);
   color: var(--ds-selected-ink);
   font: inherit;
   font-weight: 650;

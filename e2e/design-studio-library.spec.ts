@@ -1,3 +1,4 @@
+import { selectMobileTab } from "./studio-controls";
 import { test, expect } from "./browser-test";
 import { setStudioTheme } from "./studio-controls";
 import en from "../messages/en.json";
@@ -88,7 +89,7 @@ test.describe("compact design library", () => {
       await page.goto(`/${locale}/design-studio`);
       const theme = locale === "ar" ? "light" : "dark";
       await setStudioTheme(page, theme);
-      await page.locator("#ds-toggle-library").tap();
+      await selectMobileTab(page, "artwork");
       const panel = page.locator("#ds-library-panel");
       await expect(panel).toBeVisible();
       const categories = panel.getByRole("group", { name: copy.library.categories });
@@ -106,7 +107,7 @@ test.describe("compact design library", () => {
         contentType: "image/png",
       });
       for (const section of ["text", "upload", "shapes", "saved"] as const) {
-        await panel.locator(`#ds-tool-${section}`).tap();
+        await selectMobileTab(page, section);
         const region = panel.locator(`#ds-tool-content-${section}`);
         if (section === "text") {
           await expect(
@@ -123,6 +124,7 @@ test.describe("compact design library", () => {
         if (section === "shapes") {
           await region.getByRole("button", { name: copy.vectors.shapes, exact: true }).tap();
           await expect(region.locator(".ds-vector-card")).toHaveCount(15);
+          await region.locator('[data-vector-id="rectangle"]').tap();
           await expect(region.locator(".ds-vector-add")).toBeEnabled();
           continue;
         }

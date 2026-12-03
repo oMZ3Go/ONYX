@@ -17,6 +17,8 @@ import "@/modules/design-studio/components/desktop-layout.css";
 import "@/modules/design-studio/components/workspace-refinements.css";
 import "@/modules/design-studio/components/workspace-chrome.css";
 import "@/modules/design-studio/components/studio-overlays.css";
+import "@/modules/design-studio/components/shared-surfaces.css";
+import "@/modules/design-studio/components/mobile-workspace.css";
 
 type Props = { params: Promise<{ locale: string }> };
 export const viewport: Viewport = {

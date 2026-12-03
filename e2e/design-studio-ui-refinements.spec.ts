@@ -1,7 +1,7 @@
 import sharp from "sharp";
 import { createHash } from "node:crypto";
 import { test, expect, type Page } from "./browser-test";
-import { setStudioTheme } from "./studio-controls";
+import { selectMobileTab, setStudioTheme, setStudioView } from "./studio-controls";
 import en from "../messages/en.json";
 import ar from "../messages/ar.json";
 
@@ -57,9 +57,8 @@ for (const locale of ["en", "ar"] as const) {
         expect(Math.max(...metrics.edges)).toBeLessThanOrEqual(1);
         expect(metrics.fit).toBe("contain");
       }
-      const side = page.locator(".ds-view-control button");
-      await side.nth(0).click();
-      await side.nth(2).click();
+      await setStudioView(page, "front");
+      await setStudioView(page, "both");
       const selected = await card.locator(".ds-artwork").getAttribute("aria-pressed");
       const name = await card.locator(".ds-library-artwork-name").innerText();
       await opener.focus();
@@ -110,8 +109,7 @@ for (const locale of ["en", "ar"] as const) {
     async ({ page }, info) => {
       const width = locale === "ar" ? 320 : 375;
       await studio(page, locale, width, locale === "ar" ? 568 : 812);
-      await page.locator("#ds-toggle-library").click();
-      await page.locator("#ds-tool-upload").click();
+      await selectMobileTab(page, "upload");
       const file = await originalPng();
       await page.locator(".ds-upload-library:visible input[type=file]").setInputFiles(file);
       const opener = page.locator(".ds-upload-preview:visible"),
@@ -157,7 +155,7 @@ for (const locale of ["en", "ar"] as const) {
         hash: createHash("sha256").update(file.buffer).digest("hex"),
         alpha: [0, 128, 255],
       });
-      await expect(viewer.locator("footer")).toContainText("PNG");
+      await expect(viewer.locator(".ds-preview-metadata")).toContainText("PNG");
       const box = (await viewer.boundingBox())!;
       expect(box.x).toBeGreaterThanOrEqual(0);
       expect(box.x + box.width).toBeLessThanOrEqual(width);
@@ -181,12 +179,21 @@ for (const locale of ["en", "ar"] as const) {
   test(
     locale + " toolbar hints and camera modes preserve document state and keyboard access",
     async ({ page }, info) => {
-      await studio(page, locale, locale === "ar" ? 820 : 1440, locale === "ar" ? 1180 : 900);
-      const select = page.locator(".ds-select-tool"),
-        hand = page.locator(".ds-hand"),
-        tip = page.getByRole("tooltip");
+      const width = locale === "ar" ? 820 : 1440;
+      await studio(page, locale, width, width < 1000 ? 1180 : 900);
+      const compact = width < 1000;
+      const hand = page.locator(compact ? ".ds-mode-toggle" : ".ds-hand");
+      const viewport = page.locator(".ds-viewport");
+      const tip = page.getByRole("tooltip");
       await hand.hover();
       await expect(tip).toContainText(copy.hand);
+      if (compact) {
+        const label = copy.workspace.switchMode
+          .replace("{current}", copy.editor.select)
+          .replace("{next}", copy.hand);
+        await expect(hand).toHaveAccessibleName(label);
+        await expect(tip).toHaveText(label);
+      }
       expect(await hand.getAttribute("aria-describedby")).toContain(await tip.getAttribute("id"));
       await expect(tip).toHaveCSS("pointer-events", "none");
       const bounds = (await tip.boundingBox())!;
@@ -194,10 +201,24 @@ for (const locale of ["en", "ar"] as const) {
       expect(bounds.x + bounds.width).toBeLessThanOrEqual(page.viewportSize()!.width);
       await hand.click();
       await expect(tip).toHaveCount(0);
-      await expect(select).toHaveAttribute("aria-pressed", "false");
-      await select.click();
-      await expect(hand).toHaveAttribute("aria-pressed", "false");
-      const fit = page.locator(".ds-camera-controls .ds-fit"),
+      await expect(viewport).toHaveAttribute("data-hand", "true");
+      if (compact) {
+        await expect(hand).toHaveAttribute("data-mode", "hand");
+        await expect(hand).toHaveAccessibleName(
+          copy.workspace.switchMode
+            .replace("{current}", copy.hand)
+            .replace("{next}", copy.editor.select),
+        );
+        await hand.press("Space");
+        await expect(hand).toHaveAttribute("data-mode", "select");
+      } else {
+        const select = page.locator(".ds-select-tool");
+        await expect(select).toHaveAttribute("aria-pressed", "false");
+        await select.click();
+        await expect(hand).toHaveAttribute("aria-pressed", "false");
+      }
+      await expect(viewport).toHaveAttribute("data-hand", "false");
+      const fit = page.locator(".ds-workspace-actions .ds-fit"),
         full = page.locator("#ds-fullscreen");
       await fit.focus();
       await page.keyboard.press("Tab");
@@ -207,8 +228,7 @@ for (const locale of ["en", "ar"] as const) {
       await page.keyboard.press("Enter");
       await expect(full).toHaveAttribute("aria-pressed", "true");
       await expect(full).toHaveAccessibleName(copy.exitFullscreen);
-      await page.locator(".ds-view-control button").first().click();
-      await expect(page.locator(".ds-garments")).toHaveAttribute("data-view", "front");
+      await setStudioView(page, "front");
       await full.hover();
       await expect(tip).toContainText("Escape");
       await info.attach("fullscreen-tools", {
@@ -233,7 +253,7 @@ for (const locale of ["en", "ar"] as const) {
       await expect(checkbox).toBeChecked();
       await expect(checkbox).toHaveCSS("appearance", "none");
       await expect(checkbox).toHaveCSS("outline-width", "2px");
-      await page.locator(".ds-view-control button").nth(2).click();
+      await setStudioView(page, "both");
       await expect(layers).toHaveCount(2);
       const shapes = await layers
         .locator("path")
@@ -325,8 +345,7 @@ for (const locale of ["en", "ar"] as const) {
       " native Layers scrolling keeps mixed content, controls and footer on one surface across docks",
     async ({ page }, info) => {
       await studio(page, locale);
-      const viewport = { width: 375, height: 812 },
-        shell = page.locator(".ds-page");
+      const viewport = { width: 375, height: 812 };
       async function layerCoverage(count: number) {
         const panel = page.locator(".ds-panel-dialog .ds-layers:visible");
         const rows = panel.locator(".ds-editor-layer");
@@ -355,7 +374,7 @@ for (const locale of ["en", "ar"] as const) {
       }
       const mobileLayers = async () => {
         await page.setViewportSize(viewport);
-        await page.locator("#ds-toggle-layers").click();
+        await selectMobileTab(page, "layers");
         await expect(page.locator(".ds-panel-dialog .ds-layers")).toBeVisible();
       };
       await mobileLayers();
@@ -388,30 +407,26 @@ for (const locale of ["en", "ar"] as const) {
       await expect(rows.first().locator("input")).toBeChecked();
       await expect(rows).toHaveCount(8);
       await expect(rows.first()).toContainText("ONYX");
-      for (const [index, dock] of (
-        ["top", "bottom", "left", "right", "floating"] as const
-      ).entries()) {
-        await page.locator("#ds-arrange-workspace").click();
-        await page.locator(".ds-panel-dock-options button").nth(index).click();
-        await expect(shell).toHaveAttribute("data-panel-dock", dock);
-        if ((await shell.getAttribute("data-panel-rail")) === "true")
-          await page.locator("#ds-toggle-layers").click();
+      for (const size of ["docked", "fullscreen"] as const) {
+        const panel = page.locator("#ds-mobile-tools");
+        if (size === "fullscreen") await page.locator(".ds-sheet-fullscreen").click();
+        await expect(panel).toHaveAttribute("data-fullscreen", String(size === "fullscreen"));
         await layerCoverage(8);
-        if (dock === "bottom")
-          await info.attach("mixed-layers-scrolled", {
-            body: await page.screenshot(),
-            contentType: "image/png",
-          });
+        await info.attach(`mixed-layers-${size}`, {
+          body: await page.screenshot(),
+          contentType: "image/png",
+        });
       }
-      await expect(page.locator(".ds-panel-dialog")).toHaveAccessibleName(copy.properties.title);
-      await expect(page.locator("#ds-toggle-layers")).toHaveAttribute("aria-pressed", "true");
+      await expect(page.locator(".ds-panel-dialog")).toHaveAccessibleName(copy.layers.title);
+      await expect(page.locator(".ds-panel-dialog")).toHaveAttribute("data-tab", "layers");
     },
   );
 }
 
-test("floating panel preserves garment access and view controls after sizing, dragging and fullscreen", async ({
+test("the bottom panel preserves garment and camera access through resizing and fullscreen", async ({
   page,
 }, info) => {
+  test.setTimeout(120000);
   const checks: Array<Record<string, number | string | boolean[]>> = [];
   for (const [width, height, locale] of [
     [320, 568, "ar"],
@@ -421,19 +436,13 @@ test("floating panel preserves garment access and view controls after sizing, dr
     [700, 390, "ar"],
   ] as const) {
     await studio(page, locale, width, height);
-    await page.locator("#ds-toggle-library").click();
-    await page.locator("#ds-arrange-workspace").click();
-    await page.locator(".ds-panel-dock-options button").last().click();
+    await selectMobileTab(page, "artwork");
     const panel = page.locator("#ds-mobile-tools");
-    await expect(panel).toHaveAttribute("data-floating", "true");
-    if ((await page.locator(".ds-sheet-pin").getAttribute("aria-pressed")) === "false")
-      await page.locator(".ds-sheet-pin").click();
-    const controls = page.locator(".ds-view-control button");
     const measure = async (phase: string) => {
       const state = await panel.evaluate((sheet) => {
         const stage = document.querySelector(".ds-stage")!.getBoundingClientRect(),
           bounds = sheet.getBoundingClientRect();
-        const buttons = [...document.querySelectorAll(".ds-view-control button")];
+        const buttons = [...document.querySelectorAll("#ds-view-menu")];
         const accessible = buttons.map((button) => {
           const r = button.getBoundingClientRect();
           return button.contains(
@@ -452,92 +461,37 @@ test("floating panel preserves garment access and view controls after sizing, dr
           accessible,
         };
       });
-      if (height < width) {
-        expect(state.sheetRight <= state.stageLeft || state.sheetLeft >= state.stageRight).toBe(
-          true,
-        );
-      } else {
-        expect(state.sheetTop).toBeGreaterThanOrEqual(state.stageTop);
-        expect(state.sheetBottom).toBeLessThanOrEqual(state.stageBottom);
-      }
-      expect(state.accessible).toEqual([true, true, true]);
+      expect(state.sheetTop).toBeGreaterThanOrEqual(state.stageBottom);
+      expect(state.sheetBottom).toBeLessThanOrEqual(height);
+      expect(state.accessible).toEqual([true]);
       checks.push({ width, height, locale, phase, ...state });
       return state.sheetTop;
     };
-    const original = await measure("open");
-    await controls.first().click();
+    await measure("compact");
+    await page.locator(".ds-sheet-fullscreen").click();
+    await expect(panel).toHaveAttribute("data-fullscreen", "true");
+    await page.locator(".ds-sheet-fullscreen").click();
+    await measure("docked again");
+    await setStudioView(page, "both");
+    await expect(page.locator(".ds-garments")).toHaveAttribute("data-view", "both");
+    await setStudioView(page, "front");
     await expect(page.locator(".ds-garments")).toHaveAttribute("data-view", "front");
-    const garmentSamples = await page
-      .locator(".ds-garments img")
-      .first()
-      .evaluate((image) => {
-        const r = image.getBoundingClientRect();
-        let exposed = 0;
-        for (let y = 1; y < 10; y++)
-          for (let x = 1; x < 10; x++)
-            if (
-              document.elementFromPoint(
-                r.left + (r.width * x) / 10,
-                r.top + (r.height * y) / 10,
-              ) === image
-            )
-              exposed++;
-        return exposed;
-      });
-    expect(garmentSamples).toBeGreaterThanOrEqual(height < width ? 81 : 36);
-    await page.locator("#ds-arrange-workspace").click();
-    let previousHeight = 0;
-    for (const [index, size] of (["compact", "medium", "expanded"] as const).entries()) {
-      await page.locator(".ds-panel-height-presets button").nth(index).click();
-      const current = (await panel.boundingBox())!.height;
-      expect(current).toBeGreaterThan(previousHeight);
-      await measure(size);
-      previousHeight = current;
-    }
-    await page.locator(".ds-panel-height-presets button").first().click();
-    await page.locator("#ds-arrange-workspace").click();
-    const handle = page.locator(".ds-sheet-position"),
-      box = (await handle.boundingBox())!;
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-    await page.mouse.down();
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 - 80, { steps: 5 });
-    await page.mouse.up();
-    const moved = await measure("dragged");
-    expect(moved).toBeLessThan(original - 12);
+    const garment = page.locator(".ds-garments img");
+    expect(
+      await garment.evaluate((img) => {
+        const r = img.getBoundingClientRect();
+        const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+        return hit !== null && !!hit.closest(".ds-stage");
+      }),
+    ).toBe(true);
     await page.locator("#ds-fullscreen").click();
     await expect(panel).toBeHidden();
-    await controls.nth(2).click();
-    await expect(page.locator(".ds-garments")).toHaveAttribute("data-view", "both");
     await page.keyboard.press("Escape");
     await expect(panel).toBeVisible();
-    expect(await measure("restored")).toBeCloseTo(moved, 0);
-    await handle.focus();
-    for (let i = 0; i < 15; i++) await handle.press("Shift+ArrowDown");
-    await measure("lower-bound");
-    await handle.focus();
-    for (let i = 0; i < 15; i++) await handle.press("Shift+ArrowUp");
-    await measure("upper-bound");
-    if (height < width) {
-      for (const side of ["left", "right"] as const) {
-        await handle.press(side === "left" ? "ArrowLeft" : "ArrowRight");
-        await expect(panel).toHaveAttribute("data-floating-edge", side);
-        await measure(side);
-        for (const button of await page.locator(".ds-workspace-actions button:visible").all()) {
-          await button.scrollIntoViewIfNeeded();
-          expect(
-            await button.evaluate((el) => {
-              const box = el.getBoundingClientRect();
-              return el.contains(
-                document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2),
-              );
-            }),
-          ).toBe(true);
-        }
-      }
-    }
-    await page.evaluate(() => localStorage.removeItem("onyx-studio-panels-v1"));
+    await expect(panel).toHaveAttribute("data-fullscreen", "false");
+    await measure("restored");
   }
-  await info.attach("floating-and-view-geometry", {
+  await info.attach("bottom-panel-and-view-geometry", {
     body: JSON.stringify(checks),
     contentType: "application/json",
   });

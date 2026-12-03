@@ -1,54 +1,103 @@
-import { useEffectEvent, useLayoutEffect, useRef, type MouseEvent } from "react";
+﻿import { useEffectEvent, useLayoutEffect, useRef, type MouseEvent, type RefObject } from "react";
 
-/** Keep native modality and focus until the surface and its scrim finish leaving. */
+function durationInMilliseconds(value: string) {
+  const duration = Number.parseFloat(value);
+  return value.trimEnd().endsWith("ms") ? duration : duration * 1000;
+}
+
+/** Paint the live surface through a dry-brush edge, then release the mask and its layer. */
+export function useStudioBrush(
+  ref: RefObject<HTMLElement | null>,
+  present: boolean,
+  open: boolean,
+  onClosed: () => void,
+) {
+  const track = useRef<Animation | null>(null);
+  const closed = useEffectEvent(onClosed);
+  useLayoutEffect(() => {
+    if (!present) return;
+    const element = ref.current!;
+    const reduced = matchMedia("(prefers-reduced-motion: reduce), (forced-colors: active)");
+    let current = true;
+    const finish = () => {
+      if (!current) return;
+      current = false;
+      track.current?.cancel();
+      track.current = null;
+      delete element.dataset.brushing;
+      if (!open) closed();
+    };
+    const preferenceChanged = () => {
+      if (reduced.matches) finish();
+    };
+    if (reduced.matches) {
+      finish();
+      return;
+    }
+    const style = getComputedStyle(element);
+    const duration = durationInMilliseconds(style.getPropertyValue("--ds-overlay-enter"));
+    const exitDuration = durationInMilliseconds(style.getPropertyValue("--ds-overlay-exit"));
+    if (!track.current) {
+      element.dataset.brushing = "true";
+      const frames = CSS.supports("mask-position", "100% 0")
+        ? [{ maskPosition: "100% 0%" }, { maskPosition: "0% 0%" }]
+        : [{ opacity: 0 }, { opacity: 1 }];
+      track.current = element.animate(frames, {
+        duration,
+        easing: style.getPropertyValue("--ds-overlay-ease").trim(),
+        fill: "both",
+      });
+      track.current.pause();
+      track.current.currentTime = open ? 0 : duration;
+    }
+    const animation = track.current;
+    animation.updatePlaybackRate(open ? 1 : -duration / exitDuration);
+    if (!open && animation.currentTime === 0) {
+      finish();
+      return;
+    }
+    animation.play();
+    const backdrop =
+      !open &&
+      element
+        .getAnimations({ subtree: true })
+        .find(
+          (candidate) =>
+            candidate.effect instanceof KeyframeEffect &&
+            candidate.effect.pseudoElement === "::backdrop",
+        );
+    void Promise.allSettled(
+      backdrop ? [animation.finished, backdrop.finished] : [animation.finished],
+    ).then(finish);
+    reduced.addEventListener("change", preferenceChanged);
+    return () => {
+      current = false;
+      reduced.removeEventListener("change", preferenceChanged);
+    };
+  }, [ref, present, open]);
+  useLayoutEffect(() => {
+    const element = ref.current;
+    return () => {
+      track.current?.cancel();
+      track.current = null;
+      if (element) delete element.dataset.brushing;
+    };
+  }, [ref, present]);
+}
+
 export function useStudioDialog(open: boolean, onClosed: () => void) {
   const ref = useRef<HTMLDialogElement>(null);
-  const animation = useRef<Animation | null>(null);
-  const finish = useEffectEvent(onClosed);
   useLayoutEffect(() => {
     const dialog = ref.current!;
     const opener = document.activeElement;
     dialog.showModal();
-    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      const style = getComputedStyle(dialog);
-      animation.current = dialog.animate(
-        [
-          { opacity: 0, transform: "translateY(6px) scale(.986)" },
-          { opacity: 1, transform: "none" },
-        ],
-        {
-          duration: Number.parseFloat(style.getPropertyValue("--ds-overlay-enter")),
-          easing: style.getPropertyValue("--ds-ease").trim(),
-          fill: "both",
-        },
-      );
-    }
     return () => {
-      animation.current?.cancel();
-      animation.current = null;
       dialog.close();
       if (opener instanceof HTMLElement && opener.isConnected)
         opener.focus({ preventScroll: true });
     };
   }, []);
-  useLayoutEffect(() => {
-    const motion = animation.current;
-    if (!motion) {
-      if (!open) finish();
-      return;
-    }
-    motion.updatePlaybackRate(open ? 1 : -1.25);
-    motion.play();
-    let current = true;
-    void motion.finished
-      .then(() => {
-        if (current && !open) finish();
-      })
-      .catch(() => {});
-    return () => {
-      current = false;
-    };
-  }, [open]);
+  useStudioBrush(ref, true, open, onClosed);
   return ref;
 }
 

@@ -6,15 +6,17 @@ export function fitViewport(
   width: number,
   height: number,
   images: readonly ImageAsset[],
-  options: { captions?: boolean; stacked?: boolean; focus?: boolean } = {},
+  options: { captions?: boolean; stacked?: boolean; focus?: boolean; compact?: boolean } = {},
 ) {
   const ratios = images.map((image) => image.width / image.height);
   const totalRatio = ratios.reduce((sum, ratio) => sum + ratio, 0);
   const gap = images.length > 1 ? 20 : 0;
   const caption = options.captions === false ? 0 : 30;
   // Fit is a camera reference, independent of the clipped inspection zoom range.
-  const gutter =
-    width < 700
+  // Compact workspaces reserve a small edge inset around the fitted garment.
+  const gutter = options.compact
+    ? 4
+    : width < 700
       ? options.focus
         ? 16
         : 8

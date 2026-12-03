@@ -70,22 +70,54 @@ for (const locale of ["en", "ar"] as const) {
     const logo = page.locator("header .brand-logo");
     await logo.hover();
     await expect
-      .poll(() => logo.locator("img").evaluate((el) => Number(getComputedStyle(el).opacity)))
+      .poll(() =>
+        logo.evaluate((el) => {
+          const opacity = Number(getComputedStyle(el.querySelector("img")!).opacity);
+          // Hold the real, partially painted hover until the pointer leaves.
+          if (opacity < 0.5) el.getAnimations({ subtree: true }).forEach((a) => a.pause());
+          return opacity;
+        }),
+      )
       .toBeLessThan(0.5);
+    const exit = await logo.evaluateHandle((el) => {
+      const image = el.querySelector("img")!;
+      const held = Number(getComputedStyle(image).opacity);
+      // Capture the return in the real pointerleave task. An arbitrary pair of
+      // frames can both precede its start or arrive after its 260ms duration.
+      const midpoint = new Promise<number>((resolve) => {
+        el.addEventListener(
+          "pointerleave",
+          () => {
+            const animation = image.getAnimations()[0];
+            const duration = animation?.effect?.getTiming().duration;
+            if (
+              animation?.playState !== "running" ||
+              typeof duration !== "number" ||
+              duration <= 0
+            ) {
+              resolve(NaN);
+              return;
+            }
+            animation.currentTime = duration / 2;
+            resolve(Number(getComputedStyle(image).opacity));
+          },
+          { once: true },
+        );
+      });
+      return { held, midpoint };
+    });
     await page.mouse.move(500, 50);
-    const returning = await logo
-      .locator("img")
-      .evaluate(
-        (el) =>
-          new Promise<number>((resolve) =>
-            requestAnimationFrame(() =>
-              requestAnimationFrame(() => resolve(Number(getComputedStyle(el).opacity))),
-            ),
-          ),
-      );
-    expect(returning).toBeGreaterThan(0.18);
-    expect(returning).toBeLessThan(1);
+    const sample = await exit.evaluate(async (capture) => ({
+      held: capture.held,
+      returning: await capture.midpoint,
+    }));
+    await exit.dispose();
+    expect(sample.returning).toBeGreaterThan(Math.max(0.18, sample.held));
+    expect(sample.returning).toBeLessThan(1);
     await expect(logo.locator("img")).toHaveCSS("opacity", "1");
+    await expect
+      .poll(() => logo.evaluate((el) => el.getAnimations({ subtree: true }).length))
+      .toBe(0);
     await expect(page.locator(".pointer-trail, .cursor-trail")).toHaveCount(0);
     const marks = page.locator("#categories .category-dots i");
     await expect(marks).toHaveCount(4);
@@ -119,7 +151,7 @@ for (const locale of ["en", "ar"] as const) {
     await page.mouse.move(600, 350, { steps: 8 });
     await expect(marks.first()).toHaveCSS("opacity", "0");
     await page.emulateMedia({ reducedMotion: "reduce" });
-    expect(await edge.evaluate((el) => el.getAnimations().length)).toBe(0);
+    await expect.poll(() => edge.evaluate((el) => el.getAnimations().length)).toBe(0);
     const other = locale === "en" ? "ar" : "en";
     await page.locator(`.language-switcher a[lang=${other}]`).click();
     await expect(page.locator("html")).toHaveAttribute("lang", other);

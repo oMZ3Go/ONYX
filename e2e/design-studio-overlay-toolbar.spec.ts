@@ -1,5 +1,12 @@
 import { test, expect } from "./browser-test";
-import { setStudioTheme } from "./studio-controls";
+import {
+  selectMobileTab,
+  setStudioView,
+  showEditingTools,
+  observeBrush,
+  setStudioTheme,
+  type MotionProbe,
+} from "./studio-controls";
 import en from "../messages/en.json";
 import ar from "../messages/ar.json";
 
@@ -20,34 +27,71 @@ for (const locale of ["en", "ar"] as const) {
           [preview, copy.imagePreview.close],
           [arrange, copy.overlayTools.closeArrange],
         ] as const) {
+          if (reducedMotion === "no-preference") await observeBrush(page, { once: true });
           await trigger.focus();
           await trigger.press("Enter");
           const dialog = page.locator("dialog.ds-overlay:modal");
           const close = dialog.getByRole("button", { name: closeLabel, exact: true });
           await expect(close).toBeFocused();
-          const count = await dialog.evaluate((el) => el.getAnimations().length);
-          expect(count).toBe(reducedMotion === "reduce" ? 0 : 1);
-          if (count) {
-            const leaving = await dialog.evaluate(async (el) => {
-              const motion = el.getAnimations()[0]!;
-              await motion.finished;
-              // Observe the actual dismissal inside the frame where React commits it.
-              return new Promise<boolean>((resolve) => {
-                const state = new MutationObserver(() => {
-                  if ((el as HTMLElement).dataset.open !== "false") return;
-                  state.disconnect();
-                  resolve(
-                    el.matches(":modal") &&
-                      (el as HTMLElement).inert &&
-                      el.getAnimations().includes(motion),
-                  );
-                });
-                state.observe(el, { attributes: true, attributeFilter: ["data-open"] });
-                (el.querySelector(".ds-overlay-close") as HTMLButtonElement).click();
-              });
+          if (reducedMotion === "no-preference") {
+            const opening = await dialog.evaluate((el: MotionProbe) => {
+              const motion = el.brush!;
+              const frames = (motion.effect as KeyframeEffect)
+                .getKeyframes()
+                .map((frame) => frame.maskPosition);
+              const count = el.getAnimations().length;
+              motion.play();
+              return { frames, count };
             });
-            expect(leaving).toBe(true);
-          } else await close.press("Enter");
+            expect(opening).toEqual({ count: 1, frames: ["100% 0%", "0% 0%"] });
+            await expect(dialog).toHaveCSS("mask-image", "none");
+            expect(await dialog.evaluate((el) => el.getAnimations().length)).toBe(0);
+            // A settled window releases its mask. The new exit track must retrace the
+            // same surface while native modality still protects the workspace.
+            const leaving = await dialog.evaluate(
+              (el: HTMLElement) =>
+                new Promise<{
+                  modal: boolean;
+                  inert: boolean;
+                  surface: boolean;
+                  frames: unknown[];
+                  rate: number;
+                }>((resolve, reject) => {
+                  const state = new MutationObserver(async () => {
+                    if (el.dataset.open !== "false") return;
+                    state.disconnect();
+                    const motion = el.getAnimations()[0];
+                    if (!motion) {
+                      reject(new Error("Missing exit motion"));
+                      return;
+                    }
+                    const effect = motion.effect as KeyframeEffect;
+                    const modal = el.matches(":modal");
+                    const inert = el.inert;
+                    await motion.ready;
+                    resolve({
+                      modal,
+                      inert,
+                      surface: effect.target === el,
+                      frames: effect.getKeyframes().map((frame) => frame.maskPosition),
+                      rate: motion.playbackRate,
+                    });
+                  });
+                  state.observe(el, { attributes: true, attributeFilter: ["data-open"] });
+                  (el.querySelector(".ds-overlay-close") as HTMLButtonElement).click();
+                }),
+            );
+            expect(leaving).toMatchObject({
+              modal: true,
+              inert: true,
+              surface: true,
+              frames: opening.frames,
+            });
+            expect(leaving.rate).toBeLessThan(0);
+          } else {
+            expect(await dialog.evaluate((el) => el.getAnimations().length)).toBe(0);
+            await close.press("Enter");
+          }
           await expect(dialog).toHaveCount(0);
           await expect(trigger).toBeFocused();
           await trigger.click();
@@ -66,7 +110,7 @@ for (const locale of ["en", "ar"] as const) {
 
   test(
     locale +
-      " physical right view rail and complete toolbar stay reachable at normal and fullscreen sizes",
+      " desktop view rail, mobile View menu and complete editing toolbar stay reachable at normal and fullscreen sizes",
     async ({ page }, info) => {
       test.setTimeout(120000);
       const records = [];
@@ -94,18 +138,23 @@ for (const locale of ["en", "ar"] as const) {
                 requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
               ),
           );
-          const more = page.locator(".ds-tools-trigger");
-          const grid = page.locator(".ds-grid-toggle");
-          if ((await grid.getAttribute("aria-pressed")) === "true") await grid.click();
+          await expect(page.locator(".ds-tools-trigger")).toHaveCount(0);
+          const mobile = width < 1000;
+          if (mobile) await showEditingTools(page);
+          const grid = page.locator(
+            mobile ? "#ds-tools-menu-menu [data-item=grid]" : ".ds-grid-toggle",
+          );
+          if ((await grid.getAttribute(mobile ? "aria-checked" : "aria-pressed")) === "true")
+            await grid.click();
           const bounds = () => page.locator(".ds-workspace-actions").boundingBox();
           const before = await bounds();
           await grid.click();
+          if (mobile) {
+            await expect(page.locator("#ds-tools-menu-menu [data-item=snap]")).toBeInViewport();
+            await page.keyboard.press("Escape");
+          }
           const after = await bounds();
           expect(after).toEqual(before);
-          if (await more.isVisible()) {
-            await more.click();
-            await expect(more).toHaveAttribute("aria-expanded", "true");
-          }
           const state = await page.locator(".ds-canvas").evaluate((canvas) => {
             const rect = (s: string) => canvas.querySelector(s)!.getBoundingClientRect();
             const hit = (el: Element) => {
@@ -114,42 +163,48 @@ for (const locale of ["en", "ar"] as const) {
                 document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2),
               );
             };
+            const mobile = canvas.dataset.mobile === "true";
             const stage = rect(".ds-stage"),
-              rail = rect(".ds-view-control"),
+              rail = rect(".ds-view-control,#ds-view-menu"),
               bar = canvas.querySelector<HTMLElement>(".ds-workspace-actions")!;
-            const magnet = rect(".ds-snap-toggle"),
-              smart = rect(".ds-smart-toggle");
-            const pointer = rect(".ds-select-tool"),
-              svg = rect(".ds-select-tool svg");
+            const magnet = mobile ? null : rect(".ds-snap-toggle"),
+              mainRail = mobile ? null : rect(".ds-command-bank");
+            const pointer = rect(".ds-select-tool,.ds-mode-toggle"),
+              svg = rect(".ds-select-tool svg,.ds-mode-toggle svg");
             const buttons = [
               ...canvas.querySelectorAll(
-                ".ds-workspace-actions button, .ds-editing-rail .ds-command-bank button, .ds-view-control button",
+                ".ds-workspace-actions button, .ds-editing-rail button, .ds-view-control button",
               ),
-            ];
+            ].filter((button) => button.getClientRects().length);
             return {
               stageHeight: stage.height,
+              garmentOffset: mobile
+                ? Math.abs(
+                    rect(".ds-garments img").x +
+                      rect(".ds-garments img").width / 2 -
+                      (canvas.getBoundingClientRect().left +
+                        canvas.getBoundingClientRect().width / 2),
+                  )
+                : 0,
               railRight:
-                rail.left > stage.left + stage.width / 2 &&
-                rail.right <= canvas.getBoundingClientRect().right + 1,
+                canvas.dataset.mobile === "true"
+                  ? canvas.querySelector(".ds-view-control") === null &&
+                    bar.contains(canvas.querySelector("#ds-view-menu")) &&
+                    Math.abs(
+                      rail.x +
+                        rail.width / 2 -
+                        (bar.getBoundingClientRect().x + bar.getBoundingClientRect().width / 2),
+                    ) < 1
+                  : rail.left >= stage.right,
               iconOffset: [
-                // Rail icons center in square targets; labeled palette icons have a 10px leading inset.
-                canvas.querySelector(".ds-command-bank:popover-open")
-                  ? Math.abs(
-                      (getComputedStyle(canvas).direction === "rtl"
-                        ? pointer.right - svg.right
-                        : svg.left - pointer.left) - 10,
-                    )
-                  : Math.abs(pointer.x + pointer.width / 2 - (svg.x + svg.width / 2)),
+                Math.abs(pointer.x + pointer.width / 2 - (svg.x + svg.width / 2)),
                 Math.abs(pointer.y + pointer.height / 2 - (svg.y + svg.height / 2)),
               ],
               toolbarHeight: bar.clientHeight,
               overflow: bar.scrollWidth - bar.clientWidth,
-              magnetGap: Math.max(
-                magnet.left - smart.right,
-                smart.left - magnet.right,
-                magnet.top - smart.bottom,
-                smart.top - magnet.bottom,
-              ),
+              magnetGap: magnet && mainRail ? magnet.top - mainRail.bottom : null,
+              editingCount: canvas.querySelectorAll(".ds-editing-rail button").length,
+              collapsedHistory: Boolean(canvas.querySelector(".ds-navigation-trigger")),
               actions: buttons.map((el) => ({
                 name: el.getAttribute("aria-label"),
                 reachable: hit(el),
@@ -158,19 +213,17 @@ for (const locale of ["en", "ar"] as const) {
             };
           });
           expect(state.railRight).toBe(true);
+          expect(state.garmentOffset).toBeLessThan(1);
           expect(state.overflow).toBeLessThanOrEqual(1);
           expect(Math.max(...state.iconOffset)).toBeLessThan(1);
-          expect(state.magnetGap).toBeGreaterThanOrEqual(5);
-          expect(state.actions.length).toBe(16);
+          if (!mobile) expect(state.magnetGap).toBeGreaterThanOrEqual(5);
+          expect(state.editingCount).toBe(mobile ? 0 : 6);
+          expect(state.actions.length).toBe(mobile ? 7 : state.collapsedHistory ? 15 : 16);
           for (const action of state.actions) {
             expect(action.reachable, width + " " + action.name).toBe(true);
             expect(action.size, width + " " + action.name).toBeGreaterThanOrEqual(44);
           }
           records.push({ width, height, fullscreen, ...state });
-          if (await more.isVisible()) {
-            await page.keyboard.press("Escape");
-            await expect(more).toHaveAttribute("aria-expanded", "false");
-          }
           if (fullscreen) await page.keyboard.press("Escape");
         }
       }
@@ -228,60 +281,46 @@ for (const locale of ["en", "ar"] as const) {
   );
 }
 
-test("expanded phone sheets leave the physical-right view controls and camera reachable", async ({
+test("docked phone panels preserve seven direct editing commands and the View menu", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.addInitScript(() =>
-    localStorage.setItem(
-      "onyx-studio-panels-v1",
-      JSON.stringify({ size: "expanded", dock: "bottom" }),
-    ),
-  );
   for (const [width, height, locale] of [
     [320, 568, "ar"],
     [568, 320, "en"],
   ] as const) {
     await page.setViewportSize({ width, height });
     await page.goto("/" + locale + "/design-studio");
-    await page.locator("#ds-toggle-library").click();
-    await expect(page.locator(".ds-canvas")).toHaveAttribute("data-short-controls", "true");
+    await selectMobileTab(page, "artwork");
+    await expect(page.locator("#ds-view-menu")).toHaveCount(1);
+    await expect(page.locator(".ds-tools-trigger,.ds-view-control,.ds-view-trigger")).toHaveCount(
+      0,
+    );
     const garment = page.locator(".ds-garments img").first();
     await expect
       .poll(async () => (await garment.boundingBox())?.height ?? 0)
-      .toBeGreaterThanOrEqual(width > height ? 44 : 90);
-    if (width > height) {
-      const camera = (await page.locator(".ds-workspace-actions").boundingBox())!;
-      const image = (await garment.boundingBox())!;
-      expect(image.x + image.width).toBeLessThanOrEqual(camera.x);
+      .toBeGreaterThanOrEqual(44);
+    const targets = page.locator(".ds-mobile-commands button:visible");
+    expect(await targets.count()).toBe(7);
+    for (const target of await targets.all()) {
+      await expect
+        .poll(() =>
+          target.evaluate((button) => {
+            const r = button.getBoundingClientRect();
+            return (
+              r.width >= 44 &&
+              r.height >= 44 &&
+              button.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))
+            );
+          }),
+        )
+        .toBe(true);
     }
-    const rail = page.locator(".ds-view-control");
-    const opener = page.locator(".ds-view-trigger");
-    if (await opener.isVisible()) {
-      await opener.click();
-      await expect(opener).toHaveAttribute("aria-expanded", "true");
+    for (const view of ["both", "front", "back"] as const) {
+      await setStudioView(page, view);
+      await expect(page.locator("#ds-view-menu")).toHaveAttribute("aria-expanded", "false");
+      await expect(page.locator(".ds-garments")).toHaveAttribute("data-view", view);
     }
-    const buttons = rail.locator("button");
-    const geometry = await buttons.evaluateAll((els) =>
-      els.map((el) => {
-        const r = el.getBoundingClientRect();
-        return {
-          x: r.x,
-          y: r.y,
-          size: Math.min(r.width, r.height),
-          hit: el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)),
-        };
-      }),
-    );
-    expect(geometry).toHaveLength(3);
-    for (const [i, b] of geometry.entries()) {
-      expect(b.hit).toBe(true);
-      expect(b.size).toBeGreaterThanOrEqual(44);
-      expect(b.x).toBeGreaterThan(width / 2);
-      if (i) expect(b.y).toBeGreaterThanOrEqual(geometry[i - 1]!.y + 44);
-    }
-    await buttons.nth(2).click();
-    await expect(page.locator(".ds-garments")).toHaveAttribute("data-view", "both");
     await page.locator("#ds-fullscreen").click();
     await expect(page.locator("#ds-fullscreen")).toHaveAttribute("aria-pressed", "true");
   }

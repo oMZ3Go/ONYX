@@ -4,7 +4,10 @@ import { loadTextFont, textFontFamily, textFonts, type StudioFont } from "../edi
 import { StudioIcon } from "./studio-icon";
 import type { TextSettings } from "../editor/text-model";
 
-export function fontChange(fontId: string, current: TextSettings): Partial<TextSettings> {
+export function fontChange(
+  fontId: string,
+  current: TextSettings,
+): Pick<TextSettings, "fontId" | "weight" | "style"> {
   const font = textFonts.find((item) => item.id === fontId)!;
   const weight = font.weights.reduce(
     (closest: number, n: number) =>
@@ -57,12 +60,12 @@ export function TextFontPicker({
   value,
   onChange,
   copy,
-  filter = false,
+  creation = false,
 }: {
   value: string;
   onChange: (fontId: string) => void;
   copy: StudioCopy;
-  filter?: boolean;
+  creation?: boolean;
 }) {
   const [script, setScript] = useState<"all" | "ar" | "en">("all");
   const [open, setOpen] = useState(false);
@@ -78,46 +81,30 @@ export function TextFontPicker({
   );
   const matches = textFonts.filter(
     (font) =>
-      (!filter || script === "all" || font.languages.some((language) => language === script)) &&
+      (!creation || script === "all" || font.languages.some((language) => language === script)) &&
       (category === "all" || font.category === category) &&
       font.name.toLowerCase().includes(query.trim().toLowerCase()),
   );
+  const family = (
+    <label className="ds-type-field">
+      <span>{labels.family}</span>
+      <select data-font="" value={value} onChange={(e) => onChange(e.target.value)}>
+        {!fonts.some((font) => font.id === value) && (
+          <option value={value} disabled>
+            {labels.fallback}
+          </option>
+        )}
+        {fonts.map((font) => (
+          <option key={font.id} value={font.id}>
+            {font.name}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
   return (
     <div className="ds-font-picker">
-      {filter && (
-        <details className="ds-type-filter">
-          <summary>
-            {labels.language} · {labels[script]}
-          </summary>
-          <div className="ds-text-segments" role="group" aria-label={labels.language}>
-            {(["all", "en", "ar"] as const).map((language) => (
-              <button
-                type="button"
-                key={language}
-                aria-pressed={script === language}
-                onClick={() => setScript(language)}
-              >
-                {labels[language]}
-              </button>
-            ))}
-          </div>
-        </details>
-      )}
-      <label className="ds-type-field">
-        <span>{labels.family}</span>
-        <select data-font="" value={value} onChange={(e) => onChange(e.target.value)}>
-          {!fonts.some((font) => font.id === value) && (
-            <option value={value} disabled>
-              {labels.fallback}
-            </option>
-          )}
-          {fonts.map((font) => (
-            <option key={font.id} value={font.id}>
-              {font.name}
-            </option>
-          ))}
-        </select>
-      </label>
+      {!creation && family}
       <details
         className="ds-font-browser"
         open={open}
@@ -130,6 +117,26 @@ export function TextFontPicker({
         </summary>
         {open && (
           <div className="ds-font-browser-content">
+            {creation && (
+              <>
+                <div className="ds-type-section">
+                  <span className="ds-type-label">{labels.language}</span>
+                  <div className="ds-text-segments" role="group" aria-label={labels.language}>
+                    {(["all", "en", "ar"] as const).map((language) => (
+                      <button
+                        type="button"
+                        key={language}
+                        aria-pressed={script === language}
+                        onClick={() => setScript(language)}
+                      >
+                        {labels[language]}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                {family}
+              </>
+            )}
             <label className="ds-type-field">
               <span>{words.fontSearch}</span>
               <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} />

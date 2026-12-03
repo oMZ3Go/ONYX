@@ -4,9 +4,11 @@ import { notFound } from "next/navigation";
 import { setRequestLocale } from "next-intl/server";
 import { direction, isLocale, locales } from "@/i18n/config";
 import { getDictionary } from "@/i18n/messages";
+import { NativeScrollActivity } from "@/components/native-scroll-activity";
 import "../../styles/font-fallbacks.css";
 import "../globals.css";
 import "../../styles/refinements.css";
+import "../../styles/scrollbars.css";
 
 const inter = localFont({
   src: "../../../node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2",
@@ -70,6 +72,7 @@ export default async function LocaleLayout({
       className={`${interfaceLatin.variable} ${inter.variable} ${arabic.variable} ${display.variable} ${arabicDisplay.variable}`}
     >
       <body>
+        <NativeScrollActivity />
         <a className="skip-link" href="#main-content">
           {messages.common.skip}
         </a>

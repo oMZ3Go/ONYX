@@ -1,3 +1,4 @@
+import { selectMobileTab } from "./studio-controls";
 import { expect, test, type Page } from "./browser-test";
 import en from "../messages/en.json";
 import ar from "../messages/ar.json";
@@ -6,8 +7,8 @@ const initial = "مُحَمَّد لا ONYX ١٢٣";
 async function library(page: Page, locale: "en" | "ar", compact = false) {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/" + locale + "/design-studio");
-  if (compact) await page.locator("#ds-toggle-library").click();
-  await page.locator("#ds-tool-text").click();
+  if (compact) await selectMobileTab(page, "text");
+  else await page.locator("#ds-tool-text").click();
   return page.locator(".ds-text-library:visible");
 }
 const ink = (page: Page) =>
@@ -110,10 +111,8 @@ test.describe("compact native typography", () => {
     await lib.locator("textarea").fill(initial);
     await lib.locator(".ds-text-add").click();
     await page.locator(".ds-sheet-close:visible").click();
-    await page
-      .locator(".ds-context-toolbar")
-      .getByRole("button", { name: ar.designStudio.textEditing.edit })
-      .tap();
+    await page.locator("#ds-object-more").tap();
+    await page.locator("#ds-object-more-menu [data-item=editText]").tap();
     const modal = page.locator(".ds-native-text-dialog[open]"),
       field = modal.locator("textarea");
     await expect(modal).toHaveAttribute("data-sheet", "true");

@@ -1,14 +1,58 @@
 import { expect, type Page } from "./browser-test";
 
 export async function showEditingTools(page: Page) {
-  const trigger = page.locator(".ds-tools-trigger");
-  if (await trigger.isVisible()) {
-    if ((await trigger.getAttribute("aria-expanded")) !== "true") await trigger.click();
-    await expect(page.locator(".ds-command-bank")).toBeVisible();
+  const tools = page.locator("#ds-tools-menu");
+  if (await page.evaluate(() => matchMedia("(max-width: 999px)").matches)) {
+    if ((await tools.getAttribute("aria-expanded")) !== "true") await tools.click();
+    await expect(page.locator("#ds-tools-menu-menu")).toBeVisible();
+    return;
+  }
+  await expect(page.locator(".ds-command-bank button")).toHaveCount(5);
+  await expect(page.locator(".ds-command-bank")).toBeVisible();
+}
+
+export async function selectMobileTab(
+  page: Page,
+  tab: "artwork" | "upload" | "text" | "shapes" | "saved" | "properties" | "layers",
+) {
+  const sheet = page.locator("#ds-mobile-tools");
+  // The closing sheet remains painted for its exit animation, but its title is already inert.
+  const fullscreenTitle = page.locator("#ds-mobile-tools[open]:not([inert]) #ds-sheet-tabs");
+  const trigger = (await fullscreenTitle.isVisible())
+    ? fullscreenTitle
+    : page.locator(
+        tab === "properties" || tab === "layers" ? "#ds-toggle-inspector" : "#ds-toggle-library",
+      );
+  if ((await trigger.getAttribute("aria-expanded")) !== "true") await trigger.click();
+  const menuId = await trigger.getAttribute("aria-controls");
+  await page.locator(`#${menuId} [data-item="${tab}"]`).click();
+  await expect(sheet).toBeVisible();
+  await expect(sheet).toHaveAttribute("data-tab", tab);
+}
+
+export async function setStudioMode(page: Page, mode: "select" | "hand") {
+  const toggle = page.locator(".ds-mode-toggle");
+  if (await page.evaluate(() => matchMedia("(max-width: 999px)").matches)) {
+    if ((await toggle.getAttribute("data-mode")) !== mode) await toggle.click();
+    await expect(toggle).toHaveAttribute("data-mode", mode);
+  } else {
+    await page.locator(mode === "select" ? ".ds-select-tool" : ".ds-hand").click();
   }
 }
 
+export async function setStudioView(page: Page, view: "front" | "back" | "both") {
+  const order = ["front", "back", "both"];
+  if (await page.evaluate(() => matchMedia("(max-width: 999px)").matches)) {
+    await page.locator("#ds-view-menu").click();
+    await page.locator(`#ds-view-menu-menu [data-item="${view}"]`).click();
+  } else {
+    await page.locator(".ds-view-control button").nth(order.indexOf(view)).click();
+  }
+  await expect(page.locator(".ds-garments")).toHaveAttribute("data-view", view);
+}
+
 export async function setStudioTheme(page: Page, theme: string) {
+  await expect(page.locator(".ds-viewport[data-max-zoom]")).toBeAttached();
   if ((await page.locator(".ds-page").getAttribute("data-theme")) !== theme)
     await page.locator(".ds-appearance-toggle").click();
   await expect(page.locator(".ds-page")).toHaveAttribute("data-theme", theme);
@@ -28,4 +72,37 @@ export async function clickExposedWorkspace(page: Page) {
   });
   expect(point, "The sheet must leave an exposed workspace target").not.toBeNull();
   await page.mouse.click(point!.x, point!.y);
+}
+
+export type MotionProbe = HTMLElement & { brush?: Animation };
+
+export async function observeBrush(page: Page, { once = false } = {}) {
+  await page.evaluate((once) => {
+    new MutationObserver((records, observer) => {
+      for (const { target } of records) {
+        const surface = target as MotionProbe;
+        if (surface.dataset.brushing !== "true") continue;
+        const track = surface
+          .getAnimations()
+          .find(
+            (animation) =>
+              animation.effect instanceof KeyframeEffect &&
+              animation.effect.getKeyframes().some((frame) => frame.maskPosition !== undefined),
+          );
+        if (track) {
+          surface.brush = track;
+          track.pause();
+          track.currentTime = 100;
+          if (once) {
+            observer.disconnect();
+            break;
+          }
+        }
+      }
+    }).observe(document.body, {
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["data-brushing"],
+    });
+  }, once);
 }

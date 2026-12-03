@@ -396,7 +396,10 @@ test("a wrapped Back hem retains its Front exterior hood pixels and yields its i
   expect(on[1]).toEqual(base[1]);
 });
 
-test("shaped text, its outline and its shadow keep their registered pixels on the hood and linked flank", async ({
+// The narrow outline needs a 3 × 3 solid backing-pixel interior at the fitted
+// Both view. Keep the viewport and zoom fixed while doubling its sample density.
+const it = test.extend({ deviceScaleFactor: 2 });
+it("shaped text, its outline and its shadow keep their registered pixels on the hood and linked flank", async ({
   page,
 }) => {
   test.setTimeout(90000);
@@ -578,24 +581,37 @@ test("shaped text, its outline and its shadow keep their registered pixels on th
               Math.floor(((host.x + (host.width * x) / 1774 - cb.x) * c.width) / cb.width) + dx,
             cy =
               Math.floor(((host.y + (host.height * y) / 887 - cb.y) * c.height) / cb.height) + dy;
-          return [...rgba.slice(4 * (cy * c.width + cx), 4 * (cy * c.width + cx) + 4)];
+          const index = cy * c.width + cx;
+          return { index, rgba: [...rgba.slice(4 * index, 4 * index + 4)] };
         }
         // Work in backing pixels for the solid-interior stencil. Three native
         // units can land on the very same screen texel on a fitted Both view.
-        return probes.map((p) =>
-          source
-            ? [-1, 0, 1].flatMap((dy) => [-1, 0, 1].map((dx) => read(p.x, p.y, dx, dy)))
-            : [read(p.target.x, p.target.y)],
-        );
+        return {
+          grid: {
+            backingWidth: c.width,
+            backingHeight: c.height,
+            canvasWidth: cb.width,
+            canvasHeight: cb.height,
+            hostWidth: host.width,
+            hostHeight: host.height,
+            offsetX: host.x - cb.x,
+            offsetY: host.y - cb.y,
+          },
+          pixels: probes.map((p) =>
+            source
+              ? [-1, 0, 1].flatMap((dy) => [-1, 0, 1].map((dx) => read(p.x, p.y, dx, dy)))
+              : [read(p.target.x, p.target.y)],
+          ),
+        };
       },
       { probes, source: side === "front" },
     );
   }
-  const targetPixels = await sample("back");
+  const { grid: wrappedGrid, pixels: targetPixels } = await sample("back");
   await inspector.getByRole("checkbox", { name: copy.seams.toggle, exact: true }).uncheck();
   await page.getByRole("button", { name: copy.editor.clip, exact: true }).click();
   await expect(back.locator("[data-seam-source]")).toHaveCount(0);
-  const originalPixels = await sample("front");
+  const { pixels: originalPixels } = await sample("front");
   // Place the same text natively on the receiving face with the measured photo
   // transform. A rotated glyph is rasterized on a different pixel lattice than
   // the source glyph. This reference matches the receiving angle and sampling
@@ -611,8 +627,12 @@ test("shaped text, its outline and its shadow keep their registered pixels on th
   await spin(page, copy.editor.rotationDeg, (angle * 180) / Math.PI);
   await expect(back.locator(".ds-object-hit")).toHaveCount(1);
   await expect(back.locator("[data-seam-source]")).toHaveCount(0);
-  const receiverPixels = await sample("back");
+  const { grid: receiverGrid, pixels: receiverPixels } = await sample("back");
+  expect(receiverGrid).toEqual(wrappedGrid);
   const checked = [0, 0, 0];
+  const compared = [0, 0, 0];
+  const uniqueSource = new Set<number>();
+  const uniqueReceiver = new Set<number>();
   let peakReceiverError = 0;
   const palette = [
     [236, 49, 90, 255],
@@ -621,46 +641,65 @@ test("shaped text, its outline and its shadow keep their registered pixels on th
   ];
   const pixelError = (expected: number[], actual: number[]) =>
     Math.max(...expected.map((color, c) => Math.abs(color - actual[c]!)));
-  for (const pixel of originalPixels[flankProbeCount]!) expect(pixel).toEqual(palette[0]);
-  expect(targetPixels[flankProbeCount]![0], "Inner sleeve keeps the original ink").toEqual(
+  for (const pixel of originalPixels[flankProbeCount]!) expect(pixel.rgba).toEqual(palette[0]);
+  expect(targetPixels[flankProbeCount]![0]!.rgba, "Inner sleeve keeps the original ink").toEqual(
     palette[0],
   );
-  expect(targetPixels[flankProbeCount + 1]![0]![3], "The torso cannot duplicate that ink").toBe(0);
+  expect(
+    targetPixels[flankProbeCount + 1]![0]!.rgba[3],
+    "The torso cannot duplicate that ink",
+  ).toBe(0);
   for (const [k, ink] of palette.entries())
     for (const [i, area] of originalPixels.slice(0, flankProbeCount).entries()) {
-      if (area.some((p) => pixelError(ink, p) > 4)) continue;
-      const expected = receiverPixels[i]![0]!;
-      const actual = targetPixels[i]![0]!;
-      expect(
-        expected[3],
-        "Native receiving reference retains the opaque ink",
-      ).toBeGreaterThanOrEqual(247);
-      expect(actual[3], "Wrapped receiving paint retains the opaque ink").toBeGreaterThanOrEqual(
-        247,
+      if (area.some(({ rgba }) => pixelError(ink, rgba) > 4)) continue;
+      const { index: receiverIndex, rgba: expected } = receiverPixels[i]![0]!;
+      const actual = targetPixels[i]![0]!.rgba;
+      expect(expected[3], "Native receiving reference retains the ink").toBeGreaterThan(0);
+      expect(actual[3], "Wrapped receiving paint retains the ink").toBeGreaterThan(0);
+      const pigmentErrors = palette.map((color) => pixelError(color.slice(0, 3), expected));
+      expect(pigmentErrors[k], "Native receiving reference retains the same ink color").toBe(
+        Math.min(...pigmentErrors),
       );
-      const nearestInk = Math.min(...palette.map((color) => pixelError(color, expected)));
-      expect(
-        pixelError(ink, expected),
-        "Native receiving reference retains the same ink color",
-      ).toBe(nearestInk);
       const receiverError = pixelError(expected, actual);
       peakReceiverError = Math.max(peakReceiverError, receiverError);
       expect(
         receiverError,
         "Independently paired native flank coordinate " + JSON.stringify(probes[i]),
       ).toBeLessThanOrEqual(8);
-      checked[k]!++;
+      // The unrotated source stencil can cover a solid color where the
+      // rotated native receiver samples a glyph or shadow edge. Compare those
+      // samples above, but use distinct solid pixels for the opacity floor.
+      const sourceIndex = area[4]!.index;
+      if (uniqueSource.has(sourceIndex) || uniqueReceiver.has(receiverIndex)) continue;
+      uniqueSource.add(sourceIndex);
+      uniqueReceiver.add(receiverIndex);
+      compared[k]!++;
+      if (expected[3]! >= 247) {
+        expect(actual[3], "Wrapped opaque pigment retains opacity").toBeGreaterThanOrEqual(247);
+        checked[k]!++;
+      }
     }
-  for (const amount of checked)
+  for (const [k, amount] of checked.entries()) {
     expect(
       amount,
       "Solid fill, stroke and shadow reference probes " + checked.join(","),
     ).toBeGreaterThan(40);
+    expect(
+      amount / compared[k]!,
+      "Native receiver keeps at least 99% of probes opaque",
+    ).toBeGreaterThanOrEqual(0.99);
+  }
   await writeFile(evidence + "/text-linked.png", linked);
   await writeFile(
     evidence + "/text-effects.json",
     JSON.stringify(
-      { native: counts, linked: linkCounts, independentFlankChecks: checked, peakReceiverError },
+      {
+        native: counts,
+        linked: linkCounts,
+        independentFlankChecks: checked,
+        independentFlankComparisons: compared,
+        peakReceiverError,
+      },
       null,
       2,
     ),

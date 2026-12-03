@@ -1,3 +1,4 @@
+import { selectMobileTab } from "./studio-controls";
 import sharp from "sharp";
 import { test, expect, type Page, type Locator } from "./browser-test";
 import { studioImagesReady } from "./studio-images";
@@ -203,14 +204,8 @@ test.describe("touch layers", () => {
     await page.goto("/ar/design-studio");
     for (const index of [0, 1, 2, 3, 0, 1, 2, 3]) await add(page, "ar", index);
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.locator("#ds-toggle-inspector").click();
-    await page
-      .locator(".ds-property-tabs")
-      .getByRole("button", { name: copy.layers.title, exact: true })
-      .click();
-    await page.locator(".ds-sheet-settings").click();
-    await page.getByRole("button", { name: copy.dockTop, exact: true }).click();
-    await expect(page.locator(".ds-page")).toHaveAttribute("data-panel-dock", "top");
+    await selectMobileTab(page, "layers");
+    await expect(page.locator(".ds-page")).toHaveAttribute("data-panel-dock", "bottom");
     const original = await order(page);
     const row = rows(page).nth(3);
     await row.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
@@ -221,6 +216,10 @@ test.describe("touch layers", () => {
     ) => client.send("Input.dispatchTouchEvent", { type, touchPoints: p ? [{ ...p, id: 1 }] : [] });
     const scroller = page.locator("#ds-inspector-panel .ds-inspector");
     const initialScroll = await scroller.evaluate((el) => el.scrollTop);
+    await selectMobileTab(page, "properties");
+    await expect(page.locator(".ds-transform-controls")).toBeVisible();
+    await selectMobileTab(page, "layers");
+    await expect.poll(() => scroller.evaluate((el) => el.scrollTop)).toBe(initialScroll);
     const start = await point(row.locator(".ds-layer-name"));
     await touch("touchStart", start);
     for (const dy of [8, 20, 36, 56]) await touch("touchMove", { x: start.x, y: start.y - dy });
@@ -298,7 +297,7 @@ test.describe("touch layers", () => {
     [reordered[2], reordered[3]] = [original[3]!, original[2]!];
     await expect.poll(() => order(page)).toEqual(reordered);
     await expect(page.locator(".ds-page")).toHaveAttribute("data-undo-count", String(count + 1));
-    await expect(page.locator(".ds-page")).toHaveAttribute("data-panel-dock", "top");
+    await expect(page.locator(".ds-page")).toHaveAttribute("data-panel-dock", "bottom");
     for (const [action, expected] of [
       [copy.workspace.undo, original],
       [copy.workspace.redo, reordered],

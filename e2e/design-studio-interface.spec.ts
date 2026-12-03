@@ -1,6 +1,6 @@
 import { expect, test } from "./browser-test";
 import { setStudioTheme } from "./studio-controls";
-import { stickerCatalog } from "../src/modules/design-studio/editor/vector-catalog";
+import { shapeCatalog } from "../src/modules/design-studio/editor/vector-catalog";
 import en from "../messages/en.json";
 import ar from "../messages/ar.json";
 
@@ -32,7 +32,8 @@ for (const locale of ["en", "ar"] as const) {
         continue;
       }
       if (section === "shapes") {
-        await expect(content.locator(".ds-vector-card")).toHaveCount(stickerCatalog.length);
+        await expect(content.locator(".ds-vector-card")).toHaveCount(shapeCatalog.length);
+        await content.locator('[data-vector-id="rectangle"]').click();
         await expect(content.locator(".ds-vector-add")).toBeEnabled();
         await expect(page.locator(".ds-page")).toHaveAttribute("data-undo-count", "0");
         continue;
@@ -91,6 +92,10 @@ for (const locale of ["en", "ar"] as const) {
     await expect
       .poll(() => full.evaluate((el) => getComputedStyle(el).backgroundColor))
       .not.toBe(background);
+    await expect(full).toHaveAttribute("aria-pressed", "true");
+    expect(await full.evaluate((el) => getComputedStyle(el, "::after").opacity)).toBe("1");
+    await page.mouse.move(1, 1);
+    await expect(full).toHaveCSS("background-color", background);
     expect(await full.boundingBox()).toEqual(bounds);
     await full.press("Tab");
     await full.focus();
@@ -210,8 +215,10 @@ test.describe("touch fullscreen control", () => {
     await expect.poll(() => exit.evaluate((button) => button.matches(":active"))).toBe(false);
     const bounds = await exit.boundingBox();
     const afterTap = await exit.evaluate((button) => getComputedStyle(button).backgroundColor);
-    await page.locator(".ds-tools-trigger").tap();
-    await page.locator(".ds-editing-rail .ds-clip-toggle").tap();
+    await expect(page.locator(".ds-tools-trigger")).toHaveCount(0);
+    await page.locator("#ds-tools-menu").tap();
+    await page.locator("#ds-tools-menu-menu [data-item=clip]").tap();
+    await page.keyboard.press("Escape");
     await expect(exit).toHaveCSS("background-color", afterTap);
     expect(await exit.boundingBox()).toEqual(bounds);
     await exit.tap();

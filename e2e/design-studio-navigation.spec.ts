@@ -1,4 +1,4 @@
-import { setStudioTheme, showEditingTools } from "./studio-controls";
+import { setStudioTheme, selectMobileTab, setStudioMode } from "./studio-controls";
 import { mkdir } from "node:fs/promises";
 import { test, expect, type Page } from "./browser-test";
 import { studioImagesReady } from "./studio-images";
@@ -59,6 +59,20 @@ for (const locale of ["en", "ar"] as const) {
     const anchor = { x: 60, y: 20 };
     await page.mouse.move(box!.x + box!.width / 2 + anchor.x, box!.y + box!.height / 2 + anchor.y);
     const before = await camera(page);
+    for (const modifier of ["ctrlKey", "metaKey"] as const) {
+      expect(
+        await viewport.evaluate((el, key) => {
+          const event = new WheelEvent("wheel", {
+            bubbles: true,
+            cancelable: true,
+            deltaY: -180,
+            [key]: true,
+          });
+          return el.dispatchEvent(event);
+        }, modifier),
+      ).toBe(true);
+      expect(await camera(page)).toEqual(before);
+    }
     await page.mouse.wheel(0, -180);
     await expect.poll(async () => (await camera(page)).zoom).toBeGreaterThan(150);
     const after = await camera(page);
@@ -156,7 +170,7 @@ for (const locale of ["en", "ar"] as const) {
       .toBeGreaterThanOrEqual(319);
     await noOverflow(page);
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.locator("#ds-toggle-library").click();
+    await selectMobileTab(page, "artwork");
     await expect(page.locator("#ds-mobile-tools")).toBeVisible();
     await page.setViewportSize({ width: 1440, height: 900 });
     await expect(page.locator(".ds-library-host > .ds-panel-resizer")).toHaveAttribute(
@@ -164,58 +178,62 @@ for (const locale of ["en", "ar"] as const) {
       "440",
     );
   });
-  test(`${locale}: mobile panel drag, size menu, docking, reset, rotation and canvas touch gestures`, async ({
+  test(`${locale}: shared panel fullscreen survives tab choices, close and reload`, async ({
     page,
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`/${locale}/design-studio`);
-    await page.locator("#ds-toggle-library").click();
+    const sheet = page.locator("#ds-mobile-tools");
+    const cameraBefore = await camera(page);
+    await selectMobileTab(page, "text");
+    await settle(page);
+    const compactHeight = (await sheet.boundingBox())!.height;
+    await expect(page.locator(".ds-workflow")).toBeHidden();
+    await sheet.locator(".ds-sheet-fullscreen").click();
+    await expect.poll(() => sheet.boundingBox()).toEqual({ x: 0, y: 0, width: 390, height: 844 });
+    await selectMobileTab(page, "layers");
+    await expect(sheet).toHaveAttribute("data-fullscreen", "true");
+    await sheet.locator(".ds-sheet-close").click();
+    await expect(page.locator(".ds-workflow-actions")).toBeInViewport({ ratio: 1 });
+    await selectMobileTab(page, "artwork");
+    await expect(sheet).toHaveAttribute("data-fullscreen", "true");
+    await page.reload();
+    await selectMobileTab(page, "text");
+    await expect(sheet).toHaveAttribute("data-fullscreen", "true");
+    await sheet.locator(".ds-sheet-fullscreen").click();
+    await selectMobileTab(page, "shapes");
+    await expect(sheet).toHaveAttribute("data-fullscreen", "false");
+    await settle(page);
+    await expect
+      .poll(async () => (await sheet.boundingBox())!.height)
+      .toBeCloseTo(compactHeight, 0);
+    expect(await camera(page)).toEqual(cameraBefore);
+    await expect(page.locator(".ds-page")).toHaveAttribute("data-undo-count", "0");
+  });
+
+  test(`${locale}: bottom sheet sizing, rotation and canvas touch gestures`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`/${locale}/design-studio`);
+    await selectMobileTab(page, "artwork");
     await settle(page);
     const sheet = page.locator("#ds-mobile-tools"),
       compact = (await sheet.boundingBox())!.height;
-    await page.locator(".ds-sheet-settings").click();
-    await drag(page, ".ds-sheet-expand", 0, -160);
+    await page.locator(".ds-sheet-fullscreen").click();
     await settle(page);
     expect((await sheet.boundingBox())!.height).toBeGreaterThan(compact + 50);
-    await page.getByRole("button", { name: copy.mediumSize, exact: true }).click();
-    await settle(page);
-    const medium = (await sheet.boundingBox())!.height;
-    expect(medium).toBeGreaterThan(compact);
-    await page.getByRole("button", { name: copy.resetPanel, exact: true }).click();
-    await settle(page);
-    expect((await sheet.boundingBox())!.height).toBeCloseTo(compact, 0);
-    const handle = await page.locator(".ds-sheet-position").boundingBox();
-    await drag(page, ".ds-sheet-position", 0, 100 - handle!.y);
-    await settle(page);
-    await expect(page.locator(".ds-page")).toHaveAttribute("data-panel-dock", "top");
-    expect((await sheet.boundingBox())!.y).toBeLessThan(
-      (await page.locator(".ds-viewport").boundingBox())!.y,
-    );
-    await capture(page, `${locale}-mobile-top-panel`);
-    await page.reload();
-    await page.locator("#ds-toggle-library").click();
-    await expect(page.locator(".ds-page")).toHaveAttribute("data-panel-dock", "top");
     await page.setViewportSize({ width: 844, height: 390 });
     await settle(page);
-    const landscape = await sheet.boundingBox();
-    expect(landscape!.x).toBeGreaterThanOrEqual(0);
-    expect(landscape!.y + landscape!.height).toBeLessThanOrEqual(390);
-    expect(landscape!.x + landscape!.width).toBeLessThan(
-      (await page.locator(".ds-viewport").boundingBox())!.x,
-    );
-    await page.getByRole("button", { name: copy.arrangement.title, exact: true }).click();
-    await page.getByRole("button", { name: copy.dockRight, exact: true }).click();
+    await expect.poll(() => sheet.boundingBox()).toEqual({ x: 0, y: 0, width: 844, height: 390 });
+    await page.locator(".ds-sheet-fullscreen").click();
     await settle(page);
-    expect((await sheet.boundingBox())!.x).toBeGreaterThan(
-      (await page.locator(".ds-viewport").boundingBox())!.x,
-    );
-    await expect(page.locator("#ds-panel-options")).toBeHidden();
-    await capture(page, `${locale}-mobile-landscape-panel`);
+    const main = (await page.locator(".ds-center").boundingBox())!;
+    expect((await sheet.boundingBox())!.y).toBeGreaterThanOrEqual(main.y + main.height);
+    await expect(page.locator("#ds-arrange-workspace")).toHaveCount(0);
+    await capture(page, `${locale}-bottom-landscape`);
     await noOverflow(page);
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.getByRole("button", { name: copy.arrangement.title, exact: true }).click();
-    await page.getByRole("button", { name: copy.resetPanel, exact: true }).click();
     await settle(page);
+    await expect.poll(async () => (await sheet.boundingBox())!.height).toBeCloseTo(compact, 0);
     const client = await page.context().newCDPSession(page),
       v = await page.locator(".ds-viewport").boundingBox();
     const cx = v!.x + v!.width / 2,
@@ -233,8 +251,7 @@ for (const locale of ["en", "ar"] as const) {
     await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     await expect.poll(async () => (await camera(page)).zoom).toBeGreaterThan(200);
     await expect(sheet).toBeVisible();
-    await showEditingTools(page);
-    await page.locator(".ds-hand").click();
+    await setStudioMode(page, "hand");
     const before = await camera(page);
     await client.send("Input.dispatchTouchEvent", {
       type: "touchStart",

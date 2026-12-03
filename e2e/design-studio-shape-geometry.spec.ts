@@ -1,5 +1,7 @@
+import { selectMobileTab } from "./studio-controls";
 import { test, expect, type Page, type Locator } from "./browser-test";
 import en from "../messages/en.json";
+import { shapeCatalog } from "../src/modules/design-studio/editor/vector-catalog";
 import ar from "../messages/ar.json";
 
 async function point(handle: Locator) {
@@ -73,20 +75,22 @@ test.describe("mobile direct geometry", () => {
     const c = ar.designStudio;
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/ar/design-studio");
-    await page.locator("#ds-toggle-library").tap();
-    await page.locator("#ds-tool-shapes").tap();
+    await selectMobileTab(page, "shapes");
     const lib = page.locator(".ds-vector-library:visible");
+    await lib.getByRole("button", { name: c.vectors.stickers, exact: true }).tap();
     await lib.getByRole("combobox", { name: c.vectors.category }).selectOption("pressworks");
     await expect(lib.locator(".ds-vector-card")).toHaveCount(3);
-    await lib.locator('[data-vector-id="inspection-tab"]').tap();
-    await expect(lib.locator(".ds-vector-palette-label")).toHaveText(c.vectors.fixed);
+    const inspectionTab = lib.locator('[data-vector-id="inspection-tab"]');
+    await inspectionTab.tap();
+    await expect(inspectionTab).toHaveAttribute("aria-pressed", "true");
+    await expect(inspectionTab).toHaveAccessibleDescription(c.vectors.fixed);
     await lib.locator(".ds-vector-preview").tap();
     await expect(page.locator(".ds-image-preview svg path").first()).toBeVisible();
     await page.keyboard.press("Escape");
     const root = page.locator(".ds-page");
     await expect(root).toHaveAttribute("data-undo-count", "0");
     await lib.locator(".ds-vector-add").tap();
-    if (!(await lib.isVisible())) await page.locator("#ds-toggle-library").tap();
+    if (!(await lib.isVisible())) await selectMobileTab(page, "shapes");
     await lib.getByRole("button", { name: c.vectors.shapes, exact: true }).tap();
     await lib.locator('[data-vector-id="square"]').tap();
     await lib.locator(".ds-vector-add").tap();
@@ -127,13 +131,13 @@ test.describe("mobile direct geometry", () => {
     await touch("touchEnd");
     expect((await frame()).width).toBeGreaterThan(beforeResize.width);
     expect((await frame()).height).toBe(beforeResize.height);
-    await page.locator("#ds-toggle-inspector").tap();
+    await selectMobileTab(page, "properties");
     const props = page.locator(".ds-vector-inspector:visible");
     const input = props.getByRole("textbox", { name: c.vectors.fillColor + " · HEX", exact: true });
     await input.fill("#da7350");
     await input.press("Enter");
     await props.getByRole("checkbox", { name: c.vectors.stroke, exact: true }).check();
-    await page.locator("#ds-toggle-layers").tap();
+    await selectMobileTab(page, "layers");
     const panel = page.locator(".ds-layers:visible");
     const rows = panel.locator(".ds-editor-layer");
     await expect(rows.first()).toHaveAttribute("data-selected", "true");
@@ -157,8 +161,8 @@ for (const locale of ["en", "ar"] as const) {
     await page.locator("#ds-tool-shapes").click();
     const lib = page.locator(".ds-vector-library:visible");
     await lib.getByRole("button", { name: c.vectors.shapes, exact: true }).click();
-    await lib.getByRole("combobox", { name: c.vectors.shapeCategory }).selectOption("basicShapes");
-    await expect(lib.locator(".ds-vector-card")).toHaveCount(5);
+    await expect(lib.getByRole("combobox")).toHaveCount(0);
+    await expect(lib.locator(".ds-vector-card")).toHaveCount(shapeCatalog.length);
     await lib.locator('[data-vector-id="rectangle"]').click();
     await lib.locator(".ds-vector-add").click();
     const inspector = page.locator(".ds-vector-inspector:visible"),

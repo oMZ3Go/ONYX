@@ -19,10 +19,10 @@ import {
   useRef,
   useState,
   type CSSProperties,
-  type ReactNode,
   type Ref,
 } from "react";
 import { Icon } from "@/components/icon";
+import { MobileMenu, type MobileMenuItem } from "./mobile-menu";
 import { StudioIcon } from "./studio-icon";
 import { WorkspaceTooltips } from "./workspace-tooltips";
 import { fitViewport, type PaintViewport } from "../viewport";
@@ -49,8 +49,8 @@ interface Props extends LocalizedStudioProps {
   revealPlacement: Ref<(transform: Transform) => void>;
   focus: boolean;
   onFocus: () => void;
-  tools: ReactNode;
   compact: boolean;
+  onCanvasTap?: () => void;
 }
 export function Workspace({
   gridHost,
@@ -67,20 +67,15 @@ export function Workspace({
   revealPlacement,
   focus,
   onFocus,
-  tools,
   compact,
+  onCanvasTap,
 }: Props) {
   const viewport = useRef<HTMLDivElement>(null);
+  const tap = useRef<{ id: number; x: number; y: number; revision: number } | null>(null);
   const [guides, setGuide] = useStudioGuides();
-  const [condensedTools, setCondensedTools] = useState(false);
-  const [toolsOpen, setToolsOpen] = useState(false);
+  const [railSpace, setRailSpace] = useState(400);
   const [compactNavigation, setCompactNavigation] = useState(false);
   const [navigationOpen, setNavigationOpen] = useState(false);
-  const [shortControls, setShortControls] = useState(false);
-  const [compactViews, setCompactViews] = useState(false);
-  const [viewsOpen, setViewsOpen] = useState(false);
-  const editingMenu = useRef<HTMLDivElement>(null);
-  const viewMenu = useRef<HTMLDivElement>(null);
   const snapping = guides.grid && guides.snap;
   const [viewportSize, setViewportSize] = useState<PaintViewport | null>(null);
   useEffect(() => {
@@ -94,11 +89,17 @@ export function Workspace({
       // The stage scales during entry. Its transformed bounds can persist as a
       // stale fit because a transform alone never resizes the layout content box.
       // Measure the grid in layout pixels, independent of the entrance transform.
-      const short = compact && canvas.clientWidth <= 650 && canvas.clientHeight < 248;
-      setShortControls(short);
-      setCompactNavigation(canvas.clientWidth < 300 || (short && canvas.clientHeight < 138));
-      setCompactViews(short && canvas.clientHeight < 138);
-      setCondensedTools((compact && canvas.clientWidth < 700) || canvas.clientHeight < 315);
+      const bottom = canvas.querySelector<HTMLElement>(".ds-canvas-bottom")!;
+      const style = getComputedStyle(canvas);
+      setRailSpace(
+        canvas.clientHeight -
+          bottom.offsetHeight -
+          parseFloat(style.paddingTop) -
+          parseFloat(style.paddingBottom) -
+          parseFloat(style.rowGap),
+      );
+      // Group history on narrow camera bars. Grid remains a direct command.
+      setCompactNavigation(!compact && canvas.clientWidth < 338);
       if (!size || !size.width || !size.height) return;
       const column = canvas.getBoundingClientRect();
       const outer = main.getBoundingClientRect();
@@ -147,8 +148,7 @@ export function Workspace({
     return () => observer.disconnect();
   }, [compact, focus]);
   const sides = workspace.view === "both" ? (["front", "back"] as const) : [workspace.view];
-  const captions =
-    !focus && !(compact && viewportSize && viewportSize.width < 700 && workspace.panel);
+  const captions = !focus && (!compact || (sides.length > 1 && railSpace >= 200));
   const stacked = Boolean(
     focus && viewportSize && viewportSize.height > viewportSize.width && sides.length > 1,
   );
@@ -157,7 +157,7 @@ export function Workspace({
         viewportSize.width,
         viewportSize.height,
         sides.map((side) => variant.mockups[side]),
-        { captions, stacked, focus },
+        { captions, stacked, focus, compact },
       )
     : null;
   const geometry =
@@ -219,12 +219,16 @@ export function Workspace({
       <span>{copy.editor.clip}</span>
     </button>
   );
+  const runHistory = (direction: "undo" | "redo") => {
+    editor.controller.history(direction);
+    document.querySelector<HTMLElement>("#ds-navigation-bank:popover-open")?.hidePopover();
+  };
   const history = (
     <div className="ds-history" role="group" aria-label={copy.workspace.history}>
       <button
         type="button"
         disabled={!editor.state.undoCount}
-        onClick={() => editor.controller.history("undo")}
+        onClick={() => runHistory("undo")}
         aria-label={copy.workspace.undo}
         aria-keyshortcuts="Control+Z Meta+Z"
         aria-describedby="ds-editing-note"
@@ -236,13 +240,98 @@ export function Workspace({
       <button
         type="button"
         disabled={!editor.state.redoCount}
-        onClick={() => editor.controller.history("redo")}
+        onClick={() => runHistory("redo")}
         aria-label={copy.workspace.redo}
         aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z"
         aria-describedby="ds-editing-note"
       >
         <StudioIcon name="redo" />
         <span>{copy.workspace.redo}</span>
+      </button>
+    </div>
+  );
+  const viewOrder = ["front", "back", "both"] as const;
+  // A short stage wraps the selection commands into a compact group on the same physical edge.
+  const contextColumns = railSpace >= 234 ? 1 : railSpace >= 142 ? 2 : railSpace >= 96 ? 3 : 5;
+  const mode = navigation.hand ? copy.hand : copy.editor.select;
+  const modeLabel = copy.workspace.switchMode
+    .replace("{current}", mode)
+    .replace("{next}", navigation.hand ? copy.editor.select : copy.hand);
+  const guideOption = (
+    key: keyof typeof guides,
+    label: string,
+    icon: MobileMenuItem["icon"],
+  ): MobileMenuItem => ({
+    id: key,
+    label,
+    icon,
+    selected: guides[key],
+    kind: "checkbox",
+    keepOpen: true,
+    onSelect: () => setGuide(key, !guides[key]),
+  });
+  const tools: MobileMenuItem[] = compact
+    ? [
+        guideOption("smart", copy.workspace.smartAlignment, <StudioIcon name="smartAlignment" />),
+        {
+          id: "clip",
+          label: copy.editor.clip,
+          icon: <StudioIcon name="clip" />,
+          kind: "checkbox",
+          selected: editor.state.clipGarment,
+          keepOpen: true,
+          onSelect: () => editor.controller.setClip(!editor.state.clipGarment),
+        },
+        guideOption("outline", copy.seams.outline, <StudioIcon name="garmentOutline" />),
+        guideOption("grid", copy.workspace.grid, <Icon name="grid" />),
+        ...(guides.grid
+          ? [guideOption("snap", copy.workspace.snap, <StudioIcon name="magnet" />)]
+          : []),
+        {
+          id: "zoomOut",
+          label: copy.workspace.zoomOut,
+          icon: <StudioIcon name="minus" />,
+          disabled: !fitted || zoom <= fitted.minimum,
+          separatorBefore: true,
+          keepOpen: true,
+          onSelect: () => changeZoom(zoom - 25),
+        },
+        {
+          id: "zoomIn",
+          label: copy.workspace.zoomIn,
+          icon: <StudioIcon name="plus" />,
+          disabled: !fitted || zoom >= fitted.maximum,
+          keepOpen: true,
+          onSelect: () => changeZoom(zoom + 25),
+        },
+      ]
+    : [];
+  const modeTools = (
+    <div className="ds-canvas-tools" role="group" aria-label={copy.canvasTools}>
+      <button
+        type="button"
+        className="ds-select-tool"
+        aria-label={copy.editor.select}
+        aria-pressed={!navigation.hand}
+        onClick={() => {
+          if (navigation.hand) navigation.toggleHand();
+        }}
+      >
+        <StudioIcon name="selectPointer" />
+        <span>{copy.editor.select}</span>
+      </button>
+      <button
+        type="button"
+        className="ds-hand"
+        aria-label={copy.hand}
+        aria-pressed={navigation.hand}
+        onClick={() => {
+          navigation.toggleHand();
+        }}
+        data-tooltip={`${copy.hand} · ${copy.handHint}`}
+      >
+        <StudioIcon name="hand" />
+        <span>{copy.hand}</span>
       </button>
     </div>
   );
@@ -282,13 +371,45 @@ export function Workspace({
       ),
     );
   });
+  const contextToolbar = !navigation.activeHand && !editor.state.editingText && toolbarGeometry && (
+    <ContextToolbar
+      key={editor.state.selection[editor.state.activeSide].join(",")}
+      editor={editor}
+      geometry={toolbarGeometry}
+      compactColumns={compact ? contextColumns : undefined}
+      locale={locale}
+      copy={copy}
+    />
+  );
+  const fitButton = (
+    <button type="button" className="ds-fit" onClick={fit} aria-label={copy.workspace.fit}>
+      <StudioIcon name="fit" />
+      <output aria-live="polite" aria-label={copy.workspace.zoom}>
+        {Math.round(zoom)}%
+      </output>
+    </button>
+  );
+  const fullscreenButton = (
+    <button
+      id="ds-fullscreen"
+      type="button"
+      className="ds-fullscreen"
+      onClick={onFocus}
+      aria-label={focus ? copy.exitFullscreen : copy.fullscreen}
+      aria-keyshortcuts={focus ? "Escape" : undefined}
+      aria-pressed={focus}
+    >
+      <StudioIcon name={focus ? "exitFullscreen" : "fullscreen"} />
+      <span>{focus ? copy.exitFullscreen : copy.fullscreen}</span>
+    </button>
+  );
   return (
     <section
       className="ds-canvas"
       aria-label={copy.workspace.title}
       data-theme={theme}
-      data-short-controls={shortControls}
-      data-compact-editing={condensedTools}
+      data-mobile={compact}
+      data-context-columns={compact ? contextColumns : undefined}
     >
       <WorkspaceTooltips />
       {gridHost &&
@@ -305,155 +426,131 @@ export function Workspace({
           />,
           gridHost,
         )}
-      <div className="ds-editing-rail">
-        {condensedTools && (
-          <button
-            type="button"
-            className="ds-tools-trigger"
-            popoverTarget="ds-command-bank"
-            aria-controls="ds-command-bank"
-            aria-expanded={toolsOpen}
+      {!compact && (
+        <div className="ds-editing-rail">
+          <div
+            id="ds-command-bank"
+            className="ds-command-bank"
             aria-label={copy.workspace.editTools}
+            role="group"
           >
-            <StudioIcon name={navigation.hand ? "hand" : "workspaceTools"} />
-            <span>{copy.workspace.editTools}</span>
-          </button>
-        )}
-        <div
-          id="ds-command-bank"
-          ref={editingMenu}
-          className="ds-command-bank"
-          popover={condensedTools ? "auto" : undefined}
-          onToggle={(event) => setToolsOpen(event.newState === "open")}
-          aria-label={copy.workspace.editTools}
-          role="group"
-        >
-          <div className="ds-canvas-tools" role="group" aria-label={copy.canvasTools}>
-            <button
-              type="button"
-              className="ds-select-tool"
-              aria-label={copy.editor.select}
-              aria-pressed={!navigation.hand}
-              onClick={() => {
-                if (navigation.hand) navigation.toggleHand();
-                if (condensedTools) editingMenu.current?.hidePopover();
-              }}
-            >
-              <StudioIcon name="selectPointer" />
-              <span>{copy.editor.select}</span>
-            </button>
-            <button
-              type="button"
-              className="ds-hand"
-              aria-label={copy.hand}
-              aria-pressed={navigation.hand}
-              onClick={() => {
-                navigation.toggleHand();
-                if (condensedTools) editingMenu.current?.hidePopover();
-              }}
-              data-tooltip={`${copy.hand} · ${copy.handHint}`}
-            >
-              <StudioIcon name="hand" />
-              <span>{copy.hand}</span>
-            </button>
-          </div>
-          <div className="ds-guidance-tools" role="group" aria-label={copy.workspace.guidance}>
-            <div className="ds-grid-tools" data-grid={guides.grid}>
-              {guides.grid && (
-                <button
-                  type="button"
-                  className="ds-snap-toggle"
-                  aria-label={copy.workspace.snap}
-                  aria-description={copy.workspace.snapHint}
-                  data-tooltip={`${copy.workspace.snap} · ${copy.workspace.snapHint}`}
-                  aria-pressed={guides.snap}
-                  onClick={() => setGuide("snap", !guides.snap)}
-                >
-                  <StudioIcon name="magnet" />
-                  <span>{copy.workspace.snap}</span>
-                </button>
-              )}
+            {modeTools}
+            <div className="ds-guidance-tools" role="group" aria-label={copy.workspace.guidance}>
+              <button
+                type="button"
+                className="ds-smart-toggle"
+                aria-label={copy.workspace.smartAlignment}
+                aria-description={copy.workspace.smartHint}
+                data-tooltip={`${copy.workspace.smartAlignment} · ${copy.workspace.smartHint}`}
+                aria-pressed={guides.smart}
+                onClick={() => setGuide("smart", !guides.smart)}
+              >
+                <StudioIcon name="smartAlignment" />
+                <span>{copy.workspace.smartAlignment}</span>
+              </button>
             </div>
-            <button
-              type="button"
-              className="ds-smart-toggle"
-              aria-label={copy.workspace.smartAlignment}
-              aria-description={copy.workspace.smartHint}
-              data-tooltip={copy.workspace.smartHint}
-              aria-pressed={guides.smart}
-              onClick={() => setGuide("smart", !guides.smart)}
-            >
-              <StudioIcon name="smartAlignment" />
-              <span>{copy.workspace.smartAlignment}</span>
-            </button>
+            <div className="ds-garment-tools" role="group" aria-label={copy.workspace.preview}>
+              {clipToggle}
+              <button
+                type="button"
+                className="ds-outline-toggle"
+                aria-label={copy.seams.outline}
+                aria-pressed={guides.outline}
+                onClick={() => setGuide("outline", !guides.outline)}
+              >
+                <StudioIcon name="garmentOutline" />
+                <span>{copy.seams.outline}</span>
+              </button>
+            </div>
           </div>
-          <div className="ds-garment-tools" role="group" aria-label={copy.workspace.preview}>
-            {clipToggle}
-            <button
-              type="button"
-              className="ds-outline-toggle"
-              aria-label={copy.seams.outline}
-              aria-pressed={guides.outline}
-              onClick={() => setGuide("outline", !guides.outline)}
-            >
-              <StudioIcon name="garmentOutline" />
-              <span>{copy.seams.outline}</span>
-            </button>
-          </div>
+          {guides.grid && (
+            <div className="ds-magnet-bank">
+              <button
+                type="button"
+                className="ds-snap-toggle"
+                aria-label={copy.workspace.snap}
+                aria-description={copy.workspace.snapHint}
+                data-tooltip={`${copy.workspace.snap} · ${copy.workspace.snapHint}`}
+                aria-pressed={guides.snap}
+                onClick={() => setGuide("snap", !guides.snap)}
+              >
+                <StudioIcon name="magnet" />
+                <span>{copy.workspace.snap}</span>
+              </button>
+            </div>
+          )}
         </div>
-      </div>
-      <div className="ds-canvas-controls">
-        {compactViews && (
-          <button
-            type="button"
-            className="ds-view-trigger"
-            popoverTarget="ds-view-menu"
-            aria-controls="ds-view-menu"
-            aria-expanded={viewsOpen}
-            aria-label={copy.workspace.view + " · " + copy.workspace[workspace.view]}
+      )}
+      {!compact && (
+        <div className="ds-canvas-controls">
+          <div
+            className="ds-view-control"
+            role="group"
+            aria-label={copy.workspace.view}
+            data-view={workspace.view}
           >
-            <StudioIcon name={workspace.view} />
-          </button>
-        )}
-        <div
-          id="ds-view-menu"
-          ref={viewMenu}
-          className="ds-view-control"
-          popover={compactViews ? "auto" : undefined}
-          onToggle={(event) => setViewsOpen(event.newState === "open")}
-          role="group"
-          aria-label={copy.workspace.view}
-          data-view={workspace.view}
-          style={
-            {
-              "--ds-view-index": ["front", "back", "both"].indexOf(workspace.view),
-            } as CSSProperties
-          }
-        >
-          <span className="ds-view-indicator" aria-hidden="true" />
-          {(["front", "back", "both"] as const).map((view) => (
-            <button
-              key={view}
-              type="button"
-              aria-label={copy.workspace[view]}
-              aria-pressed={workspace.view === view}
-              onClick={() => {
-                onView(view);
-                if (compactViews) viewMenu.current?.hidePopover();
-              }}
-            >
-              <StudioIcon name={view} data-view-icon={view} />
-            </button>
-          ))}
+            {viewOrder.map((view) => (
+              <button
+                key={view}
+                type="button"
+                aria-label={copy.workspace[view]}
+                aria-pressed={workspace.view === view}
+                onClick={() => onView(view)}
+              >
+                <StudioIcon name={view} data-view-icon={view} />
+              </button>
+            ))}
+          </div>
         </div>
-      </div>
+      )}
       <div
         className="ds-stage"
         onPointerDownCapture={(event) => {
           if (event.target instanceof Element) {
             const surface = event.target.closest<HTMLElement>(".ds-editor-surface, .ds-viewport");
             if (surface) surface.dataset.pointerFocus = "true";
+            tap.current =
+              onCanvasTap &&
+              event.isPrimary &&
+              event.button === 0 &&
+              surface &&
+              !event.target.closest(
+                ".ds-transform-handle,[data-text-editing],input,textarea,[data-editor-toolbar]",
+              )
+                ? {
+                    id: event.pointerId,
+                    x: event.clientX,
+                    y: event.clientY,
+                    revision: editor.controller.getSnapshot().project.revision,
+                  }
+                : null;
           }
+        }}
+        onPointerMoveCapture={(event) => {
+          const start = tap.current;
+          if (
+            start &&
+            (event.pointerId !== start.id ||
+              Math.hypot(event.clientX - start.x, event.clientY - start.y) >=
+                (event.pointerType === "touch" ? 6 : 4))
+          )
+            tap.current = null;
+        }}
+        onPointerCancelCapture={() => {
+          tap.current = null;
+        }}
+        onClick={(event) => {
+          const start = tap.current;
+          tap.current = null;
+          // A click follows the surface and camera pointer-up handlers, so selection
+          // and history have settled before a panel can resize the garment.
+          if (
+            start &&
+            event.detail > 0 &&
+            start.revision === editor.controller.getSnapshot().project.revision &&
+            Math.hypot(event.clientX - start.x, event.clientY - start.y) < 6
+          )
+            onCanvasTap?.();
         }}
         onBlurCapture={(event) => {
           delete event.target.dataset.pointerFocus;
@@ -500,44 +597,97 @@ export function Workspace({
               viewport={viewportSize}
               captions={Boolean(captions)}
               focus={focus}
+              compact={compact}
               camera={paintCamera}
               locale={locale}
               copy={copy}
             />
           </div>
-          {!navigation.activeHand && toolbarGeometry && (
-            <ContextToolbar
-              key={editor.state.selection[editor.state.activeSide].join(",")}
-              editor={editor}
-              geometry={toolbarGeometry}
-              locale={locale}
-              copy={copy}
-            />
-          )}
+          {!compact && contextToolbar}
         </div>
       </div>
+      {compact && contextToolbar}
       <div className="ds-canvas-bottom">
-        {tools}
-        <div className="ds-workspace-actions" data-condensed={compactNavigation}>
-          {compactNavigation && (
-            <button
-              type="button"
-              className="ds-navigation-trigger"
-              popoverTarget="ds-navigation-bank"
-              aria-controls="ds-navigation-bank"
-              aria-expanded={navigationOpen}
-              aria-label={copy.workspace.navigationTools}
-            >
-              <StudioIcon name="undo" />
-            </button>
-          )}
+        {compact ? (
           <div
-            id="ds-navigation-bank"
-            className="ds-navigation-bank"
-            popover={compactNavigation ? "auto" : undefined}
-            onToggle={(event) => setNavigationOpen(event.newState === "open")}
+            className="ds-workspace-actions ds-mobile-commands"
+            role="toolbar"
+            aria-label={copy.canvasTools}
           >
+            <button
+              className="ds-mode-toggle"
+              type="button"
+              aria-label={modeLabel}
+              data-mode={navigation.hand ? "hand" : "select"}
+              onClick={navigation.toggleHand}
+            >
+              <StudioIcon key={mode} name={navigation.hand ? "hand" : "selectPointer"} />
+            </button>
             {history}
+            <MobileMenu
+              id="ds-view-menu"
+              label={copy.workspace.view + " · " + copy.workspace[workspace.view]}
+              align="center"
+              trigger={
+                <>
+                  <StudioIcon name={workspace.view} data-view-icon={workspace.view} />
+                  <small>
+                    {workspace.view === "both"
+                      ? copy.workspace.bothShort
+                      : copy.workspace[workspace.view]}
+                  </small>
+                </>
+              }
+              items={viewOrder.map((view) => ({
+                id: view,
+                label: view === "both" ? copy.workspace.bothShort : copy.workspace[view],
+                icon: <StudioIcon name={view} />,
+                kind: "radio",
+                selected: workspace.view === view,
+                onSelect: () => onView(view),
+              }))}
+            />
+            {fitButton}
+            {fullscreenButton}
+            <MobileMenu
+              id="ds-tools-menu"
+              align="end"
+              label={copy.workspace.editTools}
+              trigger={<StudioIcon name="workspaceTools" />}
+              items={tools}
+            />
+          </div>
+        ) : (
+          <div className="ds-workspace-actions" data-condensed={compactNavigation}>
+            {compactNavigation && (
+              <button
+                type="button"
+                className="ds-navigation-trigger"
+                popoverTarget="ds-navigation-bank"
+                aria-controls="ds-navigation-bank"
+                aria-expanded={navigationOpen}
+                aria-label={copy.workspace.history}
+                onClick={(event) => {
+                  const trigger = event.currentTarget.getBoundingClientRect();
+                  const bar = event.currentTarget.parentElement!;
+                  bar.style.setProperty(
+                    "--ds-history-left",
+                    `${trigger.left + trigger.width / 2}px`,
+                  );
+                  bar.style.setProperty("--ds-history-top", `${trigger.top}px`);
+                }}
+              >
+                <StudioIcon name="undo" />
+              </button>
+            )}
+            <div
+              id="ds-navigation-bank"
+              className="ds-navigation-bank"
+              popover={compactNavigation ? "auto" : undefined}
+              onToggle={(event) => setNavigationOpen(event.newState === "open")}
+            >
+              {history}
+            </div>
             <button
               type="button"
               className="ds-grid-toggle"
@@ -548,51 +698,30 @@ export function Workspace({
               <Icon name="grid" />
               <span>{copy.workspace.grid}</span>
             </button>
-          </div>
-          <div className="ds-camera-controls" role="group" aria-label={copy.cameraControls}>
-            <div className="ds-zoom" dir="ltr">
-              <button
-                type="button"
-                aria-label={copy.workspace.zoomOut}
-                disabled={!fitted || zoom <= fitted.minimum}
-                onClick={() => changeZoom(zoom - 25)}
-              >
-                <StudioIcon name="minus" />
-              </button>
-              <button
-                type="button"
-                aria-label={copy.workspace.zoomIn}
-                disabled={!fitted || zoom >= fitted.maximum}
-                onClick={() => changeZoom(zoom + 25)}
-              >
-                <StudioIcon name="plus" />
-              </button>
-              <button
-                type="button"
-                className="ds-fit"
-                onClick={fit}
-                aria-label={copy.workspace.fit}
-              >
-                <StudioIcon name="fit" />
-                <output aria-live="polite" aria-label={copy.workspace.zoom}>
-                  {Math.round(zoom)}%
-                </output>
-              </button>
+            <div className="ds-camera-controls" role="group" aria-label={copy.cameraControls}>
+              <div className="ds-zoom" dir="ltr">
+                <button
+                  type="button"
+                  aria-label={copy.workspace.zoomOut}
+                  disabled={!fitted || zoom <= fitted.minimum}
+                  onClick={() => changeZoom(zoom - 25)}
+                >
+                  <StudioIcon name="minus" />
+                </button>
+                <button
+                  type="button"
+                  aria-label={copy.workspace.zoomIn}
+                  disabled={!fitted || zoom >= fitted.maximum}
+                  onClick={() => changeZoom(zoom + 25)}
+                >
+                  <StudioIcon name="plus" />
+                </button>
+                {fitButton}
+              </div>
+              {fullscreenButton}
             </div>
-            <button
-              id="ds-fullscreen"
-              type="button"
-              className="ds-fullscreen"
-              onClick={onFocus}
-              aria-label={focus ? copy.exitFullscreen : copy.fullscreen}
-              aria-keyshortcuts={focus ? "Escape" : undefined}
-              aria-pressed={focus}
-            >
-              {focus ? <Icon name="close" /> : <StudioIcon name="fullscreen" />}
-              <span>{focus ? copy.exitFullscreen : copy.fullscreen}</span>
-            </button>
           </div>
-        </div>
+        )}
       </div>
       <p className="ds-workspace-note" id="ds-editing-note">
         {copy.editor.previewNote}

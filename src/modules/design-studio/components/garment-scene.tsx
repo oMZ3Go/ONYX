@@ -20,6 +20,7 @@ export function GarmentScene({
   viewport,
   captions,
   focus,
+  compact,
   camera,
   locale,
   copy,
@@ -33,6 +34,7 @@ export function GarmentScene({
   viewport: { width: number; height: number } | null;
   captions: boolean;
   focus: boolean;
+  compact: boolean;
   camera: Camera;
 }) {
   const { zoom } = camera;
@@ -83,7 +85,7 @@ export function GarmentScene({
           viewport.width,
           viewport.height,
           sides.map((side) => variant.mockups[side]),
-          { captions, stacked, focus },
+          { captions, stacked, focus, compact },
         )
       : null;
     return (

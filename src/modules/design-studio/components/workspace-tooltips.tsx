@@ -10,7 +10,7 @@ export function WorkspaceTooltips() {
   useEffect(() => {
     const canvas = mount.current!.closest(".ds-canvas")!;
     const buttons =
-      ".ds-view-trigger, .ds-view-control button, .ds-editing-rail button, .ds-workspace-actions button, .ds-context-toolbar button";
+      ".ds-view-control button, .ds-editing-rail button, .ds-workspace-actions button:not([data-item]), .ds-context-toolbar button:not([data-item])";
     let timer: number | undefined;
     let active: HTMLButtonElement | null = null;
     let touch = false;
@@ -75,9 +75,19 @@ export function WorkspaceTooltips() {
     const tip = bubble.current,
       trigger = target.getBoundingClientRect(),
       size = tip.getBoundingClientRect();
-    const above = trigger.top - size.height - 8;
-    tip.style.top = `${Math.max(6, Math.min(innerHeight - size.height - 6, above >= 6 ? above : trigger.bottom + 8))}px`;
-    tip.style.left = `${Math.max(6, Math.min(innerWidth - size.width - 6, trigger.left + (trigger.width - size.width) / 2))}px`;
+    const gap = 8;
+    const edge = 6;
+    const editingRail = target.closest(".ds-editing-rail");
+    const viewRail = target.closest('.ds-canvas-controls,.ds-context-toolbar[data-mobile="true"]');
+    const alongside = editingRail ? trigger.right + gap : trigger.left - size.width - gap;
+    const sideFits =
+      (editingRail || viewRail) && alongside >= edge && alongside + size.width <= innerWidth - edge;
+    const above = trigger.top - size.height - gap;
+    const verticalFallback = above >= edge ? above : trigger.bottom + gap;
+    const top = sideFits ? trigger.top + (trigger.height - size.height) / 2 : verticalFallback;
+    const left = sideFits ? alongside : trigger.left + (trigger.width - size.width) / 2;
+    tip.style.top = `${Math.max(edge, Math.min(innerHeight - size.height - edge, top))}px`;
+    tip.style.left = `${Math.max(edge, Math.min(innerWidth - size.width - edge, left))}px`;
     const original = target.getAttribute("aria-describedby");
     target.setAttribute("aria-describedby", [original, id].filter(Boolean).join(" "));
     const observer = new MutationObserver(() => {

@@ -1,0 +1,112 @@
+.ds-page .ds-mobile-menu {
+  position: fixed;
+  inset: auto;
+  box-sizing: border-box;
+  width: min(15rem, calc(100vw - 16px));
+  margin: 0;
+  padding: 5px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  border: 1px solid var(--ds-chrome-edge);
+  border-radius: 12px;
+  color: var(--ds-text);
+  background: linear-gradient(150deg, var(--ds-chrome-surface), var(--ds-panel-inset));
+  box-shadow: 0 6px 20px var(--ds-shadow);
+  opacity: 0;
+  pointer-events: none;
+  transform-origin: center top;
+  transform: translateY(-4px) scale(0.985);
+  transition:
+    opacity 140ms var(--ds-ease),
+    transform 140ms var(--ds-ease),
+    display 140ms allow-discrete,
+    overlay 140ms allow-discrete;
+}
+
+.ds-page .ds-mobile-menu[data-placement="above"] {
+  transform-origin: center bottom;
+  transform: translateY(4px) scale(0.985);
+}
+
+.ds-page .ds-mobile-menu:popover-open {
+  opacity: 1;
+  pointer-events: auto;
+  transform: none;
+}
+
+@starting-style {
+  .ds-page .ds-mobile-menu:popover-open {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.985);
+  }
+
+  .ds-page .ds-mobile-menu[data-placement="above"]:popover-open {
+    transform: translateY(4px) scale(0.985);
+  }
+}
+
+.ds-page .ds-mobile-menu .ds-menu-option {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) 16px;
+  align-items: center;
+  justify-items: start;
+  gap: 9px;
+  width: 100%;
+  height: auto;
+  min-height: 44px;
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  color: var(--ds-text);
+  background: transparent;
+  box-shadow: none;
+  font: inherit;
+  font-size: 0.855rem;
+  font-weight: 550;
+  line-height: 1.35;
+  text-align: start;
+  white-space: normal;
+  touch-action: pan-y;
+}
+
+.ds-page .ds-mobile-menu .ds-menu-option[data-divider] {
+  margin-block-start: 5px;
+  border-block-start-color: var(--ds-chrome-edge);
+  border-start-start-radius: 0;
+  border-start-end-radius: 0;
+}
+
+.ds-page .ds-mobile-menu .ds-menu-option[aria-checked="true"] {
+  color: var(--ds-text);
+  background: var(--ds-chrome-selected);
+}
+
+@media (hover: hover) {
+  .ds-page .ds-mobile-menu .ds-menu-option:enabled:hover {
+    background: var(--ds-chrome-hover);
+  }
+}
+
+.ds-page .ds-mobile-menu .ds-menu-option:focus-visible {
+  outline: 2px solid var(--ds-chrome-focus);
+  outline-offset: -2px;
+}
+
+.ds-page .ds-mobile-menu .ds-menu-option > svg {
+  width: 18px;
+  height: 18px;
+  color: var(--ds-icon-accent);
+}
+
+.ds-page .ds-mobile-menu .ds-menu-option > .ds-menu-check {
+  width: 15px;
+  height: 15px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ds-page .ds-mobile-menu {
+    transition: none;
+  }
+}

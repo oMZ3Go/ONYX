@@ -52,10 +52,6 @@
   border: 0;
 }
 @media (pointer: coarse), (max-width: 999px) {
-  /* The dock header already switches between Properties and Layers. */
-  .ds-panel-dialog .ds-inspector[data-tab="layers"] > .ds-properties {
-    display: none;
-  }
   .ds-panel-dialog .ds-layer-direction {
     display: block;
     color: var(--ds-muted);

@@ -1,5 +1,5 @@
 ﻿import Image from "next/image";
-import { useState, type KeyboardEvent } from "react";
+import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Icon } from "@/components/icon";
 import { StudioIcon } from "./studio-icon";
 import { UploadLibrary } from "./upload-library";
@@ -29,7 +29,7 @@ interface Props extends LocalizedStudioProps {
   onSection: (section: LibrarySection | null) => void;
   onInspect: (id: string) => void;
   onInspectUpload: (id: string) => void;
-  onInspectVector: (item: VectorInspection) => void;
+  onInspectVector: (item: VectorInspection, updateDraft?: boolean) => void;
   onAdd: (id: string) => void;
   onPlaceUpload: (assetId: string) => void;
   onPlaceText: (settings: TextSettings) => void;
@@ -67,6 +67,12 @@ export function AssetLibrary({
   const entries = artworks.filter((artwork) => artwork.categoryId === workspace.categoryId);
   const [placement, setPlacement] = useState({ message: "", failed: false });
   const [preview, setPreview] = useState<PreviewImage | null>(null);
+  const toolScroll = useRef<HTMLDivElement>(null);
+  const scrollPositions = useRef<Partial<Record<LibrarySection, number>>>({});
+  useLayoutEffect(() => {
+    if (compact && workspace.panel === "library" && workspace.section && toolScroll.current)
+      toolScroll.current.scrollTop = scrollPositions.current[workspace.section] ?? 0;
+  }, [compact, workspace.panel, workspace.section]);
   const firstAvailable = catalog.categories.find((category) =>
     artworks.some((artwork) => artwork.categoryId === category.id),
   );
@@ -128,14 +134,15 @@ export function AssetLibrary({
   return (
     <div className="ds-library ds-surface">
       <h2>{copy.library.title}</h2>
-      {compact && (
-        <nav className="ds-mobile-tabs" aria-label={copy.library.tools}>
-          {sections.map((section) => (
-            <div key={section}>{trigger(section)}</div>
-          ))}
-        </nav>
-      )}
-      <div className="ds-library-tools" aria-label={copy.library.tools}>
+      <div
+        ref={toolScroll}
+        className="ds-library-tools"
+        aria-label={copy.library.tools}
+        onScroll={(event) => {
+          if (compact && workspace.panel === "library" && workspace.section)
+            scrollPositions.current[workspace.section] = event.currentTarget.scrollTop;
+        }}
+      >
         {sections.map((section) => (
           <section
             className="ds-tool-section"
@@ -147,7 +154,8 @@ export function AssetLibrary({
               id={`ds-tool-content-${section}`}
               className="ds-tool-content"
               role="region"
-              aria-labelledby={`ds-tool-${section}`}
+              aria-labelledby={compact ? undefined : `ds-tool-${section}`}
+              aria-label={compact ? copy.tools[section] : undefined}
               aria-hidden={workspace.section !== section}
               inert={workspace.section !== section}
             >
@@ -295,7 +303,9 @@ export function AssetLibrary({
                       copy={copy}
                       locale={locale}
                       editor={editor}
-                      active={workspace.section === section}
+                      active={
+                        workspace.section === section && (!compact || workspace.panel === "library")
+                      }
                       onPlace={onPlaceText}
                     />
                   ) : section === "shapes" ? (
@@ -303,7 +313,10 @@ export function AssetLibrary({
                       editor={editor}
                       copy={copy}
                       locale={locale}
-                      active={workspace.section === "shapes"}
+                      active={
+                        workspace.section === "shapes" &&
+                        (!compact || workspace.panel === "library")
+                      }
                       onPlaced={onVectorPlaced}
                       onInspectVector={onInspectVector}
                     />
@@ -336,6 +349,11 @@ export function AssetLibrary({
       {preview && (
         <ImagePreview
           image={preview}
+          caption={
+            preview.file
+              ? undefined
+              : catalog.categories.find(({ id }) => id === workspace.categoryId)?.name[locale]
+          }
           side={side}
           locale={locale}
           copy={copy}

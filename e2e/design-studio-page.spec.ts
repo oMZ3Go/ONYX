@@ -1,4 +1,9 @@
-import { clickExposedWorkspace, setStudioTheme } from "./studio-controls";
+import {
+  selectMobileTab,
+  setStudioView,
+  clickExposedWorkspace,
+  setStudioTheme,
+} from "./studio-controls";
 import { mkdir } from "node:fs/promises";
 import { test, expect, type Page } from "./browser-test";
 import { studioImagesReady } from "./studio-images";
@@ -59,24 +64,25 @@ async function contained(page: Page) {
     .toBe(true);
   const geometry = await page.evaluate(() => {
     const v = document.querySelector(".ds-viewport")!;
-    const footer = document.querySelector(".ds-workflow")!.getBoundingClientRect();
+    const footer = document.querySelector(".ds-workflow")?.getBoundingClientRect();
     return {
       x: document.documentElement.scrollWidth - innerWidth,
       y: document.documentElement.scrollHeight - innerHeight,
       vx: v.scrollWidth - v.clientWidth,
       vy: v.scrollHeight - v.clientHeight,
-      bottom: footer.bottom,
+      bottom: footer?.bottom ?? 0,
       height: innerHeight,
-      footerTop: footer.top,
+      footerTop: footer?.top ?? 0,
     };
   });
   await expect(page.locator(".ds-layout")).toHaveCSS("overflow", "visible");
   await expect(page.locator(".ds-page")).toHaveCSS("overflow", "clip");
   for (const value of [geometry.x, geometry.y]) expect(value).toBeLessThanOrEqual(1);
   expect(geometry.bottom).toBeLessThanOrEqual(geometry.height + 1);
-  expect(geometry.footerTop).toBeGreaterThan(0);
-  for (const selector of [".ds-canvas-bottom", ".ds-workflow-actions"])
-    await expect(page.locator(selector)).toBeInViewport({ ratio: 1 });
+  if (await page.locator(".ds-workflow").isVisible()) expect(geometry.footerTop).toBeGreaterThan(0);
+  await expect(page.locator(".ds-canvas-bottom")).toBeInViewport({ ratio: 1 });
+  if (await page.locator(".ds-workflow").isVisible())
+    await expect(page.locator(".ds-workflow-actions")).toBeInViewport({ ratio: 1 });
 }
 async function capture(page: Page, name: string) {
   await ready(page);
@@ -101,9 +107,13 @@ async function capture(page: Page, name: string) {
   });
 }
 async function limit(page: Page, name: string) {
-  const button = page.getByRole("button", { name, exact: true });
+  const tools = page.locator("#ds-tools-menu");
+  const compact = await tools.isVisible();
+  if (compact) await tools.click();
+  const button = page.getByRole(compact ? "menuitem" : "button", { name, exact: true });
   for (let i = 0; i < 30 && (await button.isEnabled()); i++) await button.click();
   await expect(button).toBeDisabled();
+  if (compact) await page.keyboard.press("Escape");
   await contained(page);
 }
 async function readablePalette(page: Page) {
@@ -241,10 +251,10 @@ for (const locale of ["ar", "en"] as const) {
     await expect(garment).toHaveAttribute("src", /hoodie-black-back/);
     const grid = page.getByRole("button", { name: copy.workspace.grid, exact: true });
     await expect(grid).toHaveAttribute("aria-pressed", "false");
-    await page.getByRole("button", { name: copy.workspace.front, exact: true }).click();
+    await setStudioView(page, "front");
     await ready(page);
     await expect(garment).toHaveAttribute("src", /hoodie-black-front/);
-    await page.getByRole("button", { name: copy.workspace.both, exact: true }).click();
+    await setStudioView(page, "both");
     await expect(garment).toHaveCount(2);
     const sources = await garment.evaluateAll((images) =>
       images.map((img) => img.getAttribute("src")),
@@ -359,9 +369,10 @@ for (const locale of ["ar", "en"] as const) {
         await expect(page.locator(".ds-tool-content:visible input[type=file]")).toHaveCount(1);
       else if (section === "text")
         await expect(page.locator(".ds-tool-content:visible .ds-text-add")).toBeEnabled();
-      else if (section === "shapes")
+      else if (section === "shapes") {
+        await page.locator('.ds-tool-content:visible [data-vector-id="rectangle"]').click();
         await expect(page.locator(".ds-tool-content:visible .ds-vector-add")).toBeEnabled();
-      else
+      } else
         await expect(page.locator(".ds-tool-content:visible")).toContainText(
           copy.deferred[section],
         );
@@ -416,32 +427,32 @@ for (const locale of ["ar", "en"] as const) {
           "opacity",
           theme === "light" ? "0.75" : "0.45",
         );
-        await page
-          .getByRole("button", {
-            name: copy.workspace[theme === "dark" ? "back" : "front"],
-            exact: true,
-          })
-          .click();
+        await setStudioView(page, theme === "dark" ? "back" : "front");
         await contained(page);
         await readableHeader(page);
         expect(
           (await page.locator(".ds-garment img").boundingBox())!.height,
         ).toBeGreaterThanOrEqual(64);
         await capture(page, `${locale}-${theme}-${width}x${height}`);
-        await page.getByRole("button", { name: copy.workspace.both, exact: true }).click();
+        await setStudioView(page, "both");
         await limit(page, copy.workspace.zoomIn);
         await page.getByRole("button", { name: copy.workspace.fit, exact: true }).click();
-        const grid = page.getByRole("button", { name: copy.workspace.grid, exact: true });
-        await grid.click();
+        const toggleGrid = async () => {
+          if (width < 1000) {
+            await page.locator("#ds-tools-menu").click();
+            await page.locator("#ds-tools-menu-menu [data-item=grid]").click();
+            await page.keyboard.press("Escape");
+          } else await page.getByRole("button", { name: copy.workspace.grid, exact: true }).click();
+        };
+        await toggleGrid();
         await capture(page, `${locale}-${theme}-both-grid-${width}x${height}`);
-        await grid.click();
+        await toggleGrid();
       }
       if (width! < 1000) {
-        await page.getByRole("button", { name: copy.workspace.back, exact: true }).click();
-        await page.locator("#ds-toggle-library").click();
+        await setStudioView(page, "back");
+        await selectMobileTab(page, "text");
         await expect(page.locator("#ds-sheet-heading")).toBeFocused();
         await expect(page.locator("#ds-mobile-tools")).toHaveAttribute("open", "");
-        await page.locator("#ds-tool-text").click();
         await contained(page);
         expect(
           (await page.locator(".ds-garment img").boundingBox())!.height,
@@ -460,8 +471,7 @@ for (const locale of ["ar", "en"] as const) {
         await page.keyboard.press("Escape");
         await expect(page.locator("#ds-toggle-library")).toBeFocused();
         await expect(page.locator(".ds-library-host")).toBeHidden();
-        await page.locator("#ds-toggle-library").click();
-        await page.locator("#ds-tool-artwork").click();
+        await selectMobileTab(page, "artwork");
         await page.locator(".ds-artwork").first().click();
         await expect(page.locator("#ds-sheet-heading")).toBeFocused();
         await expect(page.locator(".ds-library-host")).toBeHidden();
@@ -476,9 +486,9 @@ for (const locale of ["ar", "en"] as const) {
       }
       await contained(page);
       for (const selector of [
-        ".ds-view-control button",
+        ".ds-view-control button,#ds-view-menu",
         ".ds-appearance-toggle",
-        ".ds-zoom button",
+        ".ds-zoom button, .ds-mobile-commands > button",
       ]) {
         for (const button of await page.locator(selector).all()) {
           const b = await button.boundingBox();
@@ -498,8 +508,12 @@ for (const locale of ["ar", "en"] as const) {
     await page.locator(".header-cta").click();
     await expect(page).toHaveURL(new RegExp(`/${locale}#design-studio$`));
     await expect(page.locator("#studio-title")).toBeInViewport();
-    await page.locator(".studio-cta").click();
-    await expect(page).toHaveURL(new RegExp(`/${locale}/design-studio$`));
+    // A cold Studio route loads its editor chunks before the App Router commits
+    // history. Await the actual route change within this journey's test budget.
+    await Promise.all([
+      page.waitForURL(new RegExp(`/${locale}/design-studio$`), { waitUntil: "commit" }),
+      page.locator(".studio-cta").click(),
+    ]);
     const home = page.getByRole("link", { name: copy.backHome, exact: true });
     await expect(home).toHaveAttribute("href", `/${locale}`);
     const group = page.locator(".ds-header-workspace");
@@ -508,12 +522,16 @@ for (const locale of ["ar", "en"] as const) {
     const box = await group.boundingBox();
     expect(box!.x + box!.width / 2).toBeCloseTo(page.viewportSize()!.width / 2, 0);
     const other = locale === "ar" ? "en" : "ar";
-    await page.locator(`.ds-header a[lang="${other}"]`).click();
-    await expect(page).toHaveURL(new RegExp(`/${other}/design-studio$`));
-    await page
-      .getByRole("link", { name: dictionaries[other].designStudio.backHome, exact: true })
-      .click();
-    await expect(page).toHaveURL(new RegExp(`/${other}$`));
+    await Promise.all([
+      page.waitForURL(new RegExp(`/${other}/design-studio$`), { waitUntil: "commit" }),
+      page.locator(`.ds-header a[lang="${other}"]`).click(),
+    ]);
+    await Promise.all([
+      page.waitForURL(new RegExp(`/${other}$`), { waitUntil: "commit" }),
+      page
+        .getByRole("link", { name: dictionaries[other].designStudio.backHome, exact: true })
+        .click(),
+    ]);
     await expect(page.locator(".studio-scene")).toHaveCount(1);
   });
 }
@@ -614,10 +632,19 @@ for (const locale of ["en", "ar"] as const) {
           new RegExp(`hoodie-black-${final}`),
         );
       await expect(page.locator(".ds-zoom output")).toHaveText(zoom!);
-      const button = await page.locator(".ds-view-control button[aria-pressed=true]").boundingBox();
-      const indicator = await page.locator(".ds-view-indicator").boundingBox();
-      expect(indicator!.x).toBeCloseTo(button!.x, 0);
-      expect(indicator!.width).toBeCloseTo(button!.width, 0);
+      const active = page.locator('.ds-view-control button[aria-pressed="true"]');
+      const marker = await active.evaluate((button) => {
+        const style = getComputedStyle(button, "::after");
+        return {
+          visible: style.opacity,
+          width: parseFloat(style.width),
+          bottom: parseFloat(style.bottom),
+          target: button.clientWidth,
+        };
+      });
+      expect(marker.visible).toBe("1");
+      expect(marker.width).toBeLessThan(marker.target);
+      expect(marker.bottom).toBeGreaterThan(0);
       await contained(page);
     }
   });
@@ -628,17 +655,9 @@ for (const locale of ["en", "ar"] as const) {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`/${locale}/design-studio`);
     const copy = dictionaries[locale].designStudio;
-    await page
-      .locator(".ds-panel-toggles")
-      .getByRole("button", { name: copy.tools.upload, exact: true })
-      .click();
-    await expect(page.locator("#ds-tool-upload")).toHaveAttribute("aria-expanded", "true");
-    await page.locator("#ds-tool-text").click();
-    await expect(page.locator("#ds-tool-text")).toHaveAttribute("aria-expanded", "true");
-    await page.locator("#ds-tool-upload").click();
-    await expect(page.locator("#ds-tool-upload")).toHaveAttribute("aria-expanded", "true");
+    for (const tab of ["upload", "text", "upload"] as const) await selectMobileTab(page, tab);
     await expect(page.locator("dialog[open]")).toHaveCount(1);
-    await page.getByRole("button", { name: copy.workspace.front, exact: true }).click();
+    await setStudioView(page, "front");
     // Click the changing SVG itself: its old node detaches during React's handler.
     // The outside-dismiss listener must still recognize the original button path.
     for (const theme of ["light", "dark", "light"] as const) {
@@ -647,19 +666,20 @@ for (const locale of ["en", "ar"] as const) {
       await expect(page.locator(".ds-page")).toHaveAttribute("data-panel-open", "true");
       await expect(page.locator(".ds-sheet-pin")).toHaveAttribute("aria-pressed", "false");
     }
-    await page.locator(".ds-grid-toggle").click();
+    await page.locator("#ds-tools-menu").click();
+    await page.locator("#ds-tools-menu-menu [data-item=grid]").click();
+    await page.keyboard.press("Escape");
     await expect(page.locator("dialog[open]")).toHaveCount(1);
     await ready(page);
     await expect(page.locator(".ds-garment img")).toHaveAttribute("src", /hoodie-black-front/);
-    await page.locator("#ds-toggle-inspector").click();
-    await page.locator(".ds-layers-tab").click();
+    await selectMobileTab(page, "layers");
     await expect(page.locator(".ds-layers")).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(page.locator("#ds-toggle-inspector")).toBeFocused();
-    await page.locator("#ds-toggle-library").click();
+    await selectMobileTab(page, "artwork");
+    await page.locator(".ds-sheet-pin").click();
     await clickExposedWorkspace(page);
-    await expect(page.locator("dialog[open]")).toHaveCount(0);
-    await page.locator("#ds-toggle-library").click();
+    await expect(page.locator("dialog[open]")).toHaveCount(1);
     await page.locator("dialog[open]").getByRole("button", { name: copy.closePanel }).click();
     await expect(page.locator("#ds-toggle-library")).toBeFocused();
     await contained(page);
@@ -669,10 +689,13 @@ for (const locale of ["en", "ar"] as const) {
       locale === "en" ? status!.x : status!.x + status!.width,
       0,
     );
-    const save = await page.locator(".ds-save").boundingBox();
-    const next = await page.locator(".ds-continue").boundingBox();
-    expect(save!.y).toEqual(next!.y);
-    expect(save!.height).toEqual(next!.height);
+    const footerButtons = await page.locator(".ds-workflow").evaluate((footer) =>
+      [".ds-save", ".ds-continue"].map((selector) => {
+        const { y, height } = footer.querySelector(selector)!.getBoundingClientRect();
+        return { y, height };
+      }),
+    );
+    expect(footerButtons[0]).toEqual(footerButtons[1]);
     await expect(page.locator(".ds-save")).toBeDisabled();
     await expect(page.locator(".ds-continue")).toBeDisabled();
     await expect(page.locator(".ds-save")).toHaveAccessibleDescription(copy.deferred.workflow);

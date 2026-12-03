@@ -63,51 +63,59 @@ export function Inspector({
       : (extraInspection ?? (artwork && { kind: "artwork" as const, artwork, category }));
   const [guides, setGuide] = useStudioGuides();
   const hasSelection = editor.state.selection[editor.state.activeSide].length > 0;
+  const tabs = (
+    <div className="ds-property-tabs" role="group" aria-label={copy.properties.title}>
+      <button
+        type="button"
+        aria-label={copy.properties.element}
+        title={copy.properties.element}
+        aria-pressed={tab === "element"}
+        onClick={() => onTab("element")}
+      >
+        <span>
+          <StudioIcon name="move" />
+          {copy.elementPanel.elementTab}
+        </span>
+      </button>
+      <button
+        type="button"
+        aria-label={copy.properties.garment}
+        title={copy.properties.garment}
+        aria-pressed={tab === "garment"}
+        onClick={() => onTab("garment")}
+      >
+        <span>
+          <StudioIcon name="front" />
+          {copy.elementPanel.garmentTab}
+        </span>
+      </button>
+      <button
+        className="ds-layers-tab"
+        type="button"
+        aria-pressed={tab === "layers"}
+        title={copy.layers.title}
+        onClick={() => onTab("layers")}
+      >
+        <span>
+          <StudioIcon name="layers" />
+          {copy.layers.title}
+        </span>
+      </button>
+    </div>
+  );
   return (
     <InspectorLayout
+      compact={compact}
       section={section}
       tab={tab}
       properties={
-        <section className="ds-properties ds-surface" aria-label={copy.properties.title}>
-          <div className="ds-property-tabs" role="group" aria-label={copy.properties.title}>
-            <button
-              type="button"
-              aria-label={copy.properties.element}
-              title={copy.properties.element}
-              aria-pressed={tab === "element"}
-              onClick={() => onTab("element")}
-            >
-              <span>
-                <StudioIcon name="move" />
-                {copy.elementPanel.elementTab}
-              </span>
-            </button>
-            <button
-              type="button"
-              aria-label={copy.properties.garment}
-              title={copy.properties.garment}
-              aria-pressed={tab === "garment"}
-              onClick={() => onTab("garment")}
-            >
-              <span>
-                <StudioIcon name="front" />
-                {copy.elementPanel.garmentTab}
-              </span>
-            </button>
-            <button
-              className="ds-layers-tab"
-              type="button"
-              aria-pressed={tab === "layers"}
-              title={copy.layers.title}
-              onClick={() => onTab("layers")}
-            >
-              <span>
-                <StudioIcon name="layers" />
-                {copy.layers.title}
-              </span>
-            </button>
-          </div>
-          <div ref={content} className="ds-property-content" hidden={compact && tab === "layers"}>
+        <section
+          className="ds-properties ds-surface"
+          aria-label={copy.properties.title}
+          hidden={compact && tab === "layers"}
+        >
+          {!compact && tabs}
+          <div ref={content} className="ds-property-content">
             {tab === "garment" || tab === "layers" ? (
               <div className="ds-garment-settings">
                 <div className="ds-garment-heading">
