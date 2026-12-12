@@ -192,6 +192,10 @@ export function StudioToast({
     };
   }, [state.leaving, message, target]);
   if (!target || !message) return null;
+  // A project question supersedes its progress notice. Moving an exiting
+  // popover into the new modal briefly duplicates its Cancel control.
+  if (message.project && target.classList.contains("ds-project-dialog")) return null;
+  const inactive = !!state.leaving || (message.project && message.id !== (key ?? text));
   const dismiss = () => {
     if (message.project && message.id === (key ?? text)) onDismiss();
     dispatch({ type: "dismiss" });
@@ -202,7 +206,8 @@ export function StudioToast({
         key={message.id}
         ref={card}
         className="ds-project-notice"
-        inert={!!state.leaving || (message.project && message.id !== (key ?? text))}
+        inert={inactive}
+        aria-hidden={inactive || undefined}
         data-tone={message.tone}
         data-phase={state.leaving ? "leaving" : "visible"}
         onPointerEnter={(e) => {

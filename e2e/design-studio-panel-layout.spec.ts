@@ -300,36 +300,46 @@ test("the mobile sheet keeps a live garment bitmap through resize, reversal and 
   await page.locator("#ds-toggle-library").click();
   await expect(page.locator("#ds-toggle-library-menu")).toBeVisible();
   await settle();
-  // Capture the opening transition in the DOM commit that creates it. A queued
-  // transitionrun can arrive after its animation has already ended.
+  // The compact footer frees space for the sheet. ResizeObserver can then
+  // retarget the row, cancelling the first transition before the click returns.
+  // Hold each live transition at its start and seek only the settled one.
   const opening = await layout.evaluateHandle((el) => {
     const root = el.closest(".ds-page")!;
-    return {
-      captured: new Promise<CSSTransition>((resolve, reject) => {
-        const observer = new MutationObserver(() => {
-          if (root.getAttribute("data-panel-open") !== "true") return;
-          observer.disconnect();
-          const transition = el
-            .getAnimations()
-            .find(
-              (a): a is CSSTransition =>
-                a instanceof CSSTransition && a.transitionProperty === "grid-template-rows",
-            );
-          if (!transition) return reject(new Error("Opening the sheet produced no row transition"));
-          transition.pause();
-          transition.currentTime = 0;
-          resolve(transition);
-        });
-        observer.observe(root, { attributes: true, attributeFilter: ["data-panel-open"] });
-      }),
-    };
+    const rows = () =>
+      el
+        .getAnimations()
+        .find(
+          (a): a is CSSTransition =>
+            a instanceof CSSTransition && a.transitionProperty === "grid-template-rows",
+        );
+    let held: CSSTransition | undefined;
+    const observer = new MutationObserver(() => {
+      if (root.getAttribute("data-panel-open") !== "true") return;
+      const transition = rows();
+      if (!transition || transition === held) return;
+      held = transition;
+      transition.pause();
+      transition.currentTime = 0;
+    });
+    observer.observe(root, { attributes: true, attributeFilter: ["data-panel-open"] });
+    observer.observe(el, { attributes: true, attributeFilter: ["style"] });
+    return { observer, rows, current: () => held };
   });
   await page.locator('#ds-toggle-library-menu [data-item="artwork"]').click();
   await expect(sheet).toHaveAttribute("data-tab", "artwork");
-  await opening.evaluate(async ({ captured }) => {
-    const transition = await captured;
-    await transition.ready;
+  const paused = await opening.evaluateHandle(async ({ observer, rows, current }) => {
+    const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+    let transition;
+    do {
+      transition = current();
+      await frame();
+      await frame();
+    } while (transition !== current());
+    observer.disconnect();
+    if (!transition || transition !== rows() || transition.playState !== "paused")
+      throw new Error("Opening the sheet produced no live row transition");
     transition.currentTime = Number(transition.effect!.getTiming().duration) / 2;
+    return transition;
   });
   await expect
     .poll(async () => {
@@ -337,18 +347,25 @@ test("the mobile sheet keeps a live garment bitmap through resize, reversal and 
       return cssWidth > docked.cssWidth + 1 && cssWidth < closed.cssWidth - 1;
     })
     .toBe(true);
-  const middle = await monitor.evaluate((read) => read());
+  // A CSS midpoint can become visible before ResizeObserver and React have
+  // committed the associated density. Hold it across complete paint cycles.
+  const middle = await monitor.evaluate(async (read) => {
+    for (let frame = 0; frame < 12; frame++)
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+    return read();
+  });
   expect(middle.width).toBe(before.width);
   expect(middle.writes).toBe(closed.writes);
   // Release the test's pause on the actual close activation. Chromium can
   // carry a script-paused timeline into the reversing CSS transition.
-  await opening.evaluate(async ({ captured }) => {
-    const transition = await captured;
+  await paused.evaluate((transition) => {
+    if (transition.playState !== "paused") throw new Error("The measured transition was replaced");
     document
       .querySelector(".ds-mobile-sheet[open] .ds-sheet-close")!
       .addEventListener("click", () => transition.play(), { once: true, capture: true });
   });
   await sheet.locator(".ds-sheet-close").press("Enter");
+  await paused.dispose();
   await opening.dispose();
   await expect(sheet).toBeHidden();
   await crisp();

@@ -117,7 +117,13 @@ for (const locale of ["ar", "en"] as const) {
     await expect(process).toHaveAttribute("data-process-state", "replay");
     for (const el of await process.locator(".step-title,p").all())
       await expect(el).toHaveCSS("opacity", "1");
-    await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
+    // Keep both timelines out of view. Returning to the Hero here drives
+    // thousands of unrelated headline frames during the simulated minute.
+    await page
+      .locator("#about")
+      .evaluate((el) => el.scrollIntoView({ behavior: "instant", block: "start" }));
+    await expect(process).not.toBeInViewport();
+    await expect(page.locator("#home")).not.toBeInViewport();
     await expect(process).toHaveAttribute("data-process-paused", "true");
     const offscreen = await process
       .locator("li")

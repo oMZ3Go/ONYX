@@ -304,15 +304,47 @@ export default function EditorSurface({
   const pixelRatio = expanded
     ? renderPixelRatio(stageWidth, stageHeight, dpr, 100)
     : renderPixelRatio(stageWidth, stageHeight, dpr * (size.width / stageWidth), zoom);
-  const deferDensity = resizingColumns && !expanded;
+  const garmentBitmap = !expanded;
+  const deferDensity = resizingColumns && garmentBitmap;
   const settlingColumn = useRef(false);
   useLayoutEffect(() => {
     const current = layer.current;
     if (!current) return;
     const canvas = current.getCanvas();
+    let frame = 0;
+    let disposed = false;
+    const settle = () => {
+      if (disposed) return;
+      frame = requestAnimationFrame(() => {
+        frame = requestAnimationFrame(() => {
+          settlingColumn.current = false;
+          refresh();
+        });
+      });
+    };
     const refresh = () => {
-      // Konva reallocates the bitmap even for a previously assigned density.
-      if (canvas.getPixelRatio() !== pixelRatio) canvas.setPixelRatio(pixelRatio);
+      // ResizeObserver can deliver a new fit before React receives transitionrun,
+      // or while a previous transition's release is queued. Check the actual
+      // row animation at the point where Konva would clear the live bitmap.
+      if (canvas.getPixelRatio() !== pixelRatio) {
+        const transition =
+          garmentBitmap &&
+          host.current
+            ?.closest(".ds-layout")
+            ?.getAnimations()
+            .find(
+              (animation) =>
+                animation instanceof CSSTransition &&
+                animation.transitionProperty === "grid-template-rows" &&
+                (animation.playState === "running" || animation.playState === "paused"),
+            );
+        if (transition) {
+          // A reversal rejects finished. Recheck the replacement on either path.
+          void transition.finished.then(settle, settle);
+          return;
+        }
+        canvas.setPixelRatio(pixelRatio);
+      }
       current.draw();
     };
     const smooth = () => {
@@ -320,23 +352,15 @@ export default function EditorSurface({
       current.getContext().imageSmoothingQuality = "high";
     };
     current.on("beforeDraw.onyx-quality", smooth);
-    let frame = 0;
     if (deferDensity) settlingColumn.current = true;
-    else if (settlingColumn.current) {
-      // The grid's final fit arrives through ResizeObserver. Coalesce its
-      // release sample with pointer-up before replacing the bitmap once.
-      frame = requestAnimationFrame(() => {
-        frame = requestAnimationFrame(() => {
-          settlingColumn.current = false;
-          refresh();
-        });
-      });
-    } else refresh();
+    else if (settlingColumn.current) settle();
+    else refresh();
     return () => {
+      disposed = true;
       cancelAnimationFrame(frame);
       current.off("beforeDraw.onyx-quality", smooth);
     };
-  }, [pixelRatio, stageWidth, stageHeight, deferDensity]);
+  }, [pixelRatio, stageWidth, stageHeight, deferDensity, garmentBitmap]);
   const unmaskedX = expanded?.originX,
     unmaskedY = expanded?.originY;
   // React commits the garment and the viewport-sized canvas offset together.

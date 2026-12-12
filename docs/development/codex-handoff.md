@@ -4,6 +4,8 @@
 
 The current branch is `feat/studio-refinement-review-size`, created from `76540b9` on `feat/design-studio-editor`. The owner requested publication on a new branch. No merge or deployment. Preserve the local development origin in `next.config.ts` outside the patch. The local review origin remains `http://127.0.0.1:3143`. Use a separate profile for synthetic imports. Start with the [refinement record](../phase-03/studio-refinement-release.md), [checkpoints](../phase-03/studio-refinement-progress.md), [offline gallery](../spikes/evidence/studio-refinement/index.html), [editable Dawn example](../spikes/evidence/studio-refinement/dawn.ox) and [project format](../phase-03/ox-format.md).
 
+[Quality 21](https://github.com/oMZ3Go/ONYX/actions/runs/49006647055) passed on the first published revision `95dfe19` with 290 unit and 515 browser tests. The follow-up on the same review branch protects the garment bitmap across retargeted sheet transitions and keeps an exiting project notice out of the replacement dialog. Coverage now includes a separate cancellation regression, bringing the Chromium total to 516. The [follow-up checks](../phase-03/studio-refinement-progress.md#post-publication-verification) passed all 516 Chromium cases and 20 focused cases per engine in Firefox and WebKit on local Ubuntu. Match the Actions run to the branch head before reporting results.
+
 Keep original uploads separate from crop and mask metadata. Preserve old PNG and vector registrations and material-free documents. Review displays real document paint and provisional options. A valid size and quantity allow saving the review. No supplier data, checkout, inventory commitments or print calibration have been introduced.
 
 ## Previous local review from December 12

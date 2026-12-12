@@ -280,6 +280,47 @@ test("edits made during Save remain dirty and a failed write leaves the previous
   await expect(status(page)).toHaveText(states.saved);
 });
 
+test("the replacement dialog owns cancellation throughout the opening notice exit", async ({
+  page,
+}) => {
+  await start(page);
+  await addArtwork(page);
+  await firstSave(page, "Original");
+  await expect(status(page)).toHaveText(english.designStudio.saveStates.saved);
+  const saved = page.locator('.ds-project-notice[data-tone="success"]');
+  await saved.getByRole("button", { name: projectCopy.en.close, exact: true }).click();
+  await expect(saved).toHaveCount(0);
+  await addArtwork(page);
+  const card = (await showLibrary(page)).locator(".ds-project-open");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  // An instantaneous role query can miss a progress action that was briefly
+  // reparented into the native dialog during its entrance.
+  const watcher = await page.evaluateHandle(() => {
+    const seen: string[] = [];
+    const observer = new MutationObserver(() => {
+      const notice = document.querySelector(".ds-project-dialog:modal .ds-project-notice");
+      if (notice) seen.push(notice.textContent ?? "");
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+    return { seen, observer };
+  });
+  await card.click();
+  const prompt = dialog(page);
+  await expect(prompt).toHaveAccessibleName(projectCopy.en.dirty);
+  const cancel = prompt.getByRole("button", { name: projectCopy.en.cancel, exact: true });
+  await expect(cancel).toHaveCount(1);
+  await cancel.click();
+  await expect(prompt).toHaveCount(0);
+  const intrusions = await watcher.evaluate(({ seen, observer }) => {
+    observer.disconnect();
+    return [...new Set(seen)];
+  });
+  await watcher.dispose();
+  expect(intrusions).toEqual([]);
+  await expect(page.locator(".ds-object-hit")).toHaveCount(2);
+  await expect(status(page)).toHaveText(english.designStudio.saveStates.unsaved);
+});
+
 test("a stale tab retains its edits, receives a conflict on Save and can keep an independent copy", async ({
   context,
   page,
