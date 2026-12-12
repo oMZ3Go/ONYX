@@ -1,17 +1,22 @@
 .ds-page .ds-mobile-menu {
+  --ds-menu-opacity: 100%;
   position: fixed;
   inset: auto;
   box-sizing: border-box;
   width: min(15rem, calc(100vw - 16px));
   margin: 0;
-  padding: 5px;
+  padding: 6px;
   overflow: auto;
   overscroll-behavior: contain;
   touch-action: pan-y;
   border: 1px solid var(--ds-chrome-edge);
   border-radius: 12px;
   color: var(--ds-text);
-  background: linear-gradient(150deg, var(--ds-chrome-surface), var(--ds-panel-inset));
+  background: linear-gradient(
+    150deg,
+    color-mix(in srgb, var(--ds-chrome-surface) var(--ds-menu-opacity), transparent),
+    color-mix(in srgb, var(--ds-panel-inset) var(--ds-menu-opacity), transparent)
+  );
   box-shadow: 0 6px 20px var(--ds-shadow);
   opacity: 0;
   pointer-events: none;
@@ -21,7 +26,22 @@
     opacity 140ms var(--ds-ease),
     transform 140ms var(--ds-ease),
     display 140ms allow-discrete,
-    overlay 140ms allow-discrete;
+    overlay 140ms allow-discrete,
+    backdrop-filter 0s;
+}
+
+@supports (backdrop-filter: blur(3px)) {
+  @media (forced-colors: none) and (prefers-reduced-transparency: no-preference) {
+    .ds-page .ds-mobile-menu:popover-open {
+      --ds-menu-opacity: 93%;
+      /* Sample the background only when the menu reaches its final position. */
+      backdrop-filter: blur(3px);
+      transition-delay: 0s, 0s, 0s, 0s, 140ms;
+      @starting-style {
+        backdrop-filter: none;
+      }
+    }
+  }
 }
 
 .ds-page .ds-mobile-menu[data-placement="above"] {
@@ -47,6 +67,7 @@
 }
 
 .ds-page .ds-mobile-menu .ds-menu-option {
+  position: relative;
   display: grid;
   grid-template-columns: 20px minmax(0, 1fr) 16px;
   align-items: center;
@@ -56,7 +77,7 @@
   height: auto;
   min-height: 44px;
   margin: 0;
-  padding: 8px 10px;
+  padding: 8px 13px;
   border: 1px solid transparent;
   border-radius: 7px;
   color: var(--ds-text);
@@ -70,28 +91,68 @@
   white-space: normal;
   touch-action: pan-y;
 }
-
+.ds-page .ds-mobile-menu .ds-menu-option + .ds-menu-option {
+  margin-block-start: 3px;
+}
 .ds-page .ds-mobile-menu .ds-menu-option[data-divider] {
-  margin-block-start: 5px;
-  border-block-start-color: var(--ds-chrome-edge);
-  border-start-start-radius: 0;
-  border-start-end-radius: 0;
+  margin-block-start: 13px;
+}
+.ds-page .ds-mobile-menu .ds-menu-option[data-divider]::after {
+  position: absolute;
+  content: "";
+  inset-inline: 6px;
+  inset-block-start: -8px;
+  border-block-start: 1px solid var(--ds-chrome-edge);
+}
+
+.ds-page .ds-mobile-menu .ds-menu-option[aria-checked]::before {
+  position: absolute;
+  content: "";
+  inset-inline-start: 5px;
+  width: 2px;
+  height: 13px;
+  align-self: center;
+  border-radius: 2px;
+  background: var(--ds-accent);
+  opacity: 0;
 }
 
 .ds-page .ds-mobile-menu .ds-menu-option[aria-checked="true"] {
   color: var(--ds-text);
   background: var(--ds-chrome-selected);
 }
+.ds-page .ds-mobile-menu .ds-menu-option[aria-checked="true"]::before {
+  opacity: 1;
+}
 
 @media (hover: hover) {
   .ds-page .ds-mobile-menu .ds-menu-option:enabled:hover {
     background: var(--ds-chrome-hover);
   }
+  .ds-page .ds-mobile-menu .ds-menu-option[aria-checked="true"]:enabled:hover {
+    background: color-mix(in srgb, var(--ds-chrome-focus) 12%, var(--ds-chrome-selected));
+  }
+}
+.ds-page .ds-mobile-menu .ds-menu-option:enabled:active {
+  background: color-mix(in srgb, var(--ds-chrome-focus) 22%, var(--ds-chrome-selected));
+}
+.ds-page .ds-mobile-menu .ds-menu-option:disabled {
+  opacity: 0.52;
+  cursor: default;
 }
 
 .ds-page .ds-mobile-menu .ds-menu-option:focus-visible {
-  outline: 2px solid var(--ds-chrome-focus);
-  outline-offset: -2px;
+  outline: 1px solid var(--ds-chrome-focus);
+  outline-offset: -1px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ds-page .ds-mobile-menu .ds-menu-option {
+    transition: background-color 110ms var(--ds-ease);
+  }
+  .ds-page .ds-mobile-menu .ds-menu-option::before {
+    transition: opacity 110ms var(--ds-ease);
+  }
 }
 
 .ds-page .ds-mobile-menu .ds-menu-option > svg {
@@ -108,5 +169,17 @@
 @media (prefers-reduced-motion: reduce) {
   .ds-page .ds-mobile-menu {
     transition: none;
+  }
+}
+
+.ds-page .ds-mobile-menu [data-item="remove"] {
+  color: var(--ds-danger);
+}
+.ds-page .ds-mobile-menu .ds-menu-option span {
+  overflow-wrap: anywhere;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ds-page .ds-mobile-menu:not(:popover-open) {
+    transition-duration: 120ms, 120ms, 120ms, 120ms, 0s;
   }
 }

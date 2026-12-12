@@ -53,6 +53,7 @@ test("placing an upload reveals an offscreen garment position and preserves a vi
 }) => {
   await open(page);
   await chooser(page).setInputFiles(await fixture("png"));
+  await page.locator(".ds-image-preview:modal .ds-preview-back").click();
   const add = cards(page).first().locator(".ds-upload-add");
   await expect(add).toBeVisible();
   await page.locator(".ds-view-control button").nth(2).click();
@@ -112,7 +113,17 @@ test("PNG, oriented JPEG and WebP import locally with independent placement and 
       outbound.push(request.url());
   });
   const files = await Promise.all([fixture("png"), fixture("jpeg", true), fixture("webp")]);
-  await chooser(page).setInputFiles(files);
+  await chooser(page).setInputFiles([files[0]!, ...files]);
+  const preview = page.locator(".ds-image-preview:modal");
+  for (const [index, file] of files.entries()) {
+    await expect(preview).toHaveAccessibleName(file.name);
+    const original = preview.locator("img");
+    await expect(original).toHaveJSProperty("naturalWidth", index === 1 ? 24 : 40);
+    await expect(original).toHaveJSProperty("naturalHeight", index === 1 ? 40 : 24);
+    await expect(hits(page)).toHaveCount(0);
+    await preview.locator(".ds-preview-back").click();
+  }
+  await expect(preview).toHaveCount(0);
   await expect(cards(page)).toHaveCount(3);
   await expect(hits(page)).toHaveCount(0);
   await expect(cards(page).nth(1)).toContainText("24 × 40");
@@ -144,8 +155,11 @@ test("PNG, oriented JPEG and WebP import locally with independent placement and 
     });
   expect(oriented[0]!).toBeGreaterThan(oriented[1]! + 100);
   await chooser(page).setInputFiles(files[0]!);
+  await expect(preview).toHaveAccessibleName(files[0]!.name);
+  await preview.locator(".ds-preview-add").click();
+  await expect(hits(page)).toHaveCount(1);
+  await expect(cards(page)).toHaveCount(3);
   await expect(page.locator(".ds-upload-feedback:visible")).toContainText(copy.uploads.duplicate);
-  await cards(page).first().locator(".ds-upload-add").click();
   await cards(page).first().locator(".ds-upload-add").click();
   await expect(hits(page)).toHaveCount(2);
   await expect.poll(() => hasInk(page)).toBe(true);
@@ -189,6 +203,7 @@ test("file picker reports per-file failures and preserves accepted work", async 
     { name: "shape.svg", mimeType: "image/svg+xml", buffer: Buffer.from("<svg/>") },
   ];
   await chooser(page).setInputFiles([good, ...bad]);
+  await page.locator(".ds-image-preview:modal .ds-preview-back").click();
   await expect(cards(page)).toHaveCount(1);
   const result = page.locator(".ds-upload-feedback:visible");
   await expect(result).toContainText("shape.svg");
@@ -196,6 +211,11 @@ test("file picker reports per-file failures and preserves accepted work", async 
   await expect(result).toContainText(copy.uploads.unsupported);
   await chooser(page).setInputFiles(Array.from({ length: 9 }, () => good));
   await expect(result).toContainText("8");
+  await chooser(page).setInputFiles(bad);
+  await expect(result).toContainText("shape.svg");
+  await expect(page.locator(".ds-image-preview:modal")).toHaveCount(0);
+  await chooser(page).setInputFiles([]);
+  await expect(page.locator(".ds-image-preview:modal")).toHaveCount(0);
   await expect(cards(page)).toHaveCount(1);
   await expect(hits(page)).toHaveCount(0);
 });
@@ -209,6 +229,7 @@ test("session ownership survives leaving the editor and releases the unload warn
   await chooser(page).setInputFiles(await fixture("png"));
   await expect(cards(page)).toHaveCount(1);
   expect(await mayLeave()).toBe(false);
+  await page.locator(".ds-image-preview:modal .ds-preview-back").click();
   await page.locator(".ds-home-link").click();
   await expect(page).toHaveURL(/\/en$/);
   expect(await mayLeave()).toBe(false);
@@ -235,7 +256,7 @@ test("desktop drop, transforms, history and reconstructed surface preserve origi
   );
   await page.locator(".ds-upload-drop:visible").dispatchEvent("drop", { dataTransfer: transfer });
   await transfer.dispose();
-  await cards(page).first().locator(".ds-upload-add").click();
+  await page.locator(".ds-image-preview:modal .ds-preview-add").click();
   await expect.poll(() => hasInk(page)).toBe(true);
   const bitmap = () => canvas(page).evaluate((c: HTMLCanvasElement) => c.toDataURL());
   const original = await bitmap();
@@ -263,7 +284,7 @@ test("mobile Arabic picker, light theme and panel navigation retain session imag
   const file = await fixture("webp");
   await chooser(page).setInputFiles(file);
   await expect(cards(page)).toHaveCount(1);
-  await cards(page).first().locator(".ds-upload-preview").click();
+  await expect(page.locator(".ds-image-preview:modal")).toHaveAccessibleName(file.name);
   await expect(page.locator(".ds-preview-image img")).toBeVisible();
   await page.locator(".ds-preview-close").click();
   await expect(hits(page)).toHaveCount(0);
@@ -300,7 +321,7 @@ test("an imported layer shares pointer transforms, snap, visibility, locking and
 }) => {
   await open(page);
   await chooser(page).setInputFiles(await fixture("png"));
-  await cards(page).first().locator(".ds-upload-add").click();
+  await page.locator(".ds-image-preview:modal .ds-preview-add").click();
   const surface = page.locator('.ds-garments [data-editor-side="back"]');
   const hit = surface.locator(".ds-object-hit");
   const transform = async () =>

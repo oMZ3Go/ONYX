@@ -1,0 +1,617 @@
+/* The review spans the existing grid below the header. Leave the editor
+   tracks intact, so returning never resets camera fit or reallocates a stage. */
+.ds-page[data-review="true"] > :is(.ds-layout, .ds-upper-panels, .ds-workflow) {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+.ds-page[data-review="true"] .ds-center {
+  pointer-events: none;
+}
+.ds-review {
+  position: absolute;
+  grid-row: 2 / -1;
+  inset: 0;
+  z-index: 4;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  min-height: 0;
+  color: var(--ds-text);
+  --review-gap: clamp(14px, 2.1vw, 32px);
+  --review-width: clamp(345px, 31vw, 456px);
+}
+.ds-review button,
+.ds-review input {
+  color: inherit;
+  font: inherit;
+  border: 0;
+  background: transparent;
+}
+.ds-review :is(button, input[type="radio"], summary) {
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.ds-review :is(button, input):disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+.ds-review button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 44px;
+  min-height: 44px;
+  font-weight: 600;
+  padding: 6px 12px;
+  border-radius: 8px;
+}
+.ds-review :is(button, input, summary):focus-visible {
+  outline: 2px solid var(--ds-accent);
+  outline-offset: 2px;
+}
+.ds-review svg {
+  height: 19px;
+  width: 19px;
+  flex-shrink: 0;
+}
+.ds-review-progress {
+  padding: 8px 12px;
+}
+.ds-review-progress ol,
+.ds-review-progress li,
+.ds-review-progress button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.ds-review-progress li {
+  font-size: 0.875rem;
+  color: var(--ds-muted);
+}
+.ds-review-progress li + li::before {
+  content: "";
+  width: clamp(26px, 4vw, 70px);
+  height: 1px;
+  background: var(--ds-line);
+}
+.ds-review-progress li > span,
+.ds-review-progress button span {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--ds-line);
+  border-radius: 50%;
+  font-size: 0.78rem;
+}
+.ds-review-progress li[aria-current] {
+  font-weight: 700;
+  color: var(--ds-text);
+}
+.ds-review-progress li[aria-current] span {
+  background: var(--ds-primary);
+  color: var(--ds-selected-ink);
+  border-color: transparent;
+}
+.ds-review-progress button span {
+  color: var(--ds-accent);
+  border-color: currentColor;
+}
+.ds-review-progress button:hover {
+  color: var(--ds-text);
+}
+.ds-review-scroll {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.ds-review-grid {
+  display: grid;
+  max-width: 1610px;
+  grid-template-columns: minmax(0, 1fr) var(--review-width);
+  gap: var(--review-gap);
+  min-height: 100%;
+  padding: var(--review-gap) clamp(20px, 4vw, 72px);
+  margin-inline: auto;
+  align-items: center;
+}
+.ds-review-stage {
+  min-width: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 18px;
+  height: clamp(330px, 58dvh, 720px);
+}
+.ds-review-preview {
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  border-radius: 14px;
+  scroll-behavior: auto;
+  display: grid;
+}
+.ds-review-faces {
+  height: calc(100% * var(--review-zoom));
+  width: calc(100% * var(--review-zoom));
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  place-items: stretch;
+  gap: 8px;
+  grid-auto-rows: minmax(0, 1fr);
+}
+.ds-review-preview {
+  grid-template-columns: 100%;
+  grid-template-rows: 100%;
+}
+.ds-review-faces figure {
+  margin: 0;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 5px;
+}
+.ds-review-faces img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+.ds-review-faces figcaption {
+  text-align: center;
+  font-size: 0.8rem;
+  color: var(--ds-muted);
+}
+.ds-review-loading {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 15px;
+  color: var(--ds-muted);
+}
+.ds-review-loading > svg {
+  width: 92px;
+  height: 92px;
+}
+.ds-review-controls,
+.ds-review-controls > div,
+.ds-quantity-row > div {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.ds-review-controls {
+  flex-wrap: wrap;
+}
+.ds-review-controls > div,
+.ds-quantity-row > div {
+  border: 1px solid var(--ds-line);
+  border-radius: 11px;
+  background: var(--ds-panel);
+  padding: 3px;
+  gap: 2px;
+}
+.ds-review-controls button[aria-pressed="true"] {
+  background: var(--ds-selection-fill);
+  box-shadow: inset 0 0 0 1px var(--ds-selection-line);
+}
+.ds-review-options {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+  padding: clamp(18px, 2vw, 28px);
+  background: var(--ds-panel);
+  border-radius: 16px;
+}
+.ds-review-options :is(h2, p, fieldset, legend) {
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+.ds-review-options h2 {
+  font-size: clamp(1.35rem, 1.8vw, 1.75rem);
+  letter-spacing: -0.02em;
+  outline: none;
+}
+.ds-review-options h2:dir(rtl) {
+  letter-spacing: normal;
+}
+.ds-review-options > header p {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+.ds-review-color {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  color: var(--ds-muted);
+}
+.ds-review-color::before {
+  content: "";
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--ds-line);
+  border-radius: 50%;
+  background: #101010;
+}
+.ds-review-color[data-color="blue"]::before {
+  background: #235384;
+}
+.ds-review-color[data-color="white"]::before {
+  background: #f5f4f1;
+}
+.ds-review-options .ds-size-field {
+  position: relative;
+  min-width: 0;
+  padding: 10px 0 0;
+}
+.ds-size-field legend,
+.ds-quantity-row label,
+.ds-review-summary summary {
+  font-weight: 650;
+  font-size: 0.94rem;
+}
+.ds-size-field .ds-size-guide {
+  position: absolute;
+  inset-inline-end: 0;
+  top: -34px;
+  padding: 0 2px;
+  color: var(--ds-accent);
+  font-size: 0.83rem;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.ds-size-list {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 7px;
+}
+.ds-size-list label {
+  display: grid;
+  place-items: center;
+  position: relative;
+  min-width: 0;
+  min-height: 48px;
+}
+.ds-size-list input {
+  position: absolute;
+  inset: 0;
+  appearance: none;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  border: 1px solid var(--ds-line);
+  background: var(--ds-panel-field);
+  border-radius: 8px;
+}
+.ds-size-list input:checked {
+  background: var(--ds-primary);
+  border-color: var(--ds-selection-line);
+}
+.ds-size-list bdi {
+  position: relative;
+  pointer-events: none;
+  font-size: 0.9rem;
+  font-weight: 650;
+}
+.ds-size-list input:checked + bdi {
+  color: var(--ds-selected-ink);
+}
+.ds-size-list input:disabled + bdi {
+  text-decoration: line-through;
+  color: var(--ds-muted);
+}
+.ds-size-field small,
+.ds-review-availability {
+  display: block;
+  font-size: 0.78rem;
+  line-height: 1.55;
+  color: var(--ds-muted);
+}
+.ds-size-field small {
+  margin-top: 8px;
+}
+.ds-review-options [role="alert"] {
+  color: var(--ds-danger);
+  font-size: 0.85rem;
+  margin-top: 6px;
+}
+.ds-quantity-row,
+.ds-review-summary summary,
+.ds-review-summary > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 9px;
+}
+.ds-quantity-row button {
+  padding: 0;
+}
+.ds-quantity-row .ds-review-quantity {
+  height: 44px;
+  min-width: 0;
+  width: 70px;
+  appearance: textfield;
+  text-align: center;
+  background: var(--ds-panel-field);
+  border-radius: 6px;
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
+}
+.ds-review-quantity::-webkit-inner-spin-button,
+.ds-review-quantity::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
+}
+.ds-review-quantity[aria-invalid="true"] {
+  box-shadow: inset 0 0 0 1px var(--ds-danger);
+}
+.ds-review-summary {
+  border-block: 1px solid var(--ds-card-edge);
+}
+.ds-review-summary summary {
+  list-style: none;
+  min-height: 48px;
+}
+.ds-review-summary summary::-webkit-details-marker {
+  display: none;
+}
+.ds-review-summary summary span {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.85rem;
+  color: var(--ds-muted);
+}
+.ds-review-summary summary svg {
+  rotate: 90deg;
+}
+.ds-review-summary[open] summary svg {
+  rotate: -90deg;
+}
+.ds-review-summary > div {
+  font-size: 0.84rem;
+}
+.ds-review-summary > div span {
+  color: var(--ds-muted);
+  flex: 1;
+}
+.ds-review-issues button {
+  width: 100%;
+  text-align: start;
+  font-size: 0.85rem;
+  background: var(--ds-section-heading);
+}
+.ds-review-issues button span {
+  flex: 1;
+}
+.ds-review-issues [data-level="error"] {
+  color: var(--ds-danger);
+}
+.ds-review-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  border-top: 1px solid var(--ds-surface-edge);
+  background: var(--ds-bar);
+  padding: 12px max(14px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom))
+    max(14px, env(safe-area-inset-left));
+}
+.ds-review-actions button {
+  min-height: 48px;
+  width: min(204px, 48%);
+  border-radius: 24px;
+  border: 1px solid var(--ds-line);
+  background: var(--ds-control);
+}
+.ds-review-actions .ds-review-save {
+  background: var(--ds-primary);
+  color: var(--ds-selected-ink);
+  font-weight: 700;
+}
+.ds-page .ds-size-dialog {
+  width: min(480px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+}
+.ds-size-body {
+  padding: 22px;
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+  text-align: center;
+  overflow: auto;
+}
+.ds-size-dialog .ds-overlay-heading h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.ds-size-dialog .ds-size-body > svg {
+  width: min(268px, 100%);
+  aspect-ratio: 310 / 165;
+  height: auto;
+  color: var(--ds-muted);
+}
+.ds-size-body table {
+  border-collapse: collapse;
+  font-size: 0.82rem;
+}
+.ds-size-body :is(th, td) {
+  padding: 8px;
+  border-block-end: 1px solid var(--ds-line);
+}
+.ds-continue:enabled {
+  cursor: pointer;
+  opacity: 1;
+}
+@media (hover: hover) {
+  .ds-review-controls button:enabled:hover,
+  .ds-quantity-row button:enabled:hover,
+  .ds-review-summary button:hover,
+  .ds-review-edit:hover {
+    background: var(--ds-hover);
+  }
+  .ds-size-list input:enabled:hover {
+    border-color: var(--ds-accent);
+  }
+  .ds-review-save:enabled:hover,
+  .ds-continue:enabled:hover {
+    filter: brightness(1.07);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ds-review-grid,
+  .ds-review-faces figure {
+    animation: ds-review-enter 200ms var(--ds-ease);
+  }
+  .ds-review :is(button, input, summary svg) {
+    transition:
+      background-color 160ms,
+      transform 160ms,
+      border-color 160ms,
+      filter 160ms,
+      rotate 160ms;
+  }
+  .ds-review button:active:enabled {
+    transform: translateY(1px);
+  }
+}
+@keyframes ds-review-enter {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+}
+@media (max-width: 899px) {
+  .ds-review-grid {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 12px max(12px, env(safe-area-inset-left)) 18px max(12px, env(safe-area-inset-right));
+    max-width: 680px;
+  }
+  .ds-review-progress {
+    padding: 0 5px;
+  }
+  .ds-review-progress ol,
+  .ds-review-progress li,
+  .ds-review-progress button {
+    gap: 5px;
+    font-size: clamp(0.68rem, 3vw, 0.84rem);
+  }
+  .ds-review-progress li + li::before {
+    width: clamp(8px, 2vw, 20px);
+  }
+  .ds-review-progress li > span,
+  .ds-review-progress button span {
+    width: 24px;
+    height: 24px;
+    font-size: 0.7rem;
+  }
+  .ds-review-progress button svg {
+    width: 15px;
+  }
+  .ds-review-stage {
+    height: clamp(204px, calc(52vw + 60px), 395px);
+    gap: 10px;
+  }
+  .ds-review-stage:has([data-both="true"]) {
+    height: clamp(314px, calc(92vw + 60px), 580px);
+  }
+  .ds-review-options {
+    padding: 16px;
+    gap: 14px;
+  }
+  .ds-review-controls {
+    gap: 6px;
+    flex-wrap: nowrap;
+  }
+  .ds-review-controls > div {
+    padding: 1px;
+    gap: 0;
+  }
+  .ds-review-controls button {
+    font-size: 0.78rem;
+    padding-inline: 8px;
+    gap: 3px;
+  }
+  .ds-review-actions {
+    padding-block: 8px max(8px, env(safe-area-inset-bottom));
+    gap: 8px;
+  }
+  .ds-review-actions button {
+    min-height: 44px;
+    font-size: 0.84rem;
+    padding-inline: 6px;
+    gap: 5px;
+  }
+  .ds-page .ds-size-dialog {
+    margin: auto auto 0;
+    border-end-end-radius: 0;
+    border-end-start-radius: 0;
+    width: 100%;
+    max-height: 95dvh;
+  }
+}
+@media (max-width: 389px) {
+  .ds-review-controls button {
+    font-size: 0.72rem;
+    padding-inline: 4px;
+  }
+  .ds-review-controls button span {
+    display: none;
+  }
+  .ds-review-options {
+    padding: 12px;
+  }
+  .ds-size-list {
+    gap: 4px;
+  }
+  .ds-review-actions button svg {
+    width: 16px;
+  }
+}
+@media (max-height: 520px) and (min-width: 600px) {
+  .ds-review-grid {
+    grid-template-columns: minmax(0, 1fr) min(48%, 355px);
+    max-width: 100%;
+    align-items: start;
+  }
+  .ds-review-stage,
+  .ds-review-stage:has([data-both="true"]) {
+    position: sticky;
+    top: 6px;
+    height: calc(100dvh - 183px);
+    min-height: 130px;
+    gap: 6px;
+  }
+  .ds-review-progress {
+    padding: 0;
+  }
+  .ds-review-controls button {
+    padding-inline: 3px;
+    font-size: 0.72rem;
+  }
+  .ds-review-controls button span {
+    display: none;
+  }
+  .ds-review-actions {
+    padding-block: 4px max(4px, env(safe-area-inset-bottom));
+  }
+}
+@media (forced-colors: active) {
+  .ds-size-list input:checked {
+    outline: 3px solid Highlight;
+    outline-offset: -4px;
+  }
+}

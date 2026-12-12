@@ -115,6 +115,9 @@ for (const locale of ["en", "ar"] as const) {
       const opener = page.locator(".ds-upload-preview:visible"),
         viewer = page.locator(".ds-image-preview:modal");
       await expect(opener).toBeVisible();
+      await expect(viewer).toHaveAccessibleName(file.name);
+      await viewer.locator(".ds-preview-back").click();
+      await expect(viewer).toHaveCount(0);
       const baseline = await page.evaluateHandle(() => {
         const created: string[] = [];
         const create = URL.createObjectURL;
@@ -394,7 +397,7 @@ for (const locale of ["en", "ar"] as const) {
       await page
         .locator(".ds-upload-library:visible input[type=file]")
         .setInputFiles(await originalPng());
-      await page.locator(".ds-upload-add:visible").click();
+      await page.locator(".ds-image-preview:modal .ds-preview-add").click();
       await page.locator("#ds-tool-text").click();
       await page.locator(".ds-text-library textarea").fill("ONYX ألوان");
       await page.locator(".ds-text-add").click();

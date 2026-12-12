@@ -73,13 +73,13 @@ function pngChecksum(bytes: Uint8Array, start: number, end: number) {
   for (let i = start; i < end; i++) crc = pngCrcTable[(crc ^ bytes[i]!) & 255]! ^ (crc >>> 8);
   return (crc ^ 0xffffffff) >>> 0;
 }
-export function inspectRaster(buffer: ArrayBuffer) {
+export function inspectRaster(buffer: ArrayBuffer, byteLimit: number = uploadPolicy.fileBytes) {
   const b = new Uint8Array(buffer);
   const view = new DataView(buffer);
   const tag = (i: number) => String.fromCharCode(...b.subarray(i, i + 4));
   const u32 = (i: number) => view.getUint32(i);
   const le32 = (i: number) => view.getUint32(i, true);
-  if (b.length > uploadPolicy.fileBytes) reject("largeFile");
+  if (b.length > byteLimit) reject("largeFile");
   if (b.length === 0) reject("invalid");
   if (tag(0) === "\x89PNG") {
     if (b.length < 45 || u32(4) !== 0x0d0a1a0a || u32(8) !== 13 || tag(12) !== "IHDR")

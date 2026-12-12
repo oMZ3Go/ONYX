@@ -46,7 +46,7 @@ interface Props extends LocalizedStudioProps {
   onView: (view: ViewMode) => void;
   camera: Camera;
   onCamera: (camera: Camera) => void;
-  revealPlacement: Ref<(transform: Transform) => void>;
+  revealPlacement: Ref<(transform: Transform, ensureVisible?: boolean) => void>;
   focus: boolean;
   onFocus: () => void;
   compact: boolean;
@@ -351,7 +351,11 @@ export function Workspace({
           camera,
         }
       : null;
-  useImperativeHandle(revealPlacement, () => (transform) => {
+  useImperativeHandle(revealPlacement, () => (transform, ensureVisible) => {
+    if (compact) {
+      if (navigation.hand) navigation.toggleHand();
+      if (!ensureVisible) return;
+    }
     if (!geometry || !toolbarGeometry) return;
     const box = bounds([transform]);
     const map = documentToClient(toolbarGeometry);
@@ -584,7 +588,12 @@ export function Workspace({
             className="ds-zoom-content"
             style={{
               width: fitted ? `${fitted.width}px` : "80%",
-              transform: `translate(calc(-50% + ${camera.x}px), calc(-50% + ${camera.y}px)) scale(${zoom / 100})`,
+              height: fitted?.height,
+              // Use the same fractional center as artworkViewport. WebKit
+              // rounds a percentage transform reference box before scaling.
+              transform: fitted
+                ? `translate(${camera.x}px, ${camera.y}px) scale(${zoom / 100}) translate(${-fitted.width / 2}px, ${-fitted.height / 2}px)`
+                : "translate(-50%, -50%)",
             }}
           >
             <Scene

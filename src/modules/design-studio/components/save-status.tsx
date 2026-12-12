@@ -9,7 +9,7 @@ export function SaveStatus({
   state?: SaveLifecycle["state"];
 }) {
   return (
-    <p className="ds-save-status" role="status">
+    <p className="ds-save-status">
       <StudioIcon name="file" />
       {state === "notSaved" ? copy.notSaved : copy.saveStates[state]}
     </p>

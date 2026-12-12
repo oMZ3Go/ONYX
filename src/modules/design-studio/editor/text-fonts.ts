@@ -1,4 +1,5 @@
 import faces from "./text-faces.json";
+import { activeResources } from "../projects/active-resources";
 import type { AssetRecord, FontRecord, EditorProject } from "./document";
 
 export interface StudioFont {
@@ -192,14 +193,16 @@ export function verifiedTextFont(project: EditorProject, id: string) {
 const decoded = new Map<string, Promise<void>>();
 const ready = new Set<string>();
 const key = (id: string, face: Face) => id + "/" + face.sha256;
-function loadFace(id: string, face: Face) {
+function loadFace(id: string, face: Face, embedded = activeResources()) {
   const k = key(id, face);
   const existing = decoded.get(k);
   if (existing) return existing;
   const promise = (async () => {
-    const response = await fetch(face.url, { credentials: "same-origin", redirect: "error" });
-    if (!response.ok) throw new Error("Studio font unavailable");
-    const buffer = await response.arrayBuffer();
+    const file = embedded.get(face.url);
+    const source =
+      file ?? (await fetch(face.url, { credentials: "same-origin", redirect: "error" }));
+    if (source instanceof Response && !source.ok) throw new Error("Studio font unavailable");
+    const buffer = await source.arrayBuffer();
     const digest = [...new Uint8Array(await crypto.subtle.digest("SHA-256", buffer))]
       .map((n) => n.toString(16).padStart(2, "0"))
       .join("");
@@ -219,8 +222,13 @@ function loadFace(id: string, face: Face) {
   decoded.set(k, promise);
   return promise;
 }
-export async function loadTextFont(id: string, style: "normal" | "italic" = "normal", text = "") {
-  await Promise.all(resources(id, style, text).map((f) => loadFace(id, f)));
+export async function loadTextFont(
+  id: string,
+  style: "normal" | "italic" = "normal",
+  text = "",
+  embedded = activeResources(),
+) {
+  await Promise.all(resources(id, style, text).map((f) => loadFace(id, f, embedded)));
 }
 
 /** A preset chip displays one script at one weight. Placed text still loads the full face set. */

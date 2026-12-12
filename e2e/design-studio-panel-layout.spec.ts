@@ -41,7 +41,7 @@ async function expectTouchToolbar(page: Page) {
   await expect.poll(reachable).toBe(true);
   await toolbar.locator("#ds-object-more").click();
   const options = toolbar.locator("#ds-object-more-menu:popover-open");
-  await expect(options.locator("button")).toHaveCount(7);
+  await expect(options.locator("button")).toHaveCount(8);
   for (const action of ["flipX", "flipY", "centerX", "centerY", "forward", "backward", "seamWrap"])
     await expect(options.locator(`[data-item="${action}"]`)).toBeInViewport();
   await page.keyboard.press("Escape");
@@ -84,6 +84,12 @@ for (const [locale, theme, width, height] of [
     if (compact) await page.locator(".ds-sheet-fullscreen").click();
     const place = async (index: number) => {
       await page.locator(".ds-artwork").nth(index).click();
+      if (compact) {
+        await page.locator(".ds-image-preview:modal .ds-preview-add").click();
+        await expect(page.locator("#ds-mobile-tools")).toBeHidden();
+        await selectMobileTab(page, "properties");
+        return;
+      }
       await page
         .locator(".ds-properties")
         .getByRole("button", { name: copy.properties.add, exact: true })
@@ -207,7 +213,6 @@ test("the mobile sheet keeps a live garment bitmap through resize, reversal and 
   await selectMobileTab(page, "artwork");
   await page.locator(".ds-library-add").first().click();
   const sheet = page.locator("#ds-mobile-tools");
-  await sheet.locator(".ds-sheet-close").click();
   await expect(sheet).toBeHidden();
   const layout = page.locator(".ds-layout");
   const settle = async () => {
@@ -292,34 +297,59 @@ test("the mobile sheet keeps a live garment bitmap through resize, reversal and 
   expect(closed.writes - docked.writes).toBe(2);
   expect(await pixels()).toBe(original);
 
-  // Hold a real CSS resize mid-flight, then reverse it using the live close action.
-  await layout.evaluate((el) => {
-    function hold(event: Event) {
-      const t = event as TransitionEvent;
-      if (t.target !== el || t.propertyName !== "grid-template-rows") return;
-      if (el.hasAttribute("data-test-reverse")) {
-        el.removeEventListener("transitionrun", hold);
-        return;
-      }
-      const animation = el
-        .getAnimations()
-        .find((a) => a instanceof CSSTransition && a.transitionProperty === t.propertyName)!;
-      animation.pause();
-      animation.currentTime = Number(animation.effect!.getTiming().duration) / 2;
-      el.setAttribute("data-test-holding-sheet", "true");
-    }
-    el.addEventListener("transitionrun", hold);
+  await page.locator("#ds-toggle-library").click();
+  await expect(page.locator("#ds-toggle-library-menu")).toBeVisible();
+  await settle();
+  // Capture the opening transition in the DOM commit that creates it. A queued
+  // transitionrun can arrive after its animation has already ended.
+  const opening = await layout.evaluateHandle((el) => {
+    const root = el.closest(".ds-page")!;
+    return {
+      captured: new Promise<CSSTransition>((resolve, reject) => {
+        const observer = new MutationObserver(() => {
+          if (root.getAttribute("data-panel-open") !== "true") return;
+          observer.disconnect();
+          const transition = el
+            .getAnimations()
+            .find(
+              (a): a is CSSTransition =>
+                a instanceof CSSTransition && a.transitionProperty === "grid-template-rows",
+            );
+          if (!transition) return reject(new Error("Opening the sheet produced no row transition"));
+          transition.pause();
+          transition.currentTime = 0;
+          resolve(transition);
+        });
+        observer.observe(root, { attributes: true, attributeFilter: ["data-panel-open"] });
+      }),
+    };
   });
-  await selectMobileTab(page, "artwork");
-  await expect(layout).toHaveAttribute("data-test-holding-sheet", "true");
+  await page.locator('#ds-toggle-library-menu [data-item="artwork"]').click();
+  await expect(sheet).toHaveAttribute("data-tab", "artwork");
+  await opening.evaluate(async ({ captured }) => {
+    const transition = await captured;
+    await transition.ready;
+    transition.currentTime = Number(transition.effect!.getTiming().duration) / 2;
+  });
   await expect
-    .poll(async () => (await monitor.evaluate((read) => read())).cssWidth)
-    .toBeLessThan(before.cssWidth - 1);
+    .poll(async () => {
+      const { cssWidth } = await monitor.evaluate((read) => read());
+      return cssWidth > docked.cssWidth + 1 && cssWidth < closed.cssWidth - 1;
+    })
+    .toBe(true);
   const middle = await monitor.evaluate((read) => read());
   expect(middle.width).toBe(before.width);
   expect(middle.writes).toBe(closed.writes);
-  await layout.evaluate((el) => el.setAttribute("data-test-reverse", ""));
+  // Release the test's pause on the actual close activation. Chromium can
+  // carry a script-paused timeline into the reversing CSS transition.
+  await opening.evaluate(async ({ captured }) => {
+    const transition = await captured;
+    document
+      .querySelector(".ds-mobile-sheet[open] .ds-sheet-close")!
+      .addEventListener("click", () => transition.play(), { once: true, capture: true });
+  });
   await sheet.locator(".ds-sheet-close").press("Enter");
+  await opening.dispose();
   await expect(sheet).toBeHidden();
   await crisp();
   expect(await pixels()).toBe(original);

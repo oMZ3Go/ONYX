@@ -36,3 +36,7 @@ Desktop.ini
 
 # Customer artwork is never source code
 *.onyx
+*.ox
+!/docs/spikes/evidence/studio-projects/atelier-032.ox
+!/docs/spikes/evidence/studio-vector/blue-atelier.ox
+!/docs/spikes/evidence/studio-refinement/dawn.ox

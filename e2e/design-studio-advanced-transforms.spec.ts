@@ -292,7 +292,7 @@ test("the rotation grip remains reachable at quarter and half turns on both side
   await page.locator(".ds-artwork").first().click();
   await page.getByRole("button", { name: copy.properties.add, exact: true }).click();
   const surface = surfaceFor(page, "back");
-  await expect(page.locator(".ds-context-toolbar button")).toHaveCount(7);
+  await expect(page.locator(".ds-context-toolbar button")).toHaveCount(8);
   for (const degrees of [90, 180, -90, 0]) {
     if (degrees === -90) {
       const viewport = (await page.locator(".ds-viewport").boundingBox())!,
@@ -387,8 +387,9 @@ test.describe("touch transform handles", () => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/en/design-studio");
     await selectMobileTab(page, "artwork");
-    await page.locator(".ds-artwork").first().click();
-    await page.getByRole("button", { name: copy.properties.add, exact: true }).click();
+    await page.locator(".ds-artwork").first().tap();
+    await page.locator(".ds-image-preview:modal .ds-preview-add").tap();
+    await selectMobileTab(page, "properties");
     await number(page, copy.editor.rotationDeg, 28);
     await page.locator(".ds-sheet-close").click();
     await page.locator("#ds-tools-menu").click();

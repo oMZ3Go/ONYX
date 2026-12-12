@@ -18,7 +18,7 @@ for (const locale of ["en", "ar"] as const) {
     await expect(cards).toHaveCount(5);
 
     for (const width of [
-      320, 375, 390, 430, 599, 600, 768, 820, 900, 1024, 1099, 1100, 1280, 1440, 1920,
+      320, 390, 375, 430, 599, 600, 768, 820, 900, 1024, 1099, 1100, 1280, 1440, 1920,
     ]) {
       await page.setViewportSize({ width, height: 900 });
       // Chromium can expose the new arrow width while the parent grid still
@@ -76,7 +76,16 @@ for (const locale of ["en", "ar"] as const) {
         expect(card.arrowEnd, context).toBeGreaterThanOrEqual(12);
         expect(card.arrowEnd, context).toBeLessThanOrEqual(16);
         expect(card.imageFit, context).toBe("cover");
-        if (width < 600) expect(card.height, context).toBeLessThanOrEqual(300);
+        if (width < 600) {
+          const expectedHeight = Math.max(220, Math.min(300, layout.width / 1.5));
+          expect(card.height, context).toBeLessThanOrEqual(300);
+          expect(Math.abs(card.height - expectedHeight), context).toBeLessThan(0.02);
+          if (index > 0) {
+            const previous = layout.cards[index - 1]!;
+            const gap = card.y - (previous.y + previous.height);
+            expect(Math.abs(gap - 16), context).toBeLessThan(0.02);
+          }
+        }
       }
       expect(layout.cards.filter((card) => Math.abs(card.y - first.y) < 1)).toHaveLength(columns);
       if (columns === 1) expect(Math.abs(first.width - layout.width)).toBeLessThan(1);

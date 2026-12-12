@@ -6,10 +6,12 @@ import {
   type StickerCategory,
 } from "../editor/vector-catalog";
 import { VectorPreview } from "../editor/vector-preview";
-import type { ShapeCreationPaint } from "../editor/vector-model";
-import type { Transform } from "../editor/document";
+import { stickerDefinition } from "../editor/vector-catalog";
+import type { PlaceDraft, VectorInspection } from "./placement-draft";
 import type { Editor } from "../editor/use-editor";
-import { SideTarget } from "../editor/editor-controls";
+import { SideTarget } from "./side-target";
+import { DraftPlacement, usePartDraft } from "./garment-part-control";
+import type { GarmentPart } from "../editor/garment-parts";
 import type { LocalizedStudioProps } from "../types";
 import { ImagePreview, type PreviewImage } from "./image-preview";
 import { StudioIcon } from "./studio-icon";
@@ -17,20 +19,121 @@ import { Ink } from "./ink-control";
 import "./vector-tools.css";
 
 const categories = [...new Set(stickerCatalog.map((entry) => entry.category))];
-export type VectorInspection =
-  | ({ kind: "shape"; type: ShapeType } & ShapeCreationPaint)
-  | { kind: "sticker"; id: string; colors?: readonly string[] };
+function VectorDraftPreview({
+  part,
+  selection: initial,
+  image,
+  copy,
+  locale,
+  editor,
+  compact,
+  onClose,
+  onPlace,
+}: LocalizedStudioProps & {
+  selection: VectorInspection;
+  part?: GarmentPart;
+  image: PreviewImage;
+  editor: Editor;
+  compact: boolean;
+  onClose: () => void;
+  onPlace: PlaceDraft;
+}) {
+  const [draft, setDraft] = useState(initial);
+  const [sample, setSample] = useState<string | null>(null);
+  const [region, setRegion] = useState(0);
+  const labels = copy.vectors;
+  const sticker = draft.kind === "sticker" ? stickerDefinition(draft.id) : null;
+  const palette = draft.kind === "sticker" ? (draft.colors ?? sticker!.palette) : [];
+  const paint = draft.kind === "shape" ? (draft.ink ?? "#a8d2e6") : palette[region];
+  const editable = draft.kind === "shape" || sticker?.mode !== "fixed";
+  const label =
+    draft.kind === "shape"
+      ? draft.type === "line" || draft.outline
+        ? labels.strokeColor
+        : labels.fillColor
+      : sticker!.colorLabels[region]?.[locale];
+  const withInk = (value: string): VectorInspection =>
+    draft.kind === "shape"
+      ? { ...draft, ink: value }
+      : { ...draft, colors: palette.map((ink, i) => (i === region ? value : ink)) };
+  return (
+    <ImagePreview
+      copy={copy}
+      locale={locale}
+      side={editor.state.activeSide}
+      editor={editor}
+      part={part}
+      image={image}
+      graphic={<VectorPreview {...(sample ? withInk(sample) : draft)} />}
+      caption={draft.kind === "shape" ? labels.shapes : labels.stickers}
+      icon={draft.kind === "shape" ? "shapes" : "sticker"}
+      onClose={onClose}
+      onAdd={(side, garmentPart) => onPlace({ ...draft, garmentPart }, side)}
+    >
+      {compact && editable && label && paint && (
+        <div className="ds-preview-paint">
+          {draft.kind === "shape" && draft.type !== "line" && (
+            <div className="ds-vector-modes" role="group" aria-label={labels.appearance}>
+              {[false, true].map((outline) => (
+                <button
+                  key={String(outline)}
+                  type="button"
+                  aria-pressed={!!draft.outline === outline}
+                  onClick={() => setDraft({ ...draft, outline })}
+                >
+                  {outline ? labels.stroke : labels.fill}
+                </button>
+              ))}
+            </div>
+          )}
+          {sticker && sticker.colorLabels.length > 1 && (
+            <div className="ds-sticker-regions" role="group" aria-label={labels.colors}>
+              {sticker.colorLabels.map((role, i) => (
+                <button
+                  type="button"
+                  key={i}
+                  aria-pressed={region === i}
+                  onClick={() => {
+                    setRegion(i);
+                    setSample(null);
+                  }}
+                >
+                  <i style={{ backgroundColor: i === region ? (sample ?? paint) : palette[i] }} />
+                  {role[locale]}
+                </button>
+              ))}
+            </div>
+          )}
+          <Ink
+            key={region}
+            copy={copy}
+            label={label}
+            creationPalette={label}
+            value={paint}
+            preview={setSample}
+            change={(value) => {
+              setDraft(withInk(value));
+              setSample(null);
+            }}
+          />
+        </div>
+      )}
+    </ImagePreview>
+  );
+}
 export function VectorLibrary({
   editor,
   copy,
   locale,
   active,
-  onPlaced,
+  compact,
+  onPlace,
   onInspectVector,
 }: LocalizedStudioProps & {
   editor: Editor;
   active: boolean;
-  onPlaced: (transform: Transform) => void;
+  compact: boolean;
+  onPlace: PlaceDraft;
   onInspectVector?: (selection: VectorInspection, updateDraft?: boolean) => void;
 }) {
   const labels = copy.vectors;
@@ -45,13 +148,13 @@ export function VectorLibrary({
   const [region, setRegion] = useState(0);
   const [stickerInks, setStickerInks] = useState<Record<string, readonly string[]>>({});
   const placement = useRef<HTMLDivElement>(null);
+  const draftPlacement = usePartDraft(editor);
   const selectedCard = useRef<HTMLButtonElement>(null);
   const headingId = useId();
   const [preview, setPreview] = useState<{
     selection: VectorInspection;
     image: PreviewImage;
   } | null>(null);
-  const [status, setStatus] = useState("");
   if (!active) return null;
   const side = editor.state.activeSide;
   const stickers = stickerCatalog.filter(
@@ -80,7 +183,6 @@ export function VectorLibrary({
     }
     setConfiguring(true);
     setLiveInk(null);
-    setStatus("");
     onInspectVector?.(item);
     // The configuration precedes the gallery. Preserve the user's place for the return trip.
     requestAnimationFrame(() => {
@@ -109,19 +211,6 @@ export function VectorLibrary({
     });
   };
 
-  const place = (selection: VectorInspection, name: string) => {
-    try {
-      const object =
-        selection.kind === "shape"
-          ? editor.controller.addShape(side, selection.type, selection)
-          : editor.controller.addSticker(side, selection.id, selection.colors);
-      onPlaced(object.transform);
-      setStatus(`${copy.library.added} · ${name} · ${copy.workspace[side]}`);
-      setPreview(null);
-    } catch {
-      setStatus(copy.editor.invalid);
-    }
-  };
   return (
     <div className="ds-vector-library">
       <div className="ds-vector-navigation">
@@ -136,7 +225,6 @@ export function VectorLibrary({
                 setKind(mode);
                 setConfiguring(false);
                 setLiveInk(null);
-                setStatus("");
               }}
             >
               <StudioIcon name={mode === "sticker" ? "sticker" : "shapes"} />
@@ -154,7 +242,6 @@ export function VectorLibrary({
                 setConfiguring(false);
                 setRegion(0);
                 setLiveInk(null);
-                setStatus("");
               }}
             >
               <option value="all">{labels.all}</option>
@@ -167,7 +254,7 @@ export function VectorLibrary({
           </label>
         )}
       </div>
-      {editor.state.view === "both" && (
+      {editor.state.view === "both" && !configuring && (
         <SideTarget editor={editor} copy={copy} locale={locale} label={copy.editor.placementSide} />
       )}
       {configuring && (
@@ -264,6 +351,7 @@ export function VectorLibrary({
           ) : (
             <span className="ds-vector-fixed">{labels.fixed}</span>
           )}
+          <DraftPlacement editor={editor} copy={copy} locale={locale} placement={draftPlacement} />
           <div className="ds-vector-actions">
             <button
               type="button"
@@ -286,7 +374,9 @@ export function VectorLibrary({
               type="button"
               className="ds-add-reference ds-vector-add"
               aria-label={`${copy.properties.add} · ${name} · ${copy.workspace[side]}`}
-              onClick={() => place(selection, name)}
+              onClick={(event) =>
+                onPlace({ ...selection, garmentPart: draftPlacement.value }, side, event)
+              }
             >
               <StudioIcon name="plus" />
               {copy.properties.add}
@@ -305,7 +395,17 @@ export function VectorLibrary({
               aria-pressed={item.type === shapeType}
               ref={item.type === shapeType ? selectedCard : undefined}
               title={item.name[locale]}
-              onClick={() => configure({ ...shapeSelection, type: item.type })}
+              aria-haspopup={compact ? "dialog" : undefined}
+              onClick={() =>
+                compact
+                  ? previewVector(
+                      { ...shapeSelection, type: item.type },
+                      item.name[locale],
+                      item.size[0],
+                      item.size[1],
+                    )
+                  : configure({ ...shapeSelection, type: item.type })
+              }
             >
               <span className="ds-vector-swatch">
                 <VectorPreview
@@ -344,7 +444,12 @@ export function VectorLibrary({
                   title={`${copy.library.inspect}: ${name} · ${labels[item.mode]}`}
                   aria-pressed={inspected}
                   ref={inspected ? selectedCard : undefined}
-                  onClick={() => configure(selection)}
+                  aria-haspopup={compact ? "dialog" : undefined}
+                  onClick={() =>
+                    compact
+                      ? previewVector(selection, name, item.viewBox[2], item.viewBox[3])
+                      : configure(selection)
+                  }
                 >
                   <span className="ds-artwork-image">
                     <VectorPreview {...selection} colors={displayed} />
@@ -379,7 +484,7 @@ export function VectorLibrary({
                   className="ds-library-add"
                   aria-label={addLabel}
                   title={addLabel}
-                  onClick={() => place(selection, name)}
+                  onClick={(event) => onPlace(selection, side, event)}
                 >
                   <StudioIcon name="plus" />
                   <span>{copy.library.addShort}</span>
@@ -389,23 +494,16 @@ export function VectorLibrary({
           })}
         </div>
       )}
-      <span
-        role="status"
-        className={status === copy.editor.invalid ? "ds-library-feedback" : "ds-accessible-help"}
-      >
-        {status}
-      </span>
       {preview && (
-        <ImagePreview
+        <VectorDraftPreview
+          {...preview}
+          part={draftPlacement.value}
+          editor={editor}
+          compact={compact}
           copy={copy}
           locale={locale}
-          side={side}
-          image={preview.image}
-          graphic={<VectorPreview {...preview.selection} />}
-          caption={preview.selection.kind === "shape" ? labels.shapes : labels.stickers}
-          icon={preview.selection.kind === "shape" ? "shapes" : "sticker"}
           onClose={() => setPreview(null)}
-          onAdd={() => place(preview.selection, preview.image.name)}
+          onPlace={onPlace}
         />
       )}
     </div>

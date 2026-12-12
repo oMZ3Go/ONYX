@@ -1,0 +1,74 @@
+[
+  {
+    "name": "1440-en-dark",
+    "label": "front",
+    "overflow": [],
+    "hit": []
+  },
+  {
+    "name": "1440-en-dark",
+    "label": "both",
+    "overflow": [],
+    "hit": []
+  },
+  {
+    "name": "1440-en-dark",
+    "label": "summary",
+    "overflow": [],
+    "hit": []
+  },
+  {
+    "name": "390-ar-light",
+    "label": "front",
+    "overflow": [],
+    "hit": []
+  },
+  {
+    "name": "390-ar-light",
+    "label": "both",
+    "overflow": [],
+    "hit": []
+  },
+  {
+    "name": "390-ar-light",
+    "label": "summary",
+    "overflow": [],
+    "hit": []
+  },
+  {
+    "name": "320-en-dark",
+    "label": "front",
+    "overflow": [],
+    "hit": []
+  },
+  {
+    "name": "667-ar-dark",
+    "label": "front",
+    "overflow": [],
+    "hit": []
+  },
+  {
+    "name": "768-en-light",
+    "label": "front",
+    "overflow": [],
+    "hit": []
+  },
+  {
+    "name": "1024-ar-dark",
+    "label": "front",
+    "overflow": [],
+    "hit": []
+  },
+  {
+    "name": "1280-en-light",
+    "label": "front",
+    "overflow": [],
+    "hit": []
+  },
+  {
+    "name": "1920-ar-light",
+    "label": "front",
+    "overflow": [],
+    "hit": []
+  }
+]

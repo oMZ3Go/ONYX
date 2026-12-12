@@ -1,24 +1,40 @@
 "use client";
 
 import Image from "next/image";
+import type { PlaceDraft } from "./placement-draft";
+import { notifyStudio } from "./studio-toast";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { StudioIcon } from "./studio-icon";
 import type { PreviewImage } from "./image-preview";
 import type { LocalizedStudioProps } from "../types";
 import type { Editor } from "../editor/use-editor";
 import { displayFileName, ImageImportError, uploadPolicy } from "../editor/upload-policy";
+import type { UploadedAsset } from "../editor/upload-repository";
 import "./upload-library.css";
+
+function previewOf(asset: UploadedAsset): PreviewImage {
+  return {
+    id: asset.record.id,
+    name: asset.name,
+    src: asset.url,
+    width: asset.record.pixels.width,
+    height: asset.record.pixels.height,
+    file: { type: asset.original.type, bytes: asset.original.size },
+  };
+}
 
 export function UploadLibrary({
   editor,
   copy,
   locale,
+  compact,
   onPlace,
   onPreview,
   onInspect,
 }: LocalizedStudioProps & {
   editor: Editor;
-  onPlace: (assetId: string) => void;
+  compact: boolean;
+  onPlace: PlaceDraft;
   onPreview: (image: PreviewImage) => void;
   onInspect: (id: string) => void;
 }) {
@@ -34,7 +50,7 @@ export function UploadLibrary({
   const dropDepth = useRef(0);
   const [dragOver, setDragOver] = useState(false);
   const [processing, setProcessing] = useState("");
-  const [feedback, setFeedback] = useState<string[]>([]);
+  const [feedback, setFeedback] = useState<{ line: string; announce?: boolean }[]>([]);
   const labels = copy.uploads;
   const fmt = (value: number) => new Intl.NumberFormat(locale).format(value);
   useEffect(
@@ -47,23 +63,40 @@ export function UploadLibrary({
   async function processFiles(files: FileList) {
     if (!files.length || operation.current) return;
     if (files.length > uploadPolicy.batch) {
-      setFeedback([labels.batch.replace("{count}", fmt(uploadPolicy.batch))]);
+      const reason = labels.batch.replace("{count}", fmt(uploadPolicy.batch));
+      setFeedback([{ line: reason }]);
+      notifyStudio({ tone: "error", text: reason });
       return;
     }
     const current = new AbortController();
     operation.current = current;
     const batch = Array.from(files);
-    const results: string[] = [];
+    const results: typeof feedback = [];
+    const previewed = new Set<string>();
     setFeedback([]);
     for (const file of batch) {
       const name = displayFileName(file.name);
       setProcessing(name);
       try {
-        const status = await repository.importFile(file, current.signal);
-        results.push(labels[status] + " · " + name);
+        const { status, asset } = await repository.importFile(file, current.signal);
+        if (operation.current !== current) return;
+        if (current.signal.aborted) break;
+        if (!previewed.has(asset.record.id)) {
+          if (!compact || previewed.size === 0) onPreview(previewOf(asset));
+          previewed.add(asset.record.id);
+        }
+        const message = labels[status] + " · " + name;
+        results.push({ line: message, announce: true });
       } catch (error) {
         const reason = error instanceof ImageImportError ? error.reason : "decode";
-        results.push(labels[reason] + " · " + name);
+        const message = labels[reason] + " · " + name;
+        results.push({ line: message });
+        if (operation.current === current)
+          notifyStudio({
+            key: "upload:" + name,
+            tone: reason === "cancelled" ? "warning" : "error",
+            text: message,
+          });
       }
       if (operation.current !== current) return;
       setFeedback([...results]);
@@ -143,14 +176,14 @@ export function UploadLibrary({
             .replace("{budget}", fmt(uploadPolicy.projectBytes / 1024 ** 2))}
         </p>
       </details>
-      <div role="status" aria-live="polite" className="ds-upload-feedback">
+      <div className="ds-upload-feedback">
         {processing && (
-          <p>
+          <p role="status">
             {labels.processing} · <bdi>{processing}</bdi>
           </p>
         )}
-        {feedback.map((line, index) => (
-          <p key={index}>
+        {feedback.map(({ line, announce }, index) => (
+          <p key={index} role={announce ? "status" : undefined}>
             <bdi>{line}</bdi>
           </p>
         ))}
@@ -175,16 +208,7 @@ export function UploadLibrary({
                 type="button"
                 aria-haspopup="dialog"
                 aria-label={`${copy.imagePreview.open} · ${asset.name}`}
-                onClick={() =>
-                  onPreview({
-                    id: asset.record.id,
-                    name: asset.name,
-                    src: asset.url,
-                    width: asset.record.pixels.width,
-                    height: asset.record.pixels.height,
-                    file: { type: asset.original.type, bytes: asset.original.size },
-                  })
-                }
+                onClick={() => onPreview(previewOf(asset))}
               >
                 <Image unoptimized src={asset.thumbnail} width={48} height={48} alt="" />
                 <StudioIcon name="previewImage" />
@@ -193,8 +217,15 @@ export function UploadLibrary({
                 <button
                   type="button"
                   className="ds-upload-inspect-name"
-                  aria-label={copy.creativeTools.inspectItem + " · " + asset.name}
-                  onClick={() => onInspect(asset.record.id)}
+                  aria-label={
+                    (compact ? copy.imagePreview.open : copy.creativeTools.inspectItem) +
+                    " · " +
+                    asset.name
+                  }
+                  aria-haspopup={compact ? "dialog" : undefined}
+                  onClick={() =>
+                    compact ? onPreview(previewOf(asset)) : onInspect(asset.record.id)
+                  }
                 >
                   <strong dir="auto">{asset.name}</strong>
                 </button>
@@ -209,7 +240,7 @@ export function UploadLibrary({
                 title={labels.remove}
                 onClick={() => {
                   repository.remove(asset.record.id);
-                  setFeedback([labels.removed]);
+                  setFeedback([{ line: labels.removed, announce: true }]);
                 }}
               >
                 <StudioIcon name="delete" />
@@ -218,16 +249,7 @@ export function UploadLibrary({
                 className="ds-upload-add"
                 type="button"
                 aria-label={labels.add + " · " + asset.name + " · " + copy.workspace[side]}
-                onClick={() => {
-                  try {
-                    onPlace(asset.record.id);
-                    setFeedback([
-                      copy.library.added + " · " + asset.name + " · " + copy.workspace[side],
-                    ]);
-                  } catch {
-                    setFeedback([copy.editor.invalid]);
-                  }
-                }}
+                onClick={(event) => onPlace({ kind: "upload", id: asset.record.id }, side, event)}
               >
                 {labels.add}
               </button>

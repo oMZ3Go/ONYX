@@ -101,6 +101,26 @@ export function MobileNavigation({
       change(!opening);
     };
     const escape = (event: KeyboardEvent) => {
+      if (
+        opening &&
+        menu.contains(event.target as Node) &&
+        !event.altKey &&
+        !event.metaKey &&
+        !event.ctrlKey
+      ) {
+        const index = links.indexOf(document.activeElement as HTMLAnchorElement);
+        const destination = {
+          ArrowDown: (index + 1) % links.length,
+          ArrowUp: index <= 0 ? links.length - 1 : index - 1,
+          Home: 0,
+          End: links.length - 1,
+        }[event.key];
+        if (destination !== undefined && links[destination]) {
+          event.preventDefault();
+          links[destination].focus();
+          return;
+        }
+      }
       if (event.key === "Escape" && menu.open) {
         change(false);
         summary.focus();

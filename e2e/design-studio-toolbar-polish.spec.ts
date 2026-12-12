@@ -202,8 +202,7 @@ for (const locale of ["en", "ar"] as const) {
       await expect(rail).toHaveCount(0);
       await selectMobileTab(page, "artwork");
       await page.locator(".ds-library-add").first().tap();
-      const close = page.locator(".ds-sheet-close");
-      if (await close.isVisible()) await close.tap();
+      await expect(page.locator(".ds-sheet-close")).toBeHidden();
       await expect(rail).toHaveCount(1);
       const transform = await hit.getAttribute("data-transform");
       const camera = () =>

@@ -1,5 +1,7 @@
 # Design documents, assets and local persistence
 
+**December 5, 2026 — local implementation for review.** The Studio now separates intentional named saves from the two automatic recovery slots. The canonical document remains v2. Independent readers can use the versioned `.ox` package described in the [portable format specification](../phase-03/ox-format.md). The [browser repository](browser-design-storage.md) describes transaction boundaries, original ownership, stale writes and recovery. The following proposal records the earlier design discussions.
+
 Status: **R** architecture satisfying confirmed portability and two-slot requirements. See [format ADR](decisions/0003-project-format.md). No import/export or autosave is implemented yet.
 
 Phase 03.2 M1 added the tested [v2 document/migration and editor integration contract](editor-integration.md). Approved M2 now initializes the live editor through that migration and keeps canonical v2 documents in browser memory across locale navigation. Reload starts a new project; there is no project persistence. The v2 parser is not a portable-package decoder and does not validate asset bytes or supplier authorization. Current catalog originals have a reproducible digest/dimension manifest and integrity tests. [M2 implementation](../phase-03/phase-03.2-milestone-2.md) records commands, rendering and preview-only silhouette masking.

@@ -1,0 +1,220 @@
+{
+  "date": "2026-12-05",
+  "application": "ONYX Studio Phase 03.2",
+  "build": "uevXEGBxpPsRLiNS-yr7I",
+  "route": "/en/design-studio",
+  "browser": "Windows Chromium headless shell 156.0.8078.4, Playwright build 1248",
+  "processor": "Intel Core 7 240H",
+  "method": {
+    "design": "Nine-layer bilingual Atelier 032, five front layers and four back layers including upload, wrapped artwork, vectors and typography. Larger case adds 24 duplicates and a 1600 x 1400 RGB PNG.",
+    "input": "Separate fresh local browser contexts, DPR 1, reduced motion. CDP renderer CPU throttle applied before navigation. One full workflow per configuration, run sequentially.",
+    "duration": "Milliseconds from the captured native click, file change or key event to the relevant DOM completion signal. Named save starts at final confirmation. Import/open/save/export end at the visible completion notice or saved card. Pixel upload ends at validated preview. Transform operations end at document revision changes. Twelve keyboard nudges are an end-to-end sequence.",
+    "frames": "requestAnimationFrame intervals during twelve sequential keyboard nudges. Mobile uses touch layout with keyboard input supplied by automation.",
+    "heap": "Chromium Runtime.getHeapUsage usedSize sampled approximately every 125 ms. Peaks cover renderer JavaScript and omit native decoded images, canvas, GPU allocations and browser process memory.",
+    "javascript": "Sum of encodedBodySize for resource entries whose names include both /chunks/ and .js. Cold capture follows network idle. Later totals are cumulative across this same import, opening, saving and export workflow.",
+    "limits": "Measurements are specific to this host and browser. Renderer CPU throttling does not emulate a physical phone CPU, disk, memory or GPU. Disk timing, process load and scheduling vary. Single operation timings are observations."
+  },
+  "sample": {
+    "bytes": 6141094,
+    "sha256": "bf7202c8f439b647eb8ec248d4707ce525970e195731211a82e563e70b78e125",
+    "largerOriginalBytes": 6733379,
+    "largerArchiveBytes": 13641998
+  },
+  "previousColdRouteJsBytes": 570006,
+  "runs": [
+    {
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "cpuThrottle": 1,
+      "touch": false,
+      "milliseconds": {
+        "import into empty origin": 457.6,
+        "first named save including both thumbnails": 783.3,
+        "open saved project": {
+          "n": 3,
+          "median": 109.2,
+          "min": 107.6,
+          "max": 111.2,
+          "samples": [111.2, 107.6, 109.2]
+        },
+        "save current project": {
+          "n": 3,
+          "median": 75.7,
+          "min": 74.3,
+          "max": 80.4,
+          "samples": [80.4, 75.7, 74.3]
+        },
+        "export .ox": 710.2,
+        "12 registered keyboard nudges": 348.7,
+        "duplicate": {
+          "n": 24,
+          "median": 12.4,
+          "min": 9.5,
+          "max": 38.5,
+          "samples": [
+            9.5, 10.4, 11.2, 9.8, 11.9, 12.8, 11.2, 14, 15.4, 9.6, 10.1, 14.5, 12.9, 10.5, 10.1,
+            11.7, 38.5, 16.1, 13.4, 18.5, 14.7, 10.1, 17.4, 25.4
+          ]
+        },
+        "mirror selection": 60.4,
+        "validate/decode 1600x1400 upload": 186.6,
+        "save 34-layer project with large original": 292.9,
+        "open large project": 346.5,
+        "export large project": 1707.6
+      },
+      "frameIntervalMs": {
+        "samples": 20,
+        "median": 16.7,
+        "p95": 16.8
+      },
+      "peakSampledJsHeapBytes": 150719872,
+      "heapSamples": 75,
+      "jsChunkTotals": {
+        "coldRoute": {
+          "encodedBytes": 587437,
+          "count": 15
+        },
+        "afterImport": {
+          "encodedBytes": 598422,
+          "count": 17
+        },
+        "afterExport": {
+          "encodedBytes": 605132,
+          "count": 18
+        }
+      }
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "cpuThrottle": 4,
+      "touch": true,
+      "milliseconds": {
+        "import into empty origin": 1899.4,
+        "first named save including both thumbnails": 1135.4,
+        "open saved project": {
+          "n": 3,
+          "median": 830.1,
+          "min": 788.7,
+          "max": 1017.1,
+          "samples": [830.1, 1017.1, 788.7]
+        },
+        "save current project": {
+          "n": 3,
+          "median": 308.6,
+          "min": 282.4,
+          "max": 320,
+          "samples": [320, 282.4, 308.6]
+        },
+        "export .ox": 4923.1,
+        "12 registered keyboard nudges": 1888.9,
+        "duplicate": {
+          "n": 24,
+          "median": 119.1,
+          "min": 48.1,
+          "max": 274.4,
+          "samples": [
+            166.3, 139.5, 124.6, 48.1, 116.2, 86.7, 173.3, 119.8, 106, 68.6, 58.7, 103.1, 95.2,
+            118.4, 103, 108.8, 274.4, 124, 135.1, 141, 139.5, 190.3, 148.1, 81.2
+          ]
+        },
+        "mirror selection": 380.8,
+        "validate/decode 1600x1400 upload": 838,
+        "save 34-layer project with large original": 1499.4,
+        "open large project": 1911.6,
+        "export large project": 8947
+      },
+      "frameIntervalMs": {
+        "samples": 39,
+        "median": 16.7,
+        "p95": 133.4
+      },
+      "peakSampledJsHeapBytes": 147052400,
+      "heapSamples": 344,
+      "jsChunkTotals": {
+        "coldRoute": {
+          "encodedBytes": 587437,
+          "count": 15
+        },
+        "afterImport": {
+          "encodedBytes": 598422,
+          "count": 17
+        },
+        "afterExport": {
+          "encodedBytes": 605132,
+          "count": 18
+        }
+      }
+    }
+  ],
+  "menuMotion": {
+    "method": "Separate interactive 390 x 844, DPR 2, 4x CPU-throttled run on the local development server. Four opens/closes per block, baseline/blur/blur/baseline, natural motion. Eight cycles each. See mobile workspace verification for production captures.",
+    "baseline": {
+      "clears": 0,
+      "layoutMs": 69.541,
+      "n": 246,
+      "p50ms": 16.699999999999818,
+      "p95ms": 16.80000000000109,
+      "maxms": 66.79999999999973
+    },
+    "blur": {
+      "clears": 0,
+      "layoutMs": 47.111,
+      "n": 241,
+      "p50ms": 16.699999999999818,
+      "p95ms": 16.800000000000182,
+      "maxms": 66.59999999999945
+    }
+  },
+  "unchangedThumbnailReuse": {
+    "beforeBuild": "U_Jnwf3pRLxRHkHauit6y",
+    "previousRepeatedSaveMedianMs": [2214.8, 622.5],
+    "previousTrace": [
+      {
+        "cpuThrottle": 1,
+        "cycles": [
+          {
+            "clickToSuccessMs": 2147.8,
+            "thumbnailCallbackMs": [1010.2, 1007.5],
+            "idbWriteMs": 11.1
+          },
+          {
+            "clickToSuccessMs": 2137.8,
+            "thumbnailCallbackMs": [1009.2, 1016.6],
+            "idbWriteMs": 9
+          },
+          {
+            "clickToSuccessMs": 2155.8,
+            "thumbnailCallbackMs": [1007.1, 1009],
+            "idbWriteMs": 13.3
+          }
+        ]
+      },
+      {
+        "cpuThrottle": 4,
+        "cycles": [
+          {
+            "clickToSuccessMs": 635,
+            "thumbnailCallbackMs": [106.9, 7.1],
+            "idbWriteMs": 43.1
+          },
+          {
+            "clickToSuccessMs": 669.4,
+            "thumbnailCallbackMs": [12.8, 85.4],
+            "idbWriteMs": 30.2
+          },
+          {
+            "clickToSuccessMs": 654,
+            "thumbnailCallbackMs": [111.7, 5.9],
+            "idbWriteMs": 41.2
+          }
+        ]
+      }
+    ],
+    "method": "A separate run before preview reuse instrumented the native canvas.toBlob callback and IndexedDB transaction completion events. The following three unchanged saves followed complete reopens in each mode. The final integration test counted zero new 384 x 192 encodes on an unchanged save after camera movement, verified both persisted hashes and the metadata revision, and counted two encodes after an artwork edit."
+  }
+}

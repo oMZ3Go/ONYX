@@ -124,11 +124,13 @@ for (const locale of ["en", "ar"]) {
     await expect(card.locator(".product-edge")).toHaveCSS("opacity", "1");
     await page.emulateMedia({ reducedMotion: "reduce" });
     await expect(card.locator(".product-edge")).toBeVisible();
-    expect(await cardEdge.evaluate((el) => el.getAnimations().length)).toBe(0);
+    // The reduced-motion media query dispatches a change event before the
+    // page cancels its Web Animations. Visibility already holds during focus.
+    await expect.poll(() => cardEdge.evaluate((el) => el.getAnimations().length)).toBe(0);
     expect(await card.evaluate((el) => getComputedStyle(el).boxShadow)).not.toBe("none");
     await expect(card.locator("a")).toHaveAttribute("href", "#design-studio");
     await expect(page.locator(".offer-edge")).toBeVisible();
-    expect(await edge.evaluate((el) => el.getAnimations().length)).toBe(0);
+    await expect.poll(() => edge.evaluate((el) => el.getAnimations().length)).toBe(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
       true,
     );

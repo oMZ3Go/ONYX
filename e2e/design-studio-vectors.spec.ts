@@ -31,7 +31,8 @@ for (const locale of ["en", "ar"] as const) {
       const library = page.locator(".ds-vector-library"),
         root = page.locator(".ds-page");
       await library.getByRole("button", { name: copy.vectors.stickers, exact: true }).click();
-      await library.getByRole("combobox", { name: copy.vectors.category }).selectOption("energy");
+      const category = library.getByRole("combobox", { name: copy.vectors.category, exact: true });
+      await category.selectOption("energy");
       await expect(library.locator(".ds-vector-card")).toHaveCount(4);
       const sticker = stickerCatalog.find((x) => x.id === "afterburn")!;
       await library.getByRole("button", { name: sticker.name[locale], exact: true }).click();
@@ -65,7 +66,7 @@ for (const locale of ["en", "ar"] as const) {
       await picker.fill("#238b76");
       await expect(root).toHaveAttribute("data-undo-count", "4");
       await expect.poll(() => inkPixels(page, [35, 139, 118])).toBeGreaterThan(10);
-      await library.getByRole("combobox").selectOption("symbols");
+      await category.selectOption("symbols");
       await library.locator('[data-vector-id="broken-heart"]').click();
       await expect(library.locator(".ds-vector-placement input[type=color]")).toHaveCount(0);
       await library.locator(".ds-vector-preview").click();
@@ -196,7 +197,7 @@ test.describe("compact vector library", () => {
     const lib = page.locator(".ds-vector-library:visible");
     await lib.getByRole("button", { name: copy.vectors.shapes, exact: true }).tap();
     await lib.locator('[data-vector-id="ring"]').tap();
-    await lib.locator(".ds-vector-add").tap();
+    await page.locator(".ds-image-preview:modal .ds-preview-add").tap();
     await selectMobileTab(page, "layers");
     const row = page.locator(".ds-editor-layer:visible");
     await expect(row).toHaveAttribute("data-selected", "true");
@@ -251,7 +252,7 @@ test("the same dimension link applies to catalog artwork, uploads, text, sticker
       .png()
       .toBuffer(),
   });
-  await page.locator(".ds-upload-add").click();
+  await page.locator(".ds-image-preview:modal .ds-preview-add").click();
   await checkFrame();
   await page.locator("#ds-tool-text").click();
   await page.locator(".ds-text-library textarea").fill("TYPE 012");

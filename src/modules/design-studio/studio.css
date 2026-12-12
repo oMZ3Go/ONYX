@@ -342,12 +342,15 @@
   display: flex;
   flex-direction: column;
   padding: 20px 18px 14px;
-  overflow: hidden;
+  overflow: clip;
 }
 .ds-library > h2 {
   margin-bottom: 10px;
 }
 .ds-library-tools {
+  position: relative;
+  overflow-anchor: none;
+  overscroll-behavior-y: contain;
   min-height: 0;
   overflow: auto;
   padding: 3px;
@@ -408,8 +411,11 @@
   visibility: visible;
 }
 .ds-tool-reveal {
+  /* Do not let focus or scrollIntoView move a second, invisible scrollport
+     while the accordion track is changing height. */
+  position: relative;
   min-height: 0;
-  overflow: hidden;
+  overflow: clip;
 }
 .ds-tool-inner {
   padding: 10px 2px 6px;
@@ -655,7 +661,7 @@
   position: absolute;
   top: 50%;
   left: 50%;
-  transform-origin: center;
+  transform-origin: top left;
 }
 .ds-garments,
 .ds-garments-exit {
@@ -2434,12 +2440,14 @@
 .ds-panel-dialog {
   background: var(--ds-bg);
 }
-@supports (backdrop-filter: blur(12px)) {
-  .ds-surface,
-  .ds-desktop-toggle,
-  .ds-panel-dialog {
-    background: var(--ds-glass);
-    backdrop-filter: blur(12px);
+@supports (backdrop-filter: blur(6px)) {
+  @media (prefers-reduced-transparency: no-preference) and (forced-colors: none) {
+    .ds-surface,
+    .ds-desktop-toggle,
+    .ds-panel-dialog {
+      background: color-mix(in srgb, var(--ds-glass) 70%, var(--ds-bg));
+      backdrop-filter: blur(6px);
+    }
   }
 }
 .ds-panel-body {

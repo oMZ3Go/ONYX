@@ -1,6 +1,6 @@
 import type { Locale } from "@/i18n/config";
 import type { Messages } from "@/i18n/messages";
-import type { DisplayPrice, LocalizedText } from "@/modules/catalog/contracts";
+import type { DisplayPrice, LocalizedText, ProductDisplay } from "@/modules/catalog/contracts";
 
 export type StudioCopy = Messages["designStudio"];
 export type Side = "front" | "back";
@@ -23,6 +23,19 @@ export interface PrintSpecification {
   readonly unit: "mm";
   readonly regions: Readonly<Record<Side, { width: number; height: number }>>;
 }
+/** Supplier measurements, when present, belong to a catalog variant.
+ * They never change the editor's preview-pixel coordinate system. */
+export interface SizeMeasurements {
+  readonly unit: "cm" | "in";
+  readonly chest?: number;
+  readonly length?: number;
+  readonly sleeve?: number;
+  readonly shoulder?: number;
+}
+export type GarmentSize = NonNullable<ProductDisplay["sizes"]>[number] & {
+  readonly available: boolean;
+  readonly measurements?: SizeMeasurements;
+};
 export interface GarmentVariant {
   readonly id: string;
   readonly name: LocalizedText;
@@ -32,6 +45,7 @@ export interface GarmentVariant {
   readonly mockups: Readonly<Partial<Record<Side, ImageAsset>>>;
   readonly price: DisplayPrice | null;
   readonly printSpecification: PrintSpecification | null;
+  readonly sizes?: readonly GarmentSize[];
 }
 export interface GarmentProduct {
   readonly id: string;

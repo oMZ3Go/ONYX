@@ -61,10 +61,18 @@ test("successive native overlays keep their own focus and leave the garment canv
   await previews.nth(1).press("Enter");
   await expect(dialog.locator("#ds-preview-name")).not.toHaveText(firstName!);
   await expect(dialog.locator(".ds-overlay-close")).toBeFocused();
-  await page.keyboard.press("Tab");
-  await expect(dialog.locator(".ds-preview-back")).toBeFocused();
-  await page.keyboard.press("Tab");
-  await expect(dialog.locator(".ds-preview-add")).toBeFocused();
+  // Placement is editable before insertion. Check the entire native focus
+  // sequence, including both selects and the on-garment picker.
+  for (const control of [
+    ".ds-preview-target select",
+    ".ds-part-field select",
+    ".ds-part-pick",
+    ".ds-preview-back",
+    ".ds-preview-add",
+  ]) {
+    await page.keyboard.press("Tab");
+    await expect(dialog.locator(control)).toBeFocused();
+  }
   await page.keyboard.press("Tab");
   expect(
     await dialog.evaluate((el) => {
@@ -284,7 +292,7 @@ test("reopening and placing a local image keeps one original upload resource", a
   expect(original).not.toBe(thumbnail);
   const dialog = page.locator("dialog.ds-image-preview:modal");
   for (const shouldAdd of [false, true, true]) {
-    await preview.click();
+    if (shouldAdd) await preview.click();
     const image = dialog.locator(".ds-preview-image img");
     await expect(image).toHaveAttribute("src", original!);
     await expect(image).toHaveJSProperty("naturalWidth", 64);

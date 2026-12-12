@@ -1,11 +1,15 @@
+import { useState } from "react";
 import { MobileMenu, type MobileMenuItem } from "../components/mobile-menu";
+import { garmentLabels, GarmentActions } from "./garment-actions";
 import { StudioIcon } from "../components/studio-icon";
 import type { LocalizedStudioProps } from "../types";
 import type { Editor } from "./use-editor";
 import { bounds } from "./controller";
 import { apply, documentToClient, type SurfaceGeometry } from "./coordinates";
 import { toolbarPosition } from "./render-quality";
-import { hasSeamRegistration } from "./seam-mapping";
+import { hasSeamRegistration, otherSide } from "./seam-mapping";
+import { hasPartOnSide } from "./garment-parts";
+import { garmentPartCopy } from "../components/garment-part-copy";
 import { rotationHandleOffset, selectionFrame } from "./resize";
 import { shapeHandles } from "./shape-handles";
 
@@ -20,6 +24,7 @@ export function ContextToolbar({
   compactColumns?: number;
   geometry: SurfaceGeometry;
 }) {
+  const [placementOpen, setPlacementOpen] = useState(false);
   const { state, controller } = editor,
     side = state.activeSide,
     doc = state.project.sides[side];
@@ -98,10 +103,14 @@ export function ContextToolbar({
         bottom,
       },
       geometry.viewport,
-      text ? 8 : 7,
+      text ? 9 : 8,
     );
   }
   const editable = selected.every((o) => !o.locked);
+  const canPlace =
+    editable &&
+    selected.length === state.selection[side].length &&
+    hasSeamRegistration(state.project);
   const wrapped = Boolean(single?.seamWrap);
   const actions = [
     ...(text
@@ -145,10 +154,14 @@ export function ContextToolbar({
       disabled: !editable,
     },
     {
-      name: copy.seams.toggle,
+      name: single?.garmentPart ? garmentPartCopy[locale].continuePart : copy.seams.toggle,
       icon: "seamWrap",
       run: () => controller.setSeamWrap(!wrapped),
-      disabled: !editable || !single || !hasSeamRegistration(state.project),
+      disabled:
+        !editable ||
+        !single ||
+        !hasSeamRegistration(state.project) ||
+        Boolean(single.garmentPart && !hasPartOnSide(single.garmentPart, otherSide(side))),
     },
     {
       name: copy.editor.delete,
@@ -241,40 +254,72 @@ export function ContextToolbar({
         ...(action.icon === "seamWrap" ? { kind: "checkbox" as const, selected: wrapped } : {}),
       }))
     : [];
+  if (compact)
+    options.push({
+      id: "garmentPlacement",
+      label: garmentLabels[locale].title,
+      icon: <StudioIcon name="garmentOutline" />,
+      onSelect: () => setPlacementOpen(true),
+      disabled: !canPlace,
+      separatorBefore: true,
+    });
   return (
-    <div
-      className="ds-context-toolbar"
-      data-mobile={compact}
-      data-editor-toolbar
-      role="toolbar"
-      aria-label={copy.editor.contextActions}
-      dir={locale === "ar" ? "rtl" : "ltr"}
-      style={
-        position
-          ? {
-              left: position.left,
-              top: position.top,
-              width: position.width,
-              minHeight: position.height,
-              gap: position.gap,
-              padding: position.padding,
-              justifyContent: "center",
-            }
-          : compactColumns
-            ? { alignSelf: "start", top: mobilePosition(compactColumns) }
-            : undefined
-      }
-    >
-      {(compact ? [...duplicates, ...extremes] : actions).map(button)}
-      {compact && (
-        <MobileMenu
-          id="ds-object-more"
-          label={copy.workspace.moreActions}
-          align="end"
-          trigger={<StudioIcon name="more" />}
-          items={options}
+    <>
+      <div
+        className="ds-context-toolbar"
+        data-mobile={compact}
+        data-editor-toolbar
+        role="toolbar"
+        aria-label={copy.editor.contextActions}
+        dir={locale === "ar" ? "rtl" : "ltr"}
+        style={
+          position
+            ? {
+                left: position.left,
+                top: position.top,
+                width: position.width,
+                minHeight: position.height,
+                gap: position.gap,
+                padding: position.padding,
+                justifyContent: "center",
+              }
+            : compactColumns
+              ? { alignSelf: "start", top: mobilePosition(compactColumns) }
+              : undefined
+        }
+      >
+        {(compact ? [...duplicates, ...extremes] : actions).map(button)}
+        {!compact && (
+          <button
+            type="button"
+            data-action="garmentPlacement"
+            aria-label={garmentLabels[locale].title}
+            aria-haspopup="dialog"
+            disabled={!canPlace}
+            onClick={() => setPlacementOpen(true)}
+            style={position ? { width: position.target, height: position.target } : undefined}
+          >
+            <StudioIcon name="more" />
+          </button>
+        )}
+        {compact && (
+          <MobileMenu
+            id="ds-object-more"
+            label={copy.workspace.moreActions}
+            align="end"
+            trigger={<StudioIcon name="more" />}
+            items={options}
+          />
+        )}
+      </div>
+      {placementOpen && (
+        <GarmentActions
+          editor={editor}
+          copy={copy}
+          locale={locale}
+          onClose={() => setPlacementOpen(false)}
         />
       )}
-    </div>
+    </>
   );
 }

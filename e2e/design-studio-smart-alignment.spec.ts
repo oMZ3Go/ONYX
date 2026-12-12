@@ -13,7 +13,7 @@ test.describe("one-finger camera ownership", () => {
     await page.goto("/en/design-studio");
     await selectMobileTab(page, "artwork");
     await page.locator(".ds-library-add").first().click();
-    await page.getByRole("button", { name: en.designStudio.closePanel, exact: true }).click();
+    await expect(page.locator(".ds-mobile-sheet[open]")).toHaveCount(0);
     const viewport = page.locator(".ds-viewport"),
       surface = viewport.locator(".ds-garments .ds-editor-surface");
     const start = await surface.evaluate((el) => {
@@ -32,7 +32,7 @@ test.describe("one-finger camera ownership", () => {
         if (
           hit instanceof HTMLImageElement &&
           hit.closest(".ds-garments") &&
-          hit.currentSrc.includes("hoodie-black")
+          hit.currentSrc.endsWith("/cotton-v1/back-black.webp")
         )
           return { x, y };
       }

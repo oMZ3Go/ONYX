@@ -21,21 +21,30 @@ for (const locale of ["en", "ar"] as const) {
       })
       .click();
     await expect(specimen).toHaveValue(phrase);
-    await expect(specimen).toHaveCSS("font-family", /ONYX Studio/);
+    const proof = library.locator(".ds-draft-proof");
+    await expect(proof).toHaveCount(1);
+    await expect(proof).toHaveAttribute("data-font", locale === "en" ? "alexandria" : "amiri");
+    const paintedInk = () =>
+      proof.evaluate((canvas: HTMLCanvasElement) => {
+        const bytes = canvas.getContext("2d")!.getImageData(0, 0, canvas.width, canvas.height).data;
+        for (let i = 3; i < bytes.length; i += 4)
+          if (bytes[i] === 255) return "rgb(" + bytes.slice(i - 3, i).join(", ") + ")";
+        return "";
+      });
     const palette = copy.textTools.creationPalette;
     await library.getByRole("button", { name: `${palette} #000000`, exact: true }).click();
-    await expect(specimen).toHaveCSS("color", "rgb(0, 0, 0)");
+    await expect.poll(paintedInk).toBe("rgb(0, 0, 0)");
     await library.getByRole("button", { name: `${palette} #ffffff`, exact: true }).click();
-    await expect(specimen).toHaveCSS("color", "rgb(255, 255, 255)");
+    await expect.poll(paintedInk).toBe("rgb(255, 255, 255)");
     await expect(library.getByLabel(copy.textTools.customColor, { exact: true })).toBeVisible();
     const hex = library.getByRole("textbox", {
       name: `${copy.textTools.customColor} · HEX`,
       exact: true,
     });
     await hex.fill("#a245e7");
-    await expect(specimen).toHaveCSS("color", "rgb(162, 69, 231)");
+    await expect.poll(paintedInk).toBe("rgb(162, 69, 231)");
     await hex.press("Escape");
-    await expect(specimen).toHaveCSS("color", "rgb(255, 255, 255)");
+    await expect.poll(paintedInk).toBe("rgb(255, 255, 255)");
     await hex.fill("#a245e7");
     const root = page.locator(".ds-page");
     await expect(root).toHaveAttribute("data-undo-count", "0");
@@ -45,7 +54,7 @@ for (const locale of ["en", "ar"] as const) {
     await expect(inspector.locator("select[data-font]")).toHaveValue(
       locale === "en" ? "alexandria" : "amiri",
     );
-    await inspector.getByText(copy.textTools.appearance, { exact: true }).click();
+    await expect(inspector.locator(".ds-type-details")).toHaveJSProperty("open", true);
     const placed = inspector.getByRole("textbox", {
       name: `${copy.textTools.ink} · HEX`,
       exact: true,
@@ -223,13 +232,32 @@ test.describe("touch text creation", () => {
       });
     }
     await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-    await cdp.detach();
     await expect(viewport).not.toHaveAttribute("data-zoom", "100");
-
-    await page.locator("#ds-fullscreen").tap();
-    await expect(root).toHaveAttribute("data-focus", "true");
-    await page.locator("#ds-fullscreen").tap();
-    await expect(root).toHaveAttribute("data-focus", "false");
+    await expect(viewport).toHaveAttribute("data-dragging", "false");
+    // Keep a single touchscreen input source from pinch through activation.
+    // Press and lift on separate frames so each is a distinct touch contact.
+    for (const focused of ["true", "false"]) {
+      const target = await page.locator("#ds-fullscreen").evaluate((button) => {
+        const bounds = button.getBoundingClientRect();
+        const x = bounds.x + bounds.width / 2;
+        const y = bounds.y + bounds.height / 2;
+        return { x, y, ownsCenter: button.contains(document.elementFromPoint(x, y)) };
+      });
+      expect(target.ownsCenter).toBe(true);
+      await cdp.send("Input.dispatchTouchEvent", {
+        type: "touchStart",
+        touchPoints: [{ x: target.x, y: target.y, id: 3 }],
+      });
+      await page.evaluate(
+        () =>
+          new Promise<void>((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+          ),
+      );
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await expect(root).toHaveAttribute("data-focus", focused);
+    }
+    await cdp.detach();
     await expect(root).toHaveAttribute("data-panel-dock", dock!);
     await selectMobileTab(page, "artwork");
     await expect.poll(async () => (await sheet.boundingBox())!.y).toBeCloseTo(dockedBounds.y, 0);

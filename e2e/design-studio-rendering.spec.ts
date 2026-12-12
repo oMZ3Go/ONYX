@@ -1,3 +1,4 @@
+import { vectorMaskURL } from "../src/modules/design-studio/editor/vector-hoodie";
 import { createHash } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import sharp from "sharp";
@@ -256,10 +257,10 @@ for (const dpr of [1, 2])
         ).toBeGreaterThan(20);
         await page.locator(".ds-view-control button").nth(2).click();
         await settled(page);
-        for (const side of ["front", "back"])
+        for (const side of ["front", "back"] as const)
           await expect(
             page.locator(`.ds-garments [data-editor-side="${side}"] .ds-artwork-render`),
-          ).toHaveCSS("mask-image", new RegExp(`hoodie-black-${side}.png`));
+          ).toHaveCSS("mask-image", `url("${vectorMaskURL(side)}")`);
         await page.getByRole("button", { name: copy.workspace.zoomIn, exact: true }).click();
         await settled(page);
         const activeMask = page.locator(
@@ -311,7 +312,7 @@ for (const locale of ["en", "ar"] as const)
     await page.locator(".ds-artwork").first().click();
     await page.getByRole("button", { name: copy.properties.add, exact: true }).click();
     const toolbar = page.getByRole("toolbar", { name: copy.editor.contextActions });
-    await expect(toolbar.getByRole("button")).toHaveCount(7);
+    await expect(toolbar.getByRole("button")).toHaveCount(8);
     await page.locator(".ds-viewport").click({ position: { x: 5, y: 5 } });
     await expect(toolbar).toHaveCount(0);
     await page.locator(".ds-garments .ds-object-hit").click();

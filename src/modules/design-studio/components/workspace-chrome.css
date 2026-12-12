@@ -175,18 +175,18 @@
   &[aria-pressed="true"],
   &[aria-expanded="true"] {
     color: var(--ds-tool-selected-ink);
-    background: var(--ds-chrome-selected);
+    background-color: var(--ds-chrome-selected);
   }
   @media (hover: hover) {
     &:hover:not(:disabled, [aria-pressed="true"], [aria-expanded="true"]) {
-      background: var(--ds-chrome-hover);
+      background-color: var(--ds-chrome-hover);
     }
     &:hover:not(:disabled):is([aria-pressed="true"], [aria-expanded="true"]) {
-      background: color-mix(in srgb, var(--ds-chrome-focus) 14%, var(--ds-chrome-selected));
+      background-color: color-mix(in srgb, var(--ds-chrome-focus) 14%, var(--ds-chrome-selected));
     }
   }
   &:active:not(:disabled) {
-    background: color-mix(in srgb, var(--ds-chrome-focus) 24%, var(--ds-tool-surface));
+    background-color: color-mix(in srgb, var(--ds-chrome-focus) 24%, var(--ds-tool-surface));
   }
 }
 .ds-page[data-focus]
@@ -391,6 +391,9 @@
   button:not([data-item]) {
     width: 100%;
     min-width: 0;
+    border: 3px solid transparent;
+    border-radius: calc(var(--ds-tool-radius) + 3px);
+    background-clip: padding-box;
   }
   #ds-view-menu,
   .ds-fit {
@@ -413,13 +416,13 @@
     height: 19px;
   }
   .ds-mode-toggle[data-mode="hand"] {
-    background: var(--ds-chrome-selected);
+    background-color: var(--ds-chrome-selected);
     color: var(--ds-tool-selected-ink);
   }
   :is(#ds-view-menu, #ds-tools-menu)::before {
     position: absolute;
     content: "";
-    inset-inline-start: 0;
+    inset-inline-start: -3px;
     top: 11px;
     bottom: 11px;
     width: 1px;

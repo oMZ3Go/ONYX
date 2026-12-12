@@ -184,9 +184,48 @@ function paintGlyphs(ctx: CanvasRenderingContext2D, s: TextSettings, layout: Tex
   ctx.restore();
 }
 
-// Partial object opacity must be applied once to the complete glyph/stroke/shadow composition.
-// Cache only this case, at the current sampling density; zoom and style select fresh entries.
+let nativeStrokeShadow: boolean | undefined;
+function supportsStrokedTextShadow() {
+  if (nativeStrokeShadow !== undefined) return nativeStrokeShadow;
+  const sample = document.createElement("canvas");
+  sample.width = 64;
+  sample.height = 24;
+  const ctx = sample.getContext("2d", { willReadFrequently: true });
+  if (!ctx) throw new Error("Text sampling unavailable");
+  ctx.font = "18px sans-serif";
+  ctx.shadowColor = "#000";
+  ctx.shadowOffsetX = 32;
+  ctx.strokeText("I", 3, 18);
+  nativeStrokeShadow = ctx.getImageData(32, 0, 32, 24).data.some((v, i) => i % 4 === 3 && v !== 0);
+  sample.width = sample.height = 0;
+  return nativeStrokeShadow;
+}
+
+// Apply partial opacity once to the complete glyph/stroke/shadow composition.
 export function drawText(ctx: CanvasRenderingContext2D, s: TextSettings, layout: TextLayout) {
+  // Some Canvas2D implementations render the stroke but omit its shadow.
+  // In those engines cast the shadow from the complete painted text bitmap.
+  if (s.stroke?.width && s.shadow && s.shadow.opacity > 0 && !supportsStrokedTextShadow()) {
+    const shadow = s.shadow;
+    drawIsolated(
+      ctx,
+      JSON.stringify(["text-shadow", s]),
+      layout.width,
+      layout.height,
+      (isolated) => paintGlyphs(isolated, { ...s, shadow: null }, layout),
+      {
+        color:
+          shadow.color +
+          Math.round(255 * shadow.opacity)
+            .toString(16)
+            .padStart(2, "0"),
+        offsetX: shadow.offsetX,
+        offsetY: shadow.offsetY,
+        blur: shadow.blur,
+      },
+    );
+    return;
+  }
   if (
     ctx.globalAlpha === 1 ||
     !(s.stroke?.width || s.shadow || s.strike || s.underline || layout.rows.length > 1)

@@ -7,6 +7,8 @@ import { fixtureStudioCatalog as catalog } from "../catalog/fixtures";
 import { createProject } from "../state";
 import { migrateProject } from "./migration";
 import { uploadPolicy } from "./upload-policy";
+import { originalDraft, reframe, fitRatio } from "./image-model";
+import { parseEditorProject } from "./validation";
 
 const signal = () => new AbortController().signal;
 const image = (w = 12, h = 8) => ({ naturalWidth: w, naturalHeight: h }) as HTMLImageElement;
@@ -32,11 +34,63 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 describe("session source ownership", () => {
+  it("keeps independent editable masks over one immutable original across undo, flip, copy and reset", async () => {
+    const c = new EditorController(
+      migrateProject(createProject(catalog.revision, "onyx-hoodie", "hoodie-black"), catalog, {
+        id: "studio",
+        now: new Date().toISOString(),
+      }),
+      catalog,
+    );
+    const f = await file();
+    const { asset } = await c.uploads.importFile(f, signal());
+    const size = asset.record.pixels;
+    const source = originalDraft(size),
+      square = fitRatio(size, 1);
+    const circle = reframe(source, size, { mask: { type: "circle" }, zoom: 1.75 }, square);
+    const one = c.addUpload("front", asset.record.id, undefined, circle);
+    expect(one.transform.width).toEqual(one.transform.height);
+    c.duplicate();
+    const id = c.getSnapshot().selection.front[0]!;
+    const count = c.getSnapshot().undoCount;
+    const star = reframe(circle, size, { mask: { type: "star" } });
+    expect(c.editImage(one.id, star)).toBe(false);
+    expect(c.editImage(id, star)).toBe(true);
+    expect(c.editImage(id, star)).toBe(true);
+    expect(c.getSnapshot().undoCount).toBe(count + 1);
+    const current = () => c.getSnapshot().project.sides.front.objectsById;
+    expect(current()[one.id]).toMatchObject(circle);
+    expect(current()[id]).toMatchObject(star);
+    c.history("undo");
+    expect(current()[id]).toMatchObject(circle);
+    c.history("redo");
+    c.select("front", [id]);
+    c.flip("x");
+    expect(current()[id]).toMatchObject({ ...star, transform: { flipX: true } });
+    const portable = c.getSnapshot().project;
+    expect(parseEditorProject(portable)).toEqual(portable);
+    const invalid = structuredClone(portable);
+    Object.assign(invalid.sides.front.objectsById[id]!, {
+      imageEdit: { ...star.imageEdit, mask: { type: "custom", points: [] } },
+    });
+    expect(() => parseEditorProject(invalid)).toThrow("imageEdit");
+    c.uploads.remove(asset.record.id);
+    expect(c.editImage(id, source)).toBe(true);
+    expect(current()[id]).not.toHaveProperty("imageEdit");
+    expect(current()[id]).toMatchObject({
+      crop: { x: 0, y: 0, ...size },
+      transform: { flipX: true },
+    });
+    expect(await c.uploads.resolve(asset.record.id)?.original.arrayBuffer()).toEqual(
+      await f.arrayBuffer(),
+    );
+    c.uploads.dispose();
+  });
   it("preserves original bytes, deduplicates by content, and releases both URLs on removal", async () => {
     const repo = new UploadRepository(() => false);
     const f = await file();
-    expect(await repo.importFile(f, signal())).toBe("imported");
-    expect(await repo.importFile(f, signal())).toBe("duplicate");
+    expect((await repo.importFile(f, signal())).status).toBe("imported");
+    expect((await repo.importFile(f, signal())).status).toBe("duplicate");
     const [asset] = repo.getSnapshot();
     expect(await asset!.original.arrayBuffer()).toEqual(await f.arrayBuffer());
     expect(asset!.record.source).toEqual({ kind: "local" });
@@ -88,7 +142,7 @@ describe("session source ownership", () => {
     await repo.importFile(f, signal());
     const asset = repo.getSnapshot()[0]!;
     repo.remove(asset.record.id);
-    expect(await repo.importFile(f, signal())).toBe("imported");
+    expect((await repo.importFile(f, signal())).status).toBe("imported");
     expect(repo.getSnapshot()[0]).toBe(asset);
     repo.dispose();
     expect(URL.revokeObjectURL).toHaveBeenCalledTimes(2);

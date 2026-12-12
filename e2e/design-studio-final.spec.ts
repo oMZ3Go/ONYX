@@ -115,9 +115,9 @@ for (const locale of ["en", "ar"] as const) {
     await expect(page.locator(".ds-canvas-tools .ds-hand")).toBeVisible();
     await expect(page.locator(".ds-workspace-actions .ds-history button").first()).toBeDisabled();
     expect((await page.locator("#ds-workflow-note").boundingBox())!.height).toBeLessThanOrEqual(1);
-    await expect(page.locator(".ds-save")).toBeDisabled();
-    await expect(page.locator(".ds-continue")).toBeDisabled();
-    await expect(page.locator(".ds-save")).toHaveAccessibleDescription(copy.deferred.workflow);
+    await expect(page.locator(".ds-save")).toBeEnabled();
+    await expect(page.locator(".ds-continue")).toBeEnabled();
+    await expect(page.locator(".ds-continue")).toHaveAccessibleDescription(copy.workflow.review);
     for (const width of [1024, 1440, 1920]) {
       await page.setViewportSize({ width, height: 768 });
       await page.locator(".ds-fit").click();

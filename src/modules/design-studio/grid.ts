@@ -1,6 +1,7 @@
 import type { Point } from "./editor/coordinates";
 import type { DesignSpace } from "./editor/document";
 import type { Side } from "./types";
+import { vectorRegistration } from "./editor/garment-parts";
 
 interface Rect {
   left: number;
@@ -25,7 +26,8 @@ export function garmentCenter(side: Side, space: DesignSpace): Point {
     space.unit === "preview-px" &&
     space.width === 1774 &&
     space.height === 887 &&
-    space.mockup.revision === "studio-preview-1" &&
+    (space.mockup.revision === "studio-preview-1" ||
+      space.mockup.revision === vectorRegistration) &&
     space.mockup.id === "onyx-hoodie:hoodie-black:" + side
   )
     return { x: 887, y: side === "front" ? 443 : 442 };

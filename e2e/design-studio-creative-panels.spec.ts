@@ -74,6 +74,7 @@ for (const locale of ["en", "ar"] as const) {
           .png()
           .toBuffer(),
       });
+      await page.locator(".ds-image-preview:modal .ds-preview-back").click();
       await page.locator(".ds-upload-inspect-name").click();
       await expect(inspected).toHaveAttribute("data-inspection-kind", "upload");
       await expect(inspected).toContainText("studio-proof.png");

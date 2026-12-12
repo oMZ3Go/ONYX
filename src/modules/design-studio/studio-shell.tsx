@@ -21,51 +21,56 @@ import { PanelResizeHandle } from "./components/panel-resize-handle";
 import { initialCamera, type Camera } from "./camera";
 import { useWorkspaceTheme } from "./use-workspace-theme";
 import { Icon } from "@/components/icon";
-import { LanguageSwitcher } from "@/components/language-switcher";
+import { useStudioLanguage, type StudioDictionaries } from "./components/studio-language";
 import { assets } from "@/modules/landing/assets";
 import { direction } from "@/i18n/config";
 import { availableVariants, compatibleArtworks } from "./catalog/selectors";
 import { initialWorkspace } from "./state";
 import { useEditor } from "./editor/use-editor";
+import { notifyStudio, resolveStudioNotice } from "./components/studio-toast";
+import { insertDraft, placementFailure, type PlaceDraft } from "./components/placement-draft";
+import { vectorName } from "./editor/vector-catalog";
 import type { Transform } from "./editor/document";
 import { AssetLibrary } from "./components/asset-library";
 import { Inspector } from "./components/inspector";
+import { usePresentedVariant } from "./components/garment-presentation";
 import type { LibraryInspection } from "./components/placement-inspector";
 import { Workspace } from "./components/workspace";
+import { ReviewScreen } from "./review/review-screen";
+import { useReviewStep } from "./review/use-review-step";
 import { WorkflowBar } from "./components/workflow-bar";
 import { StudioIcon } from "./components/studio-icon";
 import { ResponsivePanel, MobileTools, useCompactLayout } from "./components/responsive-panel";
 import { MobileTabMenu, type MobileTab } from "./components/mobile-panel-tabs";
 import { SaveStatus } from "./components/save-status";
+import { useProjectWorkspace } from "./projects/use-project-workspace";
+import { ProjectDialog } from "./projects/project-dialog";
+import { ProjectFeedback } from "./projects/project-feedback";
 import { AppearanceControl } from "./components/appearance-control";
 import { workspaceAssets } from "./catalog/assets";
-import type {
-  GarmentProduct,
-  LocalizedStudioProps,
-  Panel,
-  StudioCatalog,
-  WorkspaceState,
-  WorkspaceTheme,
-} from "./types";
+import type { GarmentProduct, Panel, StudioCatalog, WorkspaceState, WorkspaceTheme } from "./types";
 
 export function StudioShell({
   catalog,
   product,
-  locale,
-  copy,
+  dictionaries,
   initialTheme,
-}: LocalizedStudioProps & {
+}: {
+  dictionaries: StudioDictionaries;
   catalog: StudioCatalog;
   product: GarmentProduct;
   initialTheme: WorkspaceTheme;
 }) {
+  const { locale, copy, toggle } = useStudioLanguage(dictionaries);
   const compact = useCompactLayout();
+  const { reviewing, review, edit } = useReviewStep();
   const [gridHost, setGridHost] = useState<HTMLDivElement | null>(null);
   const [liveColumn, setLiveColumn] = useState<{ side: DockSide; width: number } | null>(null);
   const [arranging, setArranging] = useState(false);
   const [arrangePresent, setArrangePresent] = useState(false);
   if (compact && arranging) setArranging(false);
   if (compact && arrangePresent) setArrangePresent(false);
+  const [placementAnnouncement, announcePlacement] = useState("");
   const [focus, setFocus] = useState(false);
   const { savedSize, fullscreen, pinned, toggleFullscreen, togglePin } = usePanelPreferences();
   const main = useRef<HTMLElement>(null);
@@ -160,8 +165,13 @@ export function StudioShell({
   );
   const [camera, setCamera] = useState<Camera>(initialCamera);
   const previousCamera = useRef(initialCamera);
-  const revealPlacement = useRef<((transform: Transform) => void) | null>(null);
-  const [theme, setTheme] = useWorkspaceTheme(initialTheme);
+  const revealPlacement = useRef<((transform: Transform, ensureVisible?: boolean) => void) | null>(
+    null,
+  );
+  const pendingPlacement = useRef<{ id: string; transform: Transform } | null>(null);
+  const lastTrigger = useRef<{ button: HTMLButtonElement; at: number } | null>(null);
+  const studioRoot = useRef<HTMLDivElement>(null);
+  const [theme, setTheme] = useWorkspaceTheme(initialTheme, studioRoot);
   useEffect(() => initializeLogoMotion(), []);
   const variants = availableVariants(product);
   const editor = useEditor(catalog, product.id, variants[0]!.id);
@@ -210,7 +220,30 @@ export function StudioShell({
       restorePanelFocus.current = null;
     }
   }, [workspace.panel]);
-  const variant = variants.find((item) => item.id === project.garment.variantId)!;
+  useEffect(() => {
+    const pending = pendingPlacement.current;
+    if (!pending || workspace.panel !== null || !compact) return;
+    let cancelled = false;
+    const frame = () => new Promise<void>((done) => requestAnimationFrame(() => done()));
+    async function reveal() {
+      // The grid track animates the actual viewport. Read the fitted garment after its ResizeObserver.
+      await frame();
+      await Promise.allSettled(
+        (main.current?.getAnimations() ?? []).map((animation) => animation.finished),
+      );
+      await frame();
+      await frame();
+      if (cancelled || pendingPlacement.current !== pending || !pending) return;
+      pendingPlacement.current = null;
+      if (selectedIds === pending.id) revealPlacement.current?.(pending.transform, true);
+    }
+    void reveal();
+    return () => {
+      cancelled = true;
+    };
+  }, [compact, workspace.panel, selectedIds]);
+  const catalogVariant = variants.find((item) => item.id === project.garment.variantId)!;
+  const variant = usePresentedVariant(catalogVariant, project, locale);
   const artworks = compatibleArtworks(catalog.artworks, product.id, variant.id);
   const selectedObject =
     project.sides[editor.state.activeSide].objectsById[
@@ -259,7 +292,24 @@ export function StudioShell({
     }
   };
   const closePanel = () => update({ panel: null });
-  useEffect(() => () => editor.controller.cancelTextEdit(), [locale, editor.controller]);
+  const projects = useProjectWorkspace(
+    editor,
+    locale,
+    workspace.section === "saved" && (!compact || workspace.panel === "library"),
+    () => {
+      setCamera(initialCamera);
+      pendingPlacement.current = null;
+      lastTrigger.current = null;
+      announcePlacement("");
+      setExtraInspection(null);
+      update({
+        inspectedArtworkId: null,
+        inspectorTab: "garment",
+        ...(compact && !pinned && { panel: null }),
+      });
+    },
+  );
+  useEffect(() => () => editor.controller.cancelTextEdit(), [editor.controller]);
   const toggleFocus = () => {
     editor.controller.cancelTextEdit();
     if (!focus) previousCamera.current = camera;
@@ -298,7 +348,7 @@ export function StudioShell({
         return;
       }
       if (event.key !== "Escape") return;
-      if (document.querySelector(":popover-open")) return;
+      if (document.querySelector('[popover="auto"]:popover-open')) return;
       if (editor.controller.getGesture()) {
         editor.controller.cancel();
         event.preventDefault();
@@ -323,8 +373,48 @@ export function StudioShell({
     update({ inspectedArtworkId: null, inspectorTab: "element" });
     if (showProperties) openPanel("inspector");
   }
+  const placeDraft: PlaceDraft = (draft, side, activation) => {
+    const trigger = activation?.currentTarget;
+    const now = activation?.timeStamp ?? 0;
+    if (
+      compact &&
+      trigger &&
+      lastTrigger.current?.button === trigger &&
+      now - lastTrigger.current.at < 450
+    )
+      return null;
+    const { controller } = editor;
+    try {
+      const object = insertDraft(controller, draft, side);
+      if (editor.state.view !== "both" && editor.state.view !== side) controller.setView(side);
+      if (trigger) lastTrigger.current = { button: trigger, at: now };
+      if (compact && !pinned)
+        pendingPlacement.current = { id: object.id, transform: object.transform };
+      else if (compact || draft.kind !== "artwork") revealPlacement.current?.(object.transform);
+      setExtraInspection(null);
+      update({
+        inspectedArtworkId: !compact && draft.kind === "artwork" ? draft.id : null,
+        inspectorTab: "element",
+        ...(compact && !pinned && { panel: null }),
+      });
+      const name =
+        object.kind === "shape" || object.kind === "sticker"
+          ? vectorName(object, locale)
+          : draft.kind === "artwork"
+            ? (artworks.find((asset) => asset.id === draft.id)?.name[locale] ?? object.name)
+            : object.name;
+      announcePlacement([copy.library.added, name, copy.workspace[side]].join(" · "));
+      resolveStudioNotice("placement-result");
+      return null;
+    } catch (error) {
+      const reason = placementFailure(draft, error, copy);
+      notifyStudio({ key: "placement-result", tone: "error", text: reason });
+      return reason;
+    }
+  };
   const library = (
     <AssetLibrary
+      projects={projects}
       editor={editor}
       compact={compact}
       locale={locale}
@@ -353,28 +443,12 @@ export function StudioShell({
           return current;
         });
       }}
-      onAdd={(id) => {
-        setExtraInspection(null);
-        editor.controller.add(editor.state.activeSide, id);
-        update({ inspectedArtworkId: id, inspectorTab: "element" });
-      }}
-      onPlaceUpload={(assetId) => {
-        const object = editor.controller.addUpload(editor.state.activeSide, assetId);
-        revealPlacement.current?.(object.transform);
-      }}
-      onPlaceText={(settings) => {
-        const object = editor.controller.addText(editor.state.activeSide, settings);
-        revealPlacement.current?.(object.transform);
-        update({ inspectedArtworkId: null, inspectorTab: "element" });
-      }}
-      onVectorPlaced={(transform) => {
-        revealPlacement.current?.(transform);
-        update({ inspectedArtworkId: null, inspectorTab: "element" });
-      }}
+      onPlace={placeDraft}
     />
   );
   const inspector = (section?: "properties" | "layers") => (
     <Inspector
+      onPlace={placeDraft}
       editor={editor}
       compact={compact}
       section={section}
@@ -491,6 +565,8 @@ export function StudioShell({
   return (
     <div
       className="ds-page"
+      ref={studioRoot}
+      data-review={reviewing}
       data-document-revision={project.revision}
       data-undo-count={editor.state.undoCount}
       data-redo-count={editor.state.redoCount}
@@ -518,7 +594,7 @@ export function StudioShell({
           aria-hidden="true"
         />
       ))}
-      <header className="ds-header" inert={panelFullscreen}>
+      <header className="ds-header" inert={!reviewing && panelFullscreen}>
         <div className="ds-header-start">
           <div className="ds-brand">
             <Link className="brand-logo" href={`/${locale}`} aria-label={copy.home}>
@@ -531,7 +607,7 @@ export function StudioShell({
             </Link>
             <div className="ds-title-status">
               <h1>{copy.title}</h1>
-              <SaveStatus copy={copy} />
+              <SaveStatus copy={copy} state={projects.status} />
             </div>
           </div>
         </div>
@@ -545,7 +621,7 @@ export function StudioShell({
             <Icon name="home" />
             <span>{copy.backHome}</span>
           </Link>
-          {!compact && (
+          {!compact && !reviewing && (
             <button
               id="ds-arrange-workspace"
               type="button"
@@ -566,11 +642,15 @@ export function StudioShell({
         </div>
         <div className="ds-header-utilities">
           <AppearanceControl copy={copy} theme={theme} onTheme={setTheme} />
-          <LanguageSwitcher locale={locale} label={copy.language} />
+          {toggle}
         </div>
       </header>
       {compact && !focus && (
-        <nav className="ds-upper-panels" aria-label={copy.panels} inert={panelFullscreen}>
+        <nav
+          className="ds-upper-panels"
+          aria-label={copy.panels}
+          inert={panelFullscreen || reviewing}
+        >
           {(["library", "inspector"] as const).map((id) => (
             <MobileTabMenu
               key={id}
@@ -584,7 +664,8 @@ export function StudioShell({
       )}
       <main
         ref={main}
-        id="main-content"
+        id={reviewing ? "ds-design" : "main-content"}
+        inert={reviewing}
         className="ds-layout"
         tabIndex={-1}
         onTransitionRun={compact ? trackSheetResize : undefined}
@@ -640,7 +721,7 @@ export function StudioShell({
             locale={locale}
             copy={copy}
             panel={workspace.panel}
-            suspended={focus}
+            suspended={focus || reviewing}
             tab={mobileTab}
             onTab={selectMobileTab}
             pinned={pinned}
@@ -673,8 +754,59 @@ export function StudioShell({
         />
       )}
       {(!compact || workspace.panel === null) && (
-        <WorkflowBar locale={locale} copy={copy} product={product} variant={variant} />
+        <WorkflowBar
+          onReview={() => {
+            if (editor.controller.getGesture() || projects.busy) return;
+            if (projects.notice && !projects.noticeIssue) projects.dismiss();
+            review();
+          }}
+          reviewing={reviewing}
+          locale={locale}
+          copy={copy}
+          product={product}
+          variant={variant}
+          save={{ state: projects.status, onSave: () => projects.save() }}
+        />
       )}
+      {reviewing && (
+        <ReviewScreen
+          locale={locale}
+          copy={copy}
+          editor={editor}
+          product={product}
+          projects={projects}
+          onEdit={(side, id) => {
+            if (side) {
+              editor.controller.setView(side);
+              if (id) editor.controller.select(side, [id]);
+            }
+            edit();
+          }}
+        />
+      )}
+      {projects.prompt && (
+        <ProjectDialog
+          key={projects.prompt.key}
+          question={projects.prompt.question}
+          answer={projects.prompt.answer}
+          copy={projects.copy}
+        />
+      )}
+      <span className="ds-accessible-help" role="status" aria-atomic="true">
+        {placementAnnouncement}
+      </span>
+      <ProjectFeedback
+        compact={compact}
+        projects={projects}
+        onOpen={() => {
+          if (reviewing) edit();
+          if (compact) selectMobileTab("saved");
+          else {
+            openPanel("library");
+            update({ section: "saved" });
+          }
+        }}
+      />
     </div>
   );
 }

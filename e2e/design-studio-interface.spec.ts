@@ -38,9 +38,9 @@ for (const locale of ["en", "ar"] as const) {
         await expect(page.locator(".ds-page")).toHaveAttribute("data-undo-count", "0");
         continue;
       }
-      await expect(content).toContainText(copy.deferred[section]);
-      await expect(content.getByRole("button")).toHaveCount(1);
-      await expect(content.locator("input, textarea")).toHaveCount(0);
+      await expect(content.locator(".ds-project-empty")).toBeVisible();
+      await expect(content.locator("input[type=file]")).toHaveAttribute("accept", ".ox");
+      await expect(content.locator(".ds-project-primary")).toBeEnabled();
     }
     await page.locator("#ds-tool-artwork").click();
     await expect(page.locator(".ds-property-tabs")).toContainText(copy.elementPanel.garmentTab);

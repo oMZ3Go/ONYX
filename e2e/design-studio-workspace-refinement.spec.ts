@@ -257,10 +257,12 @@ test.describe("touch workspace", () => {
         .png()
         .toBuffer();
       await input.setInputFiles({ name: "swatch.png", mimeType: "image/png", buffer });
+      await page.locator(".ds-image-preview:modal .ds-preview-back").tap();
       await expect(page.locator(".ds-upload-card")).toContainText("swatch.png");
       await page.locator(".ds-sheet-close").tap();
       await expect(page.locator("#ds-mobile-tools")).toBeHidden();
       await selectMobileTab(page, "upload");
+      await expect(page.locator(".ds-image-preview:modal")).toHaveCount(0);
       await expect(page.locator(".ds-upload-card")).toContainText("swatch.png");
       expect((await editorState(page)).undo).toBe("0");
       await page.locator(".ds-upload-add").tap();
@@ -283,6 +285,7 @@ test.describe("touch workspace", () => {
       expect((await editorState(page)).object).toBe(placed.object);
       await expect(page.locator("#ds-arrange-workspace")).toHaveCount(0);
       await selectMobileTab(page, "upload");
+      await expect(page.locator(".ds-image-preview:modal")).toHaveCount(0);
       await expect(page.locator(".ds-upload-card")).toContainText("swatch.png");
       await info.attach("bottom-panel-with-preview", {
         body: await page.screenshot(),

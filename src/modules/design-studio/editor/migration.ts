@@ -2,6 +2,44 @@ import { availableVariants } from "../catalog/selectors";
 import type { StudioCatalog } from "../types";
 import type { DesignSpace, EditorProject } from "./document";
 import { parseEditorProject } from "./validation";
+import { createProject } from "../state";
+import { vectorRegistration } from "./garment-parts";
+import { cottonMaterial } from "./garment-material";
+import { hasSeamRegistration } from "./seam-mapping";
+
+/** New sessions use the registered vector garment. Opening an existing document
+ * leaves its original preview registration and referenced assets intact. */
+export function createEditorProject(
+  catalog: StudioCatalog,
+  productId: string,
+  variantId: string,
+  identity: { id: string; now: string },
+): EditorProject {
+  const project = migrateProject(
+    createProject(catalog.revision, productId, variantId),
+    catalog,
+    identity,
+  );
+  if (!hasSeamRegistration(project)) return project;
+  const registered = (side: "front" | "back") => {
+    const doc = project.sides[side];
+    if (doc.space.unit !== "preview-px") throw new Error("Missing registered hoodie preview");
+    return {
+      ...doc,
+      space: { ...doc.space, mockup: { ...doc.space.mockup, revision: vectorRegistration } },
+    };
+  };
+  return parseEditorProject({
+    ...project,
+    garment: {
+      ...project.garment,
+      registration: vectorRegistration,
+      material: cottonMaterial,
+      color: "black",
+    },
+    sides: { front: registered("front"), back: registered("back") },
+  });
+}
 
 /** The only supported v1 shape is the empty Phase 03.1 shell. Never drop unknown artwork. */
 export function migrateProject(

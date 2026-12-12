@@ -71,6 +71,16 @@ export function MobileMenu({
     const top = (viewport?.offsetTop ?? 0) + margin;
     const right = left + (viewport?.width ?? window.innerWidth) - 2 * margin;
     const bottom = top + (viewport?.height ?? window.innerHeight) - 2 * margin;
+    if (
+      box.bottom <= top ||
+      box.top >= bottom ||
+      box.left >= right ||
+      box.right <= left ||
+      button.closest("[inert]")
+    ) {
+      menu.hidePopover();
+      return;
+    }
     menu.style.maxWidth = `${right - left}px`;
     const below = bottom - box.bottom - gap;
     const above = box.top - gap - top;
@@ -89,6 +99,10 @@ export function MobileMenu({
   useEffect(() => {
     if (!open || !anchor.current || !surface.current) return;
     const menu = surface.current;
+    const visibility = new IntersectionObserver(([entry]) => {
+      if (!entry?.isIntersecting && menu.matches(":popover-open")) menu.hidePopover();
+    });
+    visibility.observe(anchor.current);
     const observer = new ResizeObserver(position);
     observer.observe(anchor.current);
     observer.observe(menu);
@@ -100,6 +114,7 @@ export function MobileMenu({
     window.visualViewport?.addEventListener("scroll", position);
     window.visualViewport?.addEventListener("resize", position);
     return () => {
+      visibility.disconnect();
       observer.disconnect();
       window.removeEventListener("scroll", handleScroll, true);
       window.removeEventListener("resize", position);
@@ -164,7 +179,12 @@ export function MobileMenu({
     if (next) {
       event.preventDefault();
       event.stopPropagation();
-      next.focus();
+      next.focus({ preventScroll: true });
+      const box = next.getBoundingClientRect(),
+        panel = event.currentTarget.getBoundingClientRect();
+      if (box.top < panel.top || box.bottom > panel.bottom)
+        event.currentTarget.scrollTop +=
+          box.top < panel.top ? box.top - panel.top - 6 : box.bottom - panel.bottom + 6;
     }
   }
 

@@ -5,10 +5,16 @@ import { InspectorLayout } from "./inspector-layout";
 import { TransformControls } from "../editor/editor-controls";
 import { LayerControls } from "../editor/layer-controls";
 import type { Editor } from "../editor/use-editor";
+import type { PlaceDraft } from "./placement-draft";
 import { useRef, useSyncExternalStore } from "react";
 import { PlacementInspector, type LibraryInspection } from "./placement-inspector";
 import { useStudioGuides } from "../use-studio-guides";
 import { hasSeamRegistration } from "../editor/seam-mapping";
+import { hoodieColors, vectorRegistration } from "../editor/garment-parts";
+import { embeddedURL } from "../projects/active-resources";
+import { hoodieSwatch, preloadDye } from "./garment-presentation";
+import "./fabric-picker.css";
+import { garmentPartCopy } from "./garment-part-copy";
 import type {
   AvailableVariant,
   CatalogArtwork,
@@ -29,6 +35,7 @@ interface Props extends LocalizedStudioProps {
   tab: "element" | "garment" | "layers";
   onTab: (tab: "element" | "garment" | "layers") => void;
   onVariant: (id: string) => void;
+  onPlace: PlaceDraft;
 }
 export function Inspector({
   editor,
@@ -43,11 +50,14 @@ export function Inspector({
   tab,
   onTab,
   onVariant,
+  onPlace,
   compact,
   section,
 }: Props) {
   const content = useRef<HTMLDivElement>(null);
   const uploads = editor.controller.uploads;
+  const garment = editor.state.project.garment;
+  const vectorGarment = garment.registration === vectorRegistration;
   const collection = useSyncExternalStore(
     uploads.subscribe,
     uploads.getSnapshot,
@@ -125,7 +135,8 @@ export function Inspector({
                   <div>
                     <h3>{product.name[locale]}</h3>
                     <p>
-                      {variant.name[locale]} · {copy.properties.mockup}
+                      {!vectorGarment && variant.name[locale] + " · "}
+                      {copy.properties.mockup}
                     </p>
                   </div>
                 </div>
@@ -133,9 +144,13 @@ export function Inspector({
                   {(["front", "back"] as const).map((side) => (
                     <figure key={side}>
                       <Image
-                        src={variant.mockups[side].src}
+                        src={
+                          embeddedURL(variant.mockups[side].originalSrc) ??
+                          variant.mockups[side].src
+                        }
                         width={variant.mockups[side].width}
                         height={variant.mockups[side].height}
+                        unoptimized={vectorGarment}
                         alt=""
                         sizes="150px"
                       />
@@ -146,23 +161,76 @@ export function Inspector({
                     </figure>
                   ))}
                 </div>
-                <fieldset className="ds-variants">
-                  <legend>{copy.properties.color}</legend>
-                  {variants.map((item) => (
-                    <button
-                      key={item.id}
-                      type="button"
-                      title={item.name[locale]}
-                      aria-pressed={variant.id === item.id}
-                      onClick={() => onVariant(item.id)}
-                    >
-                      <i style={{ backgroundColor: item.swatch }} aria-hidden="true" />
-                      <span>{item.name[locale]}</span>
-                      {variant.id === item.id && <span aria-hidden="true">✓</span>}
-                    </button>
-                  ))}
-                </fieldset>
-                <p className="ds-subtle">{copy.properties.colorHint}</p>
+                {vectorGarment ? (
+                  <fieldset className="ds-fabric">
+                    <legend>{copy.properties.color}</legend>
+                    <div className="ds-dyes">
+                      {hoodieColors.map((color, index) => (
+                        <button
+                          key={color}
+                          type="button"
+                          data-hoodie-color={color}
+                          aria-label={garmentPartCopy[locale].colors[color]}
+                          title={garmentPartCopy[locale].colors[color]}
+                          tabIndex={garment.color === color ? 0 : -1}
+                          aria-pressed={garment.color === color}
+                          onPointerEnter={() => preloadDye(color, garment)}
+                          onFocus={() => preloadDye(color, garment)}
+                          onClick={() => editor.controller.setHoodieColor(color)}
+                          onKeyDown={(event) => {
+                            const { key } = event;
+                            const forward = locale === "ar" ? "ArrowLeft" : "ArrowRight";
+                            const backward = locale === "ar" ? "ArrowRight" : "ArrowLeft";
+                            let next = index;
+                            if (key === "Home") next = 0;
+                            else if (key === "End") next = hoodieColors.length - 1;
+                            else if (key === forward || key === "ArrowDown") next++;
+                            else if (key === backward || key === "ArrowUp") next--;
+                            else return;
+                            event.preventDefault();
+                            event.stopPropagation();
+                            const target =
+                              hoodieColors[(next + hoodieColors.length) % hoodieColors.length]!;
+                            event.currentTarget.parentElement
+                              ?.querySelector<HTMLButtonElement>(
+                                '[data-hoodie-color="' + target + '"]',
+                              )
+                              ?.focus();
+                            editor.controller.setHoodieColor(target);
+                          }}
+                        >
+                          <i
+                            style={{ backgroundColor: hoodieSwatch(color, garment) }}
+                            aria-hidden="true"
+                          >
+                            <StudioIcon name="check" />
+                          </i>
+                        </button>
+                      ))}
+                      <span>{garmentPartCopy[locale].colors[garment.color!]}</span>
+                    </div>
+                  </fieldset>
+                ) : (
+                  <fieldset className="ds-variants">
+                    <legend>{copy.properties.color}</legend>
+                    {variants.map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        title={item.name[locale]}
+                        aria-pressed={variant.id === item.id}
+                        onClick={() => onVariant(item.id)}
+                      >
+                        <i style={{ backgroundColor: item.swatch }} aria-hidden="true" />
+                        <span>{item.name[locale]}</span>
+                        {variant.id === item.id && <span aria-hidden="true">✓</span>}
+                      </button>
+                    ))}
+                  </fieldset>
+                )}
+                <p className="ds-subtle">
+                  {vectorGarment ? garmentPartCopy[locale].experimental : copy.properties.colorHint}
+                </p>
                 {hasSeamRegistration(editor.state.project) && (
                   <label className="ds-outline-option">
                     <input
@@ -190,16 +258,20 @@ export function Inspector({
                         : item.id)
                 }
                 item={item}
+                compact={compact}
                 copy={copy}
                 locale={locale}
                 editor={editor}
-                onPlaced={() =>
+                onPlace={(draft, side, trigger) => {
+                  const error = onPlace(draft, side, trigger);
+                  if (compact || error) return error;
                   requestAnimationFrame(() =>
                     content.current
                       ?.querySelector<HTMLElement>(".ds-element-summary")
                       ?.focus({ preventScroll: true }),
-                  )
-                }
+                  );
+                  return null;
+                }}
               />
             ) : (
               <div className="ds-empty">

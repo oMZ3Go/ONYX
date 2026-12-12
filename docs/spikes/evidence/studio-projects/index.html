@@ -1,0 +1,507 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ONYX Studio · Phase 03.2 visual review</title>
+    <style>
+      :root {
+        font:
+          100%/1.55 system-ui,
+          sans-serif;
+        color: #173340;
+        background: #f2f6f7;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+      }
+      header {
+        background: #0d2734;
+        color: #f5f8fa;
+        padding: clamp(22px, 5vw, 66px) max(18px, calc((100vw - 1120px) / 2));
+      }
+      header p {
+        color: #d4e4eb;
+        max-width: 78ch;
+      }
+      h1,
+      h2,
+      p {
+        margin: 0 0 0.65em;
+      }
+      h1 {
+        font-size: clamp(2rem, 4vw, 3.7rem);
+        line-height: 1.1;
+        letter-spacing: -0.04em;
+      }
+      h2 {
+        font-size: clamp(1.4rem, 2.5vw, 2rem);
+        line-height: 1.2;
+        margin-top: 1.3em;
+      }
+      a {
+        color: #155a74;
+        text-underline-offset: 0.16em;
+      }
+      header a {
+        color: #d1ecfb;
+      }
+      nav {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5em 1.2em;
+      }
+      main {
+        max-width: 1156px;
+        padding: 0 18px 60px;
+        margin: auto;
+      }
+      .skip {
+        position: absolute;
+        left: 8px;
+        top: -80px;
+        padding: 8px;
+        background: #fff;
+      }
+      .skip:focus {
+        top: 8px;
+      }
+      a:focus-visible,
+      summary:focus-visible {
+        outline: 3px solid #0080a8;
+        outline-offset: 3px;
+      }
+      details {
+        margin: 10px 0;
+        border: 1px solid #8da4af;
+        border-radius: 8px;
+        background: #fff;
+      }
+      summary {
+        padding: 12px 16px;
+        cursor: pointer;
+        font-weight: 650;
+      }
+      details[open] > summary {
+        border-bottom: 1px solid #b5c7cf;
+      }
+      details > p {
+        padding: 12px 16px;
+      }
+      figure {
+        min-width: 0;
+        margin: 0 0 16px;
+      }
+      details figure {
+        padding: 16px;
+        margin: 0;
+      }
+      figure img {
+        display: block;
+        max-width: 100%;
+        height: auto;
+        max-height: 760px;
+        object-fit: contain;
+        background: #d9e5ea;
+        border: 1px solid #a5b9c1;
+      }
+      figcaption {
+        margin-top: 7px;
+        font-size: 0.95rem;
+        color: #31505d;
+      }
+      .pair {
+        display: grid;
+        gap: 16px;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+      }
+      p.note {
+        max-width: 86ch;
+      }
+      footer {
+        margin-top: 24px;
+      }
+      section {
+        scroll-margin-top: 16px;
+      }
+      @media (max-width: 470px) {
+        details figure {
+          padding: 8px;
+        }
+        header a {
+          padding-block: 5px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to visual evidence</a>
+    <header>
+      <h1>ONYX Studio · Phase 03.2</h1>
+      <p>
+        The final release gallery covers saving, reopening and managing designs. The comparisons
+        below also preserve the first Phase 03.2 design review.
+      </p>
+      <nav aria-label="Evidence sections">
+        <a href="saved-release/index.html">Final Saved Designs gallery</a>
+        <a href="mobile-add.webp">Mobile Add comparison</a>
+        <a href="home-scrollbar-release.webp">Home scrollbar comparison</a>
+        <a href="#compare">First design review</a><a href="#projects">Project flows</a
+        ><a href="#sizes">Viewport matrix</a>
+      </nav>
+    </header>
+    <main id="main">
+      <section id="compare">
+        <h2>Before and after</h2>
+        <p class="note">
+          The published comparison comes from feature commit <code>76540b9</code>. The candidate
+          uses the sample project included with this review. Mobile sheets can scroll independently
+          of the garment.
+        </p>
+        <details open>
+          <summary>Saved library on an Arabic phone</summary>
+          <figure>
+            <a href="gallery/saved-phone.webp"
+              ><img
+                loading="lazy"
+                src="gallery/saved-phone.webp"
+                alt="Two 390 by 844 Arabic Studio screens. The published Saved placeholder sits beside a candidate gallery card with front and back garment thumbnails and a long Arabic name."
+            /></a>
+            <figcaption>
+              Arabic · dark · 390 × 844. Opening the named card restores its editable artwork.
+            </figcaption>
+          </figure>
+        </details>
+        <details>
+          <summary>Saved library on an English desktop</summary>
+          <figure>
+            <a href="gallery/saved-desktop.webp"
+              ><img
+                loading="lazy"
+                src="gallery/saved-desktop.webp"
+                alt="Two English desktop screens compare the published Saved tab with the candidate’s garment thumbnails and saved design."
+            /></a>
+            <figcaption>
+              English · light · 1366 × 768. Both views use the left design-library panel.
+            </figcaption>
+          </figure>
+        </details>
+        <details>
+          <summary>Hoodie-relative mirror</summary>
+          <figure>
+            <a href="gallery/sleeves.webp"
+              ><img
+                loading="lazy"
+                src="gallery/sleeves.webp"
+                alt="A source graphic on one sleeve and a second view with a reflected copy on the opposite sleeve."
+            /></a>
+            <figcaption>
+              The actual left and right sleeve landmarks establish the reflection axis.
+            </figcaption>
+          </figure>
+        </details>
+        <details>
+          <summary>Mobile command menu and Hand</summary>
+          <figure>
+            <a href="command-menu-and-hand.webp"
+              ><img
+                loading="lazy"
+                src="command-menu-and-hand.webp"
+                alt="The three checked menu rows have separate backgrounds and an inline marker in English and Arabic. The selected Hand icon stays centered inside its touch target."
+            /></a>
+            <figcaption>
+              The selected control retains its full touch area. Direct tests of native Chrome page
+              zoom at 100%, 125% and 150% kept the icon within 0.02 CSS pixels of the control center
+              in both docked and fullscreen modes.
+            </figcaption>
+          </figure>
+        </details>
+        <details>
+          <summary>Home scrollbar</summary>
+          <figure>
+            <a href="home-scrollbar.webp"
+              ><img
+                loading="lazy"
+                src="home-scrollbar.webp"
+                alt="Before and after pixel captures of the Home viewport edge while idle and scrolling."
+            /></a>
+            <figcaption>
+              The refined native thumb paints four pixels inside the existing ten-pixel gutter in
+              this Chromium configuration.
+            </figcaption>
+          </figure>
+        </details>
+        <details>
+          <summary>Theme changes and contrast</summary>
+          <p>
+            The panel heading, tool headers, secondary text, empty layers, footer copy and Continue
+            control were sampled during both theme switches with native sRGB color conversion. The
+            old foreground and panel colors briefly converged. The candidate applies the paired text
+            and surface colors in the same paint. Heading contrast measured 9.61 in dark mode and
+            9.67 in light mode. Across the six roles, the measured minimum was 4.91 against the
+            conservative backdrop.
+          </p>
+        </details>
+      </section>
+      <section id="projects">
+        <h2>Project flows</h2>
+        <p>
+          Open Saved, use Import to load the sample, then use Save on this device to give it a local
+          name. Export writes the active editable design to a downloadable ONYX file.
+        </p>
+        <p>
+          <a href="atelier-032.ox" download>Download the example .ox</a> ·
+          <a href="sample-inventory.json">Read its archive inventory</a>
+        </p>
+        <details>
+          <summary>Import and export on a phone</summary>
+          <figure>
+            <a href="gallery/portable.webp"
+              ><img
+                loading="lazy"
+                src="gallery/portable.webp"
+                alt="Arabic touch UI after a portable design imports and after a new export completes."
+            /></a>
+            <figcaption>
+              Arabic · 390 × 844. The import installs a fresh editable design. The export triggers a
+              native file download.
+            </figcaption>
+          </figure>
+        </details>
+        <details>
+          <summary>Name validation and a reduced editing viewport</summary>
+          <figure>
+            <a href="gallery/save-feedback.webp"
+              ><img
+                loading="lazy"
+                src="gallery/save-feedback.webp"
+                alt="An empty name shows an Arabic error. A short viewport retains the active Arabic text field and save actions."
+            /></a>
+            <figcaption>
+              The focused viewport was resized to approximate an on-screen keyboard in Windows
+              Chromium touch emulation.
+            </figcaption>
+          </figure>
+        </details>
+        <details>
+          <summary>Unavailable thumbnail</summary>
+          <figure>
+            <a href="missing-thumbnail.webp"
+              ><img
+                loading="lazy"
+                src="missing-thumbnail.webp"
+                alt="A readable Saved card uses two labeled side silhouettes in place of missing thumbnail images."
+            /></a>
+            <figcaption>
+              Original editable content remains available when a derived thumbnail is missing.
+            </figcaption>
+          </figure>
+        </details>
+        <details>
+          <summary>Text formatting and upload preview</summary>
+          <div class="pair">
+            <figure>
+              <a href="gallery/text-before.webp"
+                ><img
+                  loading="lazy"
+                  src="gallery/text-before.webp"
+                  alt="The published English composer contains a text field, color and presets before placing the draft."
+              /></a>
+              <figcaption>Published text composer on desktop.</figcaption>
+            </figure>
+            <figure>
+              <a href="gallery/placed-text-effects.webp"
+                ><img
+                  loading="lazy"
+                  src="gallery/placed-text-effects.webp"
+                  alt="The Arabic inspector is open to the selected text?s paint and effects."
+              /></a>
+              <figcaption>Ink and Effects expand on first selection.</figcaption>
+            </figure>
+            <figure>
+              <a href="gallery/text-format.webp"
+                ><img
+                  loading="lazy"
+                  src="gallery/text-format.webp"
+                  alt="Formatted Arabic text before placing it on the garment."
+              /></a>
+              <figcaption>Text formatting in the composer.</figcaption>
+            </figure>
+            <figure>
+              <a href="gallery/upload-after.webp"
+                ><img
+                  loading="lazy"
+                  src="gallery/upload-after.webp"
+                  alt="A validated upload is open in the preview with an explicit Add control."
+              /></a>
+              <figcaption>Preview after a validated upload.</figcaption>
+            </figure>
+            <figure>
+              <a href="gallery/text-keyboard.webp"
+                ><img
+                  loading="lazy"
+                  src="gallery/text-keyboard.webp"
+                  alt="The text composer and insertion point remain visible in a short touch viewport."
+              /></a>
+              <figcaption>The emulated composer with the input focused.</figcaption>
+            </figure>
+          </div>
+        </details>
+      </section>
+      <section id="sizes">
+        <h2>Viewport matrix</h2>
+        <p class="note">
+          All ten sizes were checked in English and Arabic with both palettes. Each size below shows
+          a gallery in two combinations and a naming dialog in the other two. Titles use real
+          mixed-script or Arabic text. The 320- and 375-pixel phones and short landscape gallery use
+          the fullscreen Saved sheet so the complete card is visible. The naming dialogs open above
+          the docked workspace.
+        </p>
+        <details>
+          <summary>320 × 568</summary>
+          <figure>
+            <a href="gallery/size-320-568.webp"
+              ><img
+                loading="lazy"
+                src="gallery/size-320-568.webp"
+                alt="Four 320 × 568 Studio captures. Top row shows the English dark and Arabic light Saved galleries. Bottom row shows the English light and Arabic dark naming dialogs."
+            /></a>
+            <figcaption>
+              Windows · Chromium · 320 × 568 CSS pixels · touch emulation · 1× DPR.
+            </figcaption>
+          </figure>
+        </details>
+        <details>
+          <summary>375 × 667</summary>
+          <figure>
+            <a href="gallery/size-375-667.webp"
+              ><img
+                loading="lazy"
+                src="gallery/size-375-667.webp"
+                alt="Four 375 × 667 Studio captures. Top row shows the English dark and Arabic light Saved galleries. Bottom row shows the English light and Arabic dark naming dialogs."
+            /></a>
+            <figcaption>
+              Windows · Chromium · 375 × 667 CSS pixels · touch emulation · 1× DPR.
+            </figcaption>
+          </figure>
+        </details>
+        <details>
+          <summary>390 × 844</summary>
+          <figure>
+            <a href="gallery/size-390-844.webp"
+              ><img
+                loading="lazy"
+                src="gallery/size-390-844.webp"
+                alt="Four 390 × 844 Studio captures. Top row shows the English dark and Arabic light Saved galleries. Bottom row shows the English light and Arabic dark naming dialogs."
+            /></a>
+            <figcaption>
+              Windows · Chromium · 390 × 844 CSS pixels · touch emulation · 1× DPR.
+            </figcaption>
+          </figure>
+        </details>
+        <details>
+          <summary>430 × 932</summary>
+          <figure>
+            <a href="gallery/size-430-932.webp"
+              ><img
+                loading="lazy"
+                src="gallery/size-430-932.webp"
+                alt="Four 430 × 932 Studio captures. Top row shows the English dark and Arabic light Saved galleries. Bottom row shows the English light and Arabic dark naming dialogs."
+            /></a>
+            <figcaption>
+              Windows · Chromium · 430 × 932 CSS pixels · touch emulation · 1× DPR.
+            </figcaption>
+          </figure>
+        </details>
+        <details>
+          <summary>740 × 360 · short landscape</summary>
+          <figure>
+            <a href="gallery/size-740-360.webp"
+              ><img
+                loading="lazy"
+                src="gallery/size-740-360.webp"
+                alt="Four 740 × 360 Studio captures. Top row shows the English dark and Arabic light Saved galleries. Bottom row shows the English light and Arabic dark naming dialogs."
+            /></a>
+            <figcaption>
+              Windows · Chromium · 740 × 360 CSS pixels · touch emulation · 1× DPR.
+            </figcaption>
+          </figure>
+        </details>
+        <details>
+          <summary>768 × 1024</summary>
+          <figure>
+            <a href="gallery/size-768-1024.webp"
+              ><img
+                loading="lazy"
+                src="gallery/size-768-1024.webp"
+                alt="Four 768 × 1024 Studio captures. Top row shows the English dark and Arabic light Saved galleries. Bottom row shows the English light and Arabic dark naming dialogs."
+            /></a>
+            <figcaption>
+              Windows · Chromium · 768 × 1024 CSS pixels · touch emulation · 1× DPR.
+            </figcaption>
+          </figure>
+        </details>
+        <details>
+          <summary>1024 × 640</summary>
+          <figure>
+            <a href="gallery/size-1024-640.webp"
+              ><img
+                loading="lazy"
+                src="gallery/size-1024-640.webp"
+                alt="Four 1024 × 640 Studio captures. Top row shows the English dark and Arabic light Saved galleries. Bottom row shows the English light and Arabic dark naming dialogs."
+            /></a>
+            <figcaption>
+              Windows · Chromium · 1024 × 640 CSS pixels · touch emulation · 1× DPR.
+            </figcaption>
+          </figure>
+        </details>
+        <details>
+          <summary>1366 × 768</summary>
+          <figure>
+            <a href="gallery/size-1366-768.webp"
+              ><img
+                loading="lazy"
+                src="gallery/size-1366-768.webp"
+                alt="Four 1366 × 768 Studio captures. Top row shows the English dark and Arabic light Saved galleries. Bottom row shows the English light and Arabic dark naming dialogs."
+            /></a>
+            <figcaption>
+              Windows · Chromium · 1366 × 768 CSS pixels · touch emulation · 1× DPR.
+            </figcaption>
+          </figure>
+        </details>
+        <details>
+          <summary>1440 × 900</summary>
+          <figure>
+            <a href="gallery/size-1440-900.webp"
+              ><img
+                loading="lazy"
+                src="gallery/size-1440-900.webp"
+                alt="Four 1440 × 900 Studio captures. Top row shows the English dark and Arabic light Saved galleries. Bottom row shows the English light and Arabic dark naming dialogs."
+            /></a>
+            <figcaption>
+              Windows · Chromium · 1440 × 900 CSS pixels · touch emulation · 1× DPR.
+            </figcaption>
+          </figure>
+        </details>
+        <details>
+          <summary>1920 × 1080</summary>
+          <figure>
+            <a href="gallery/size-1920-1080.webp"
+              ><img
+                loading="lazy"
+                src="gallery/size-1920-1080.webp"
+                alt="Four 1920 × 1080 Studio captures. Top row shows the English dark and Arabic light Saved galleries. Bottom row shows the English light and Arabic dark naming dialogs."
+            /></a>
+            <figcaption>
+              Windows · Chromium · 1920 × 1080 CSS pixels · touch emulation · 1× DPR.
+            </figcaption>
+          </figure>
+        </details>
+      </section>
+      <footer><a href="#main">Return to visual evidence</a></footer>
+    </main>
+  </body>
+</html>

@@ -2,11 +2,11 @@ import Image from "next/image";
 import { useState } from "react";
 import type { CatalogArtwork, LocalizedStudioProps } from "../types";
 import type { Editor } from "../editor/use-editor";
+import type { PlaceDraft, VectorInspection } from "./placement-draft";
 import type { UploadedAsset } from "../editor/upload-repository";
 import { shapeCatalog, stickerDefinition } from "../editor/vector-catalog";
 import { VectorPreview } from "../editor/vector-preview";
-import type { VectorInspection } from "./vector-library";
-import { SideTarget } from "../editor/editor-controls";
+import { DraftPlacement, usePartDraft } from "./garment-part-control";
 import { ImagePreview, type PreviewImage } from "./image-preview";
 import { StudioIcon } from "./studio-icon";
 import "./placement-inspector.css";
@@ -86,10 +86,11 @@ export function PlacementInspector({
   editor,
   copy,
   locale,
-  onPlaced,
-}: LocalizedStudioProps & { item: Item; editor: Editor; onPlaced: () => void }) {
+  onPlace,
+}: LocalizedStudioProps & { item: Item; editor: Editor; compact: boolean; onPlace: PlaceDraft }) {
   const [preview, setPreview] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const placement = usePartDraft(editor);
+
   const asset = describe(item, { copy, locale });
   const image: PreviewImage =
     item.kind === "artwork"
@@ -101,23 +102,12 @@ export function PlacementInspector({
         }
       : asset;
   const side = editor.state.activeSide;
-  function add() {
-    switch (item.kind) {
-      case "artwork":
-        editor.controller.add(side, item.artwork.id);
-        break;
-      case "upload":
-        editor.controller.addUpload(side, item.upload.record.id);
-        break;
-      case "shape":
-        editor.controller.addShape(side, item.type, item);
-        break;
-      case "sticker":
-        editor.controller.addSticker(side, item.id, item.colors);
-        break;
-    }
-    onPlaced();
-  }
+  const draft =
+    item.kind === "artwork"
+      ? ({ kind: item.kind, id: item.artwork.id } as const)
+      : item.kind === "upload"
+        ? ({ kind: item.kind, id: item.upload.record.id } as const)
+        : item;
   return (
     <div className="ds-artwork-detail ds-placement" data-inspection-kind={item.kind}>
       <div className="ds-artwork-summary ds-placement-title">
@@ -152,16 +142,11 @@ export function PlacementInspector({
         </span>
       </button>
       <div className="ds-placement-actions">
+        <DraftPlacement editor={editor} copy={copy} locale={locale} placement={placement} />
         <button
           type="button"
           className="ds-add-reference"
-          onClick={() => {
-            try {
-              add();
-            } catch {
-              setFailed(true);
-            }
-          }}
+          onClick={(event) => onPlace({ ...draft, garmentPart: placement.value }, side, event)}
         >
           <StudioIcon name="plus" />
           {copy.properties.add}
@@ -169,9 +154,7 @@ export function PlacementInspector({
             {copy.workspace[side]}
           </span>
         </button>
-        <SideTarget editor={editor} copy={copy} locale={locale} label={copy.editor.placementSide} />
       </div>
-      {failed && <p role="alert">{copy.editor.invalid}</p>}
       {asset.unit !== "viewBox" && (
         <dl>
           <div>
@@ -222,7 +205,14 @@ export function PlacementInspector({
           locale={locale}
           side={side}
           onClose={() => setPreview(false)}
-          onAdd={add}
+          editor={editor}
+          part={placement.value}
+          onAdd={(target, garmentPart, edit) =>
+            onPlace(
+              draft.kind === "upload" ? { ...draft, garmentPart, edit } : { ...draft, garmentPart },
+              target,
+            )
+          }
         />
       )}
     </div>

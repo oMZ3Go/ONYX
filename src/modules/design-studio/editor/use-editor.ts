@@ -1,43 +1,35 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import type { StudioCatalog } from "../types";
-import { createProject } from "../state";
-import { migrateProject } from "./migration";
+import { createEditorProject } from "./migration";
 import { EditorController } from "./controller";
+import { projectId } from "./document";
+import { installResources } from "../projects/active-resources";
+import { sessionOf } from "../projects/project-session";
 
-// Browser memory only: survives locale navigation; reload intentionally starts a new project.
+// Ordinary locale and page navigation retain the active editing session.
 let session: EditorController | undefined;
 let releaseSessionListeners: (() => void) | undefined;
 function observeSession(controller: EditorController) {
   const { uploads } = controller;
-  const warn = (event: BeforeUnloadEvent) => {
-    event.preventDefault();
-    event.returnValue = "";
-  };
-  const watch = () => {
-    if (uploads.hasAssets) window.addEventListener("beforeunload", warn);
-    else window.removeEventListener("beforeunload", warn);
-  };
-  const unsubscribe = uploads.subscribe(watch);
   const end = (event: PageTransitionEvent) => {
     if (!event.persisted) {
       releaseSessionListeners?.();
       releaseSessionListeners = undefined;
       uploads.dispose();
+      installResources(new Map());
       session = undefined;
     }
   };
   window.addEventListener("pagehide", end);
-  watch();
   return () => {
-    unsubscribe();
+    sessionOf(controller).protectOnUnload(false);
     window.removeEventListener("pagehide", end);
-    window.removeEventListener("beforeunload", warn);
   };
 }
 export function useEditor(catalog: StudioCatalog, productId: string, variantId: string) {
-  const [controller] = useState(() => {
+  const [controller, setController] = useState(() => {
     if (
       typeof window !== "undefined" &&
       session?.getSnapshot().project.catalogRevision === catalog.revision &&
@@ -45,8 +37,8 @@ export function useEditor(catalog: StudioCatalog, productId: string, variantId: 
     )
       return session;
     const created = new EditorController(
-      migrateProject(createProject(catalog.revision, productId, variantId), catalog, {
-        id: "studio-session",
+      createEditorProject(catalog, productId, variantId, {
+        id: projectId(),
         now: new Date().toISOString(),
       }),
       catalog,
@@ -72,6 +64,7 @@ export function useEditor(catalog: StudioCatalog, productId: string, variantId: 
     let nudging: number | undefined;
     const key = (event: KeyboardEvent) => {
       if (
+        document.querySelector(".ds-page[data-review=true]") ||
         controller.getSnapshot().editingText ||
         (event.target instanceof Element && event.target.closest("dialog[open]")) ||
         event.isComposing ||
@@ -155,6 +148,14 @@ export function useEditor(catalog: StudioCatalog, productId: string, variantId: 
       document.removeEventListener("visibilitychange", hidden);
     };
   }, [controller]);
-  return { controller, state, catalog };
+  const install = useCallback((next: EditorController, resources: ReadonlyMap<string, Blob>) => {
+    releaseSessionListeners?.();
+    releaseSessionListeners = undefined;
+    session?.uploads.dispose();
+    installResources(resources);
+    session = next;
+    setController(next);
+  }, []);
+  return { controller, state, catalog, install };
 }
-export type Editor = ReturnType<typeof useEditor>;
+export type Editor = Omit<ReturnType<typeof useEditor>, "install">;

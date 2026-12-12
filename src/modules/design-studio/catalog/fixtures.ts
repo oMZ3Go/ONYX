@@ -16,6 +16,12 @@ export const fixtureStudioCatalog: StudioCatalog = {
           swatch: "#17191b",
           active: true,
           availability: "preview",
+          // Preview choices only. No supplier inventory or measurements are implied.
+          sizes: ["S", "M", "L", "XL", "XXL"].map((id) => ({
+            id,
+            label: { en: id, ar: id },
+            available: true,
+          })),
           mockups: { front: workspaceAssets.front, back: workspaceAssets.back },
           price: null,
           printSpecification: null,

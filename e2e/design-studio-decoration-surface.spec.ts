@@ -6,7 +6,7 @@ import en from "../messages/en.json";
 const copy = en.designStudio;
 const evidence = ".cache/phase-03/decoration-surface";
 const screenshotStyle =
-  ".ds-selection-box,.ds-context-toolbar,.ds-selected-wrap,.ds-object-hit:focus-visible {visibility:hidden!important}";
+  ".ds-selection-box,.ds-selection-recovery,.ds-context-toolbar,.ds-selected-wrap,.ds-object-hit:focus-visible {visibility:hidden!important}";
 const surface = (p: Page, side: string) =>
   p.locator('.ds-garments [data-editor-side="' + side + '"]');
 const spin = async (p: Page, name: string, value: number) => {
@@ -86,7 +86,11 @@ async function frames(p: Page, side: string, key: string) {
   ).toEqual(geometry);
   await expect(p.locator(".ds-page")).toHaveAttribute("data-document-revision", changes!);
   await expect(p.locator(".ds-page")).toHaveAttribute("data-undo-count", undo!);
-  const photo = await sharp("public/images/design-studio/hoodies/hoodie-black-" + side + ".png")
+  const original = await sharp(
+    "public/images/design-studio/hoodies/vector/ONYX-Hoodie-" +
+      (side === "front" ? "Front" : "Back") +
+      ".svg",
+  )
     .extractChannel("alpha")
     .raw()
     .toBuffer();
@@ -113,7 +117,7 @@ async function frames(p: Page, side: string, key: string) {
         Math.max(...[0, 1, 2].map((c) => Math.abs(a[i + c]! - b[i + c]!)));
       if (delta(off.data, base.data) < 28) continue;
       const neighbors = [-8, 0, 8].flatMap((v) =>
-        [-8, 0, 8].map((u) => photo[(dy + v) * 1774 + dx + u]!),
+        [-8, 0, 8].map((u) => original[(dy + v) * 1774 + dx + u]!),
       );
       // Independent physical landmarks in the source image. Leave the curved collar boundary
       // out of the interior sample; its antialiasing is checked in native-mask unit tests.
@@ -167,7 +171,7 @@ for (const dpr of [1, 2, 3])
         mimeType: "image/" + format,
         buffer: await pattern(format),
       });
-      await page.locator(".ds-upload-card .ds-upload-add").click();
+      await page.locator(".ds-image-preview:modal .ds-preview-add").click();
       await spin(page, copy.editor.width, 640);
       await page.getByRole("button", { name: copy.elementPanel.proportional, exact: true }).click();
       await spin(page, copy.editor.height, 445);
@@ -444,8 +448,7 @@ it("shaped text, its outline and its shadow keep their registered pixels on the 
   await spin(page, copy.editor.centerX, 887);
   await spin(page, copy.editor.centerY, 170);
   await page.getByRole("button", { name: copy.workspace.zoomIn, exact: true }).click();
-  // Zoom swaps the responsive garment preview for its decoded original. Keep
-  // the same photographed backdrop in all four frames of this pixel comparison.
+  // Wait for the registered original before sampling each backdrop.
   const originalHood = page.locator(
     '.ds-garments [data-side="front"] img[data-resolution="original"]',
   );
@@ -492,7 +495,8 @@ it("shaped text, its outline and its shadow keep their registered pixels on the 
         .toBuffer(),
     ),
   );
-  // Fit a rigid tangent frame from independent native alpha measurements.
+  // V4 was registered to these original photo alpha edges. Its chart transforms
+  // carry across to the vector cut, independently checked against all 12 contacts.
   // The previous scanline test kept Y constant even when the paired flank
   // slopes differed, which described a shear instead of the current registration.
   const seam = (mask: Buffer, y: number, sign: number) => {

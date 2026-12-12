@@ -7,6 +7,7 @@ import {
   type Transform,
 } from "./document";
 import { projectContinuousEdges, projectRigidEdges } from "./rigid-edge-profile";
+import { hasPartOnSide, vectorRegistration } from "./garment-parts";
 import {
   projectEdges,
   sourceSurfaceArea,
@@ -38,7 +39,8 @@ export function hasSeamRegistration(p: EditorProject) {
         space.width === 1774 &&
         space.height === 887 &&
         space.mockup.id === "onyx-hoodie:hoodie-black:" + side &&
-        space.mockup.revision === p.catalogRevision
+        space.mockup.revision ===
+          (p.garment.registration === vectorRegistration ? vectorRegistration : p.catalogRevision)
       );
     })
   );
@@ -77,7 +79,7 @@ const corners = [
   [0.5, 0.5],
   [-0.5, 0.5],
 ] as const;
-function objectCorners(transform: Transform) {
+export function objectCorners(transform: Transform) {
   const matrix = objectToDocument(transform);
   return corners.map(([x, y]) => apply(matrix, { x, y }));
 }
@@ -103,14 +105,17 @@ export function artworkFragments(
   side: Side,
 ): SeamFragment[] {
   if (!object.visible || object.seamWrap?.sourceSide !== side) return [];
+  if (object.garmentPart && !hasPartOnSide(object.garmentPart, otherSide(side))) return [];
   const around = objectCorners(transform);
   if (object.seamWrap.mapping !== "black-hoodie-body-v1") {
-    const project = {
-      [currentWrapMapping]: projectContinuousEdges,
-      "black-hoodie-edges-v3": projectRigidEdges,
-      "black-hoodie-edges-v2": projectEdges,
-    }[object.seamWrap.mapping];
-    return [...project(side, around)].map(([sourceEdge, patches]) => ({
+    const groups =
+      object.seamWrap.mapping === currentWrapMapping
+        ? projectContinuousEdges(side, around, object.garmentPart)
+        : (object.seamWrap.mapping === "black-hoodie-edges-v3" ? projectRigidEdges : projectEdges)(
+            side,
+            around,
+          );
+    return [...groups].map(([sourceEdge, patches]) => ({
       object,
       transform,
       sourceSide: side,

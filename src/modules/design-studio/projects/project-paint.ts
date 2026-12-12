@@ -1,0 +1,274 @@
+import { vectorRegistration } from "../editor/garment-parts";
+import { garmentPartClip } from "../editor/vector-hoodie";
+import { cottonMaterial, garmentMaterialSrc } from "../editor/garment-material";
+import type { DesignObject } from "../editor/document";
+import { resolveCatalogSource } from "../editor/catalog-assets";
+import { registeredClip, sourceRemainderClip } from "../editor/seam-clips";
+import { hasSeamRegistration, seamScene } from "../editor/seam-mapping";
+import { loadTextFont, verifiedTextFont } from "../editor/text-fonts";
+import { layoutText, drawText } from "../editor/text-layout";
+import { textSettings } from "../editor/text-model";
+import { vectorDrawing } from "../editor/vector-paths";
+import { drawVector } from "../editor/vector-render";
+import { drawEditedImage } from "../editor/image-render";
+import type { Side } from "../types";
+import { getProjectResource } from "./project-resources";
+import type { ProjectContent } from "./project-types";
+import cottonResources from "./cotton-resources.json";
+
+type Context = CanvasRenderingContext2D;
+type Painter = (ctx: Context) => void;
+const maximumDecodedPixels = 12_000_000;
+export const registeredWidth = 1774,
+  registeredHeight = 887;
+
+// Only the six immutable, installed cotton faces can enter this cache. Shared
+// thumbnails occupy at most 6 × 384 × 192 × 4 bytes, no project artwork or blobs.
+const installedThumbs = new Map<string, Promise<ImageBitmap>>();
+function cottonThumbnail(content: ProjectContent, path: string) {
+  const cached = installedThumbs.get(path);
+  if (cached) return cached;
+  const pending = getProjectResource(content, path)
+    .then(async (file) => {
+      const source = await createImageBitmap(file);
+      const canvas = document.createElement("canvas");
+      try {
+        if (source.width !== registeredWidth || source.height !== registeredHeight)
+          throw new Error("Unregistered cotton image");
+        canvas.width = 384;
+        canvas.height = 192;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) throw new Error("Canvas rendering unavailable");
+        // Use the same image smoothing and scale as the registered thumbnail painter.
+        ctx.scale(canvas.width / registeredWidth, canvas.height / registeredHeight);
+        ctx.drawImage(source, 0, 0, registeredWidth, registeredHeight);
+        return await createImageBitmap(canvas);
+      } finally {
+        source.close();
+        canvas.width = canvas.height = 0;
+      }
+    })
+    .catch((error: unknown) => {
+      installedThumbs.delete(path);
+      throw error;
+    });
+  installedThumbs.set(path, pending);
+  return pending;
+}
+
+/** One export owns its decoded images. Eviction and disposal release native bitmap memory. */
+export class ProjectPaint {
+  private decoded = new Map<string, ImageBitmap>();
+  private pixels = 0;
+  constructor(
+    private readonly content: ProjectContent,
+    private readonly signal?: AbortSignal,
+  ) {
+    if (!hasSeamRegistration(content.project)) throw new Error("Unsupported hoodie registration");
+  }
+  dispose() {
+    for (const image of this.decoded.values()) image.close();
+    this.decoded.clear();
+    this.pixels = 0;
+  }
+  private async bitmap(key: string, width: number, height: number, read: () => Promise<Blob>) {
+    this.signal?.throwIfAborted();
+    const cached = this.decoded.get(key);
+    if (cached) {
+      this.decoded.delete(key);
+      this.decoded.set(key, cached);
+      return cached;
+    }
+    const count = width * height;
+    if (count > maximumDecodedPixels) throw new Error("Original exceeds image budget");
+    while (this.decoded.size && this.pixels + count > maximumDecodedPixels) {
+      const [oldKey, old] = this.decoded.entries().next().value!;
+      this.pixels -= old.width * old.height;
+      this.decoded.delete(oldKey);
+      old.close();
+    }
+    const file = await read();
+    let image: ImageBitmap;
+    if (file.type === "image/svg+xml") {
+      const url = URL.createObjectURL(file);
+      try {
+        const source = new Image();
+        source.src = url;
+        await source.decode();
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        try {
+          const ctx = canvas.getContext("2d");
+          if (
+            !ctx ||
+            source.naturalWidth !== registeredWidth ||
+            source.naturalHeight !== registeredHeight
+          )
+            throw new Error("Invalid garment image");
+          ctx.drawImage(source, 0, 0, width, height);
+          image = await createImageBitmap(canvas);
+        } finally {
+          canvas.width = canvas.height = 0;
+        }
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    } else image = await createImageBitmap(file, { imageOrientation: "from-image" });
+    if (image.width !== width || image.height !== height || this.signal?.aborted) {
+      image.close();
+      this.signal?.throwIfAborted();
+      throw new Error("Original image dimensions do not match the document");
+    }
+    this.decoded.set(key, image);
+    this.pixels += count;
+    return image;
+  }
+  async garment(side: Side, mask: boolean, width = registeredWidth, height = registeredHeight) {
+    if (this.content.project.garment.registration === vectorRegistration && !mask) {
+      const { garment } = this.content.project;
+      const path = garmentMaterialSrc(side, garment);
+      if (
+        width === 384 &&
+        height === 192 &&
+        !this.content.resources.size &&
+        Object.hasOwn(cottonResources, path)
+      ) {
+        this.signal?.throwIfAborted();
+        // A cancelled save must not abort another snapshot waiting on the same dye.
+        const preview = await cottonThumbnail(this.content, path);
+        this.signal?.throwIfAborted();
+        return preview;
+      }
+      if (garment.material === cottonMaterial)
+        return this.bitmap(path, registeredWidth, registeredHeight, () =>
+          getProjectResource(this.content, path, this.signal),
+        );
+      return this.bitmap(path + "@" + width + "x" + height, width, height, () =>
+        getProjectResource(this.content, path, this.signal),
+      );
+    }
+    const path =
+      "/images/design-studio/hoodies/" +
+      (mask ? "surfaces/" : "") +
+      "hoodie-black-" +
+      side +
+      ".png";
+    return this.bitmap(path, registeredWidth, registeredHeight, () =>
+      getProjectResource(this.content, path, this.signal),
+    );
+  }
+  private async localPainter(object: DesignObject): Promise<Painter> {
+    const t = object.transform;
+    if (object.kind === "text") {
+      if (!verifiedTextFont(this.content.project, object.fontId))
+        throw new Error("Unresolved document font");
+      await loadTextFont(object.fontId, object.style, object.text, this.content.resources);
+      const settings = textSettings(object),
+        layout = layoutText(settings);
+      const scale = Math.min(t.width / layout.width, t.height / layout.height);
+      return (ctx) => {
+        ctx.scale(scale, scale);
+        ctx.translate(-layout.width / 2, -t.height / (2 * scale));
+        drawText(ctx, settings, layout);
+      };
+    }
+    if (object.kind === "shape" || object.kind === "sticker") {
+      const drawing = vectorDrawing(object),
+        key = JSON.stringify(["vector", drawing]);
+      return (ctx) => {
+        ctx.translate(-t.width / 2, -t.height / 2);
+        drawVector(ctx, drawing, key, t.width, t.height);
+      };
+    }
+    const asset = this.content.project.assets[object.assetId];
+    if (!asset?.pixels) throw new Error("Missing image record");
+    const image = await this.bitmap(asset.id, asset.pixels.width, asset.pixels.height, async () => {
+      if (asset.source.kind === "catalog")
+        return getProjectResource(this.content, resolveCatalogSource(asset), this.signal);
+      const original = this.content.originals.get(asset.id);
+      if (!original || original.blob.size !== asset.byteLength)
+        throw new Error("Missing uploaded original");
+      return original.blob;
+    });
+    if (object.kind === "image" && object.imageEdit) {
+      const draft = { crop: object.crop, imageEdit: object.imageEdit };
+      return (ctx) => {
+        ctx.translate(-t.width / 2, -t.height / 2);
+        drawEditedImage(ctx, image, draft, t.width, t.height);
+      };
+    }
+    const crop =
+      object.kind === "image"
+        ? object.crop
+        : { x: 0, y: 0, width: image.width, height: image.height };
+    return (ctx) =>
+      ctx.drawImage(
+        image,
+        crop.x,
+        crop.y,
+        crop.width,
+        crop.height,
+        -t.width / 2,
+        -t.height / 2,
+        t.width,
+        t.height,
+      );
+  }
+  async painter(object: DesignObject): Promise<Painter> {
+    this.signal?.throwIfAborted();
+    const paint = await this.localPainter(object),
+      t = object.transform;
+    this.signal?.throwIfAborted();
+    return (ctx) => {
+      ctx.save();
+      ctx.translate(t.centerX, t.centerY);
+      ctx.rotate((t.rotationDeg * Math.PI) / 180);
+      ctx.scale(t.flipX ? -1 : 1, t.flipY ? -1 : 1);
+      ctx.globalAlpha = object.opacity;
+      paint(ctx);
+      ctx.restore();
+    };
+  }
+  /** Same bottom-to-top policy as the editable surface: transferred paint, then native layers. */
+  async side(ctx: Context, side: Side, only?: string) {
+    const project = this.content.project,
+      doc = project.sides[side];
+    const vector = project.garment.registration === vectorRegistration;
+    ctx.save();
+    if (vector) ctx.clip(garmentPartClip(side));
+    const { incoming, outgoing } = seamScene(project, side);
+    for (const part of incoming) {
+      if (only && part.object.id !== only) continue;
+      const draw = await this.painter(part.object);
+      for (const patch of part.patches) {
+        ctx.save();
+        if (part.object.garmentPart) ctx.clip(garmentPartClip(side, part.object.garmentPart));
+        ctx.clip(registeredClip(ctx, patch));
+        ctx.translate(patch.x, patch.y);
+        if (patch.rotation) ctx.rotate((patch.rotation * Math.PI) / 180);
+        ctx.transform(1, patch.skewY, patch.skewX, 1, 0, 0);
+        draw(ctx);
+        ctx.restore();
+      }
+    }
+    for (const id of only ? [only] : doc.layerOrder) {
+      const object = doc.objectsById[id];
+      if (!object?.visible) continue;
+      const draw = await this.painter(object),
+        parts = outgoing.get(id);
+      ctx.save();
+      if (object.garmentPart) ctx.clip(garmentPartClip(side, object.garmentPart));
+      if (parts) ctx.clip(sourceRemainderClip(parts), "evenodd");
+      draw(ctx);
+      ctx.restore();
+    }
+    ctx.restore();
+    if (vector) return;
+    const mask = await this.garment(side, true);
+    ctx.save();
+    ctx.globalCompositeOperation = "destination-in";
+    ctx.drawImage(mask, 0, 0);
+    ctx.restore();
+  }
+}

@@ -2,6 +2,8 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { GarmentImage } from "./garment-image";
 import { useStudioGuides } from "../use-studio-guides";
 import { silhouetteOutline } from "../editor/edge-profile";
+import { vectorRegistration } from "../editor/garment-parts";
+import { garmentOutlinePath } from "../editor/vector-hoodie";
 import { hasSeamRegistration } from "../editor/seam-mapping";
 import { SurfaceBoundary } from "../editor/surface-boundary";
 import type { Editor } from "../editor/use-editor";
@@ -135,7 +137,11 @@ export function GarmentScene({
                   preserveAspectRatio="none"
                 >
                   <path
-                    d={silhouetteOutline(side)}
+                    d={
+                      editor.state.project.garment.registration === vectorRegistration
+                        ? garmentOutlinePath(side)
+                        : silhouetteOutline(side)
+                    }
                     fill="none"
                     stroke="currentColor"
                     strokeLinejoin="round"

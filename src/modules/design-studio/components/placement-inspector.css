@@ -1,9 +1,12 @@
 .ds-page .ds-placement {
   display: grid;
-  gap: 10px;
+  grid-template-columns: minmax(0, 1fr) 58px;
+  gap: 6px 8px;
   min-width: 0;
 }
 .ds-page .ds-placement-title {
+  grid-row: 1;
+  grid-column: 1;
   margin: 0;
 }
 .ds-placement-title small {
@@ -18,7 +21,9 @@
 .ds-placement-proof {
   position: relative;
   width: 100%;
-  height: clamp(75px, 14vh, 138px);
+  grid-row: 1;
+  grid-column: 2;
+  height: 58px;
   display: grid;
   place-items: center;
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
@@ -38,19 +43,19 @@
 }
 .ds-placement-proof > span {
   position: absolute;
-  inset-inline-end: 5px;
-  inset-block-end: 5px;
+  inset-inline-end: 1px;
+  inset-block-end: 1px;
   display: grid;
   place-items: center;
-  width: 30px;
-  height: 30px;
+  width: 18px;
+  height: 18px;
   border-radius: 6px;
   color: var(--ds-text);
   background: var(--ds-control);
 }
-.ds-placement-proof > span svg {
-  width: 17px;
-  height: 17px;
+.ds-page .ds-placement-proof > span svg {
+  width: 12px;
+  height: 12px;
 }
 .ds-placement-actions {
   display: grid;
@@ -63,30 +68,7 @@
   margin-inline-start: auto;
   font-size: var(--onyx-type-caption);
 }
-.ds-panel-dialog .ds-placement {
-  grid-template-columns: minmax(0, 1fr) 58px;
-  gap: 6px 8px;
-}
-.ds-panel-dialog .ds-placement-title {
-  grid-row: 1;
-  grid-column: 1;
-}
-.ds-panel-dialog .ds-placement-proof {
-  grid-row: 1;
-  grid-column: 2;
-  height: 58px;
-}
-.ds-panel-dialog .ds-placement-proof > span {
-  width: 18px;
-  height: 18px;
-  inset-inline-end: 1px;
-  inset-block-end: 1px;
-}
-.ds-panel-dialog .ds-placement-proof > span svg {
-  width: 12px;
-  height: 12px;
-}
-.ds-panel-dialog .ds-placement > :is(.ds-placement-actions, dl, p) {
+.ds-page .ds-placement > :is(.ds-placement-actions, dl, p) {
   grid-column: 1/-1;
 }
 .ds-page .ds-placement dl {

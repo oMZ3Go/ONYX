@@ -197,6 +197,11 @@
   cursor: grab;
   touch-action: none;
 }
+.ds-layer-part {
+  display: block;
+  color: var(--ds-muted);
+  font-weight: 400;
+}
 .ds-layer-grip svg {
   stroke-width: 2.8;
 }

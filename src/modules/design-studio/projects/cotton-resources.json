@@ -1,0 +1,26 @@
+{
+  "/images/design-studio/hoodies/cotton-v1/front-black.webp": {
+    "bytes": 185410,
+    "sha256": "c3a5f83da7904f54117735772e300a0e982b232a57c738b3b466e82fb14a756a"
+  },
+  "/images/design-studio/hoodies/cotton-v1/front-white.webp": {
+    "bytes": 308844,
+    "sha256": "b02e6a7032ef1467caf44e5c50688d84acf68f5e6b06fee5199f65b93635e061"
+  },
+  "/images/design-studio/hoodies/cotton-v1/front-blue.webp": {
+    "bytes": 531362,
+    "sha256": "feea0812efc8ba0b21a83a78a5a8e35f50dae95293521c2d538699cba7dfaced"
+  },
+  "/images/design-studio/hoodies/cotton-v1/back-black.webp": {
+    "bytes": 194898,
+    "sha256": "f3c60c7305a26e33a65830498be247080b767a2ceec031368dc2be5acb926f87"
+  },
+  "/images/design-studio/hoodies/cotton-v1/back-white.webp": {
+    "bytes": 312756,
+    "sha256": "589718bb7c1b3f188f92f4e831461a06a1b9f6226b2075ad9041bcb32bdaae0d"
+  },
+  "/images/design-studio/hoodies/cotton-v1/back-blue.webp": {
+    "bytes": 523168,
+    "sha256": "86d3d3975902ae1ee6d9ed82592a3889135c370060ee8497305505061b0af135"
+  }
+}

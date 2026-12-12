@@ -42,9 +42,10 @@ export default async function DesignStudioPage({ params }: Props) {
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
   setRequestLocale(locale);
-  const [messages, catalog] = await Promise.all([
+  const [messages, catalog, alternate] = await Promise.all([
     getDictionary(locale),
     studioCatalog.getCatalog(),
+    getDictionary(locale === "en" ? "ar" : "en"),
   ]);
   const product = catalog.products.find((item) => availableVariants(item).length > 0);
   if (!product)
@@ -58,9 +59,13 @@ export default async function DesignStudioPage({ params }: Props) {
   return (
     <ViewTransition enter={{ "studio-open": "onyx-studio-enter", default: "none" }} default="none">
       <StudioShell
-        key={locale}
-        locale={locale}
-        copy={messages.designStudio}
+        dictionaries={{
+          [locale]: { copy: messages.designStudio, skip: messages.common.skip },
+          [locale === "en" ? "ar" : "en"]: {
+            copy: alternate.designStudio,
+            skip: alternate.common.skip,
+          },
+        }}
         catalog={catalog}
         product={product}
         initialTheme={parseWorkspaceTheme((await cookies()).get(workspaceThemeKey)?.value)}

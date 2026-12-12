@@ -1,5 +1,6 @@
 import { selectMobileTab } from "./studio-controls";
 import { mkdir } from "node:fs/promises";
+import sharp from "sharp";
 import { test, expect, type Page } from "./browser-test";
 import { studioImagesReady } from "./studio-images";
 import { setStudioTheme } from "./studio-controls";
@@ -13,7 +14,13 @@ test.use({
 
 async function thinScrollbar(page: Page, selector: string) {
   const owner = page.locator(selector);
-  if (await page.locator("html[data-scroll-gutter=classic]").count()) {
+  if (
+    await owner.evaluate(
+      () =>
+        CSS.supports("selector(::-webkit-scrollbar)") &&
+        document.documentElement.dataset.scrollGutter === "classic",
+    )
+  ) {
     const parts = await owner.evaluate((el) => ({
       gutter: getComputedStyle(el, "::-webkit-scrollbar").width,
       target: getComputedStyle(el).getPropertyValue("--onyx-scroll-gutter"),
@@ -42,7 +49,7 @@ async function swipe(page: Page, selector: string, release: "at rest" | "fling")
   const box = (await page.locator(selector).boundingBox())!;
   const client = await page.context().newCDPSession(page);
   const x = box.x + box.width / 2;
-  const y = box.y + box.height - 12;
+  const y = Math.min(box.y + box.height, page.viewportSize()!.height) - 12;
   await client.send("Input.dispatchTouchEvent", {
     type: "touchStart",
     touchPoints: [{ x, y, id: 1 }],
@@ -76,7 +83,323 @@ const camera = (page: Page) =>
       el.getAttribute("data-pan-y"),
     ]);
 
+async function nativePhoneGesture(page: Page) {
+  await page.bringToFront();
+  // The input session and the page evaluation use separate protocol channels.
+  // Return a handle only after the listeners exist, before sending touchStart.
+  const observation = await page.evaluateHandle(() => ({
+    release: new Promise<{
+      atLift: number;
+      fingerDistance: number | null;
+      trusted: boolean;
+      nativeRoot: boolean;
+    }>((resolve) => {
+      let start: number | null = null;
+      let trusted = false;
+      document.addEventListener(
+        "touchstart",
+        (e) => {
+          trusted = e.isTrusted;
+          start = e.changedTouches[0]!.clientY;
+        },
+        { once: true, passive: true },
+      );
+      document.addEventListener(
+        "touchend",
+        (e) =>
+          resolve({
+            atLift: scrollY,
+            fingerDistance: start === null ? null : start - e.changedTouches[0]!.clientY,
+            trusted: trusted && e.isTrusted && !e.defaultPrevented,
+            nativeRoot: document.scrollingElement === document.documentElement,
+          }),
+        { once: true, passive: true },
+      );
+    }),
+  }));
+  const client = await page.context().newCDPSession(page);
+  try {
+    await client.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: [{ x: 194, y: 590, id: 1 }],
+    });
+    for (let step = 1; step <= 5; step++) {
+      await client.send("Input.dispatchTouchEvent", {
+        type: "touchMove",
+        touchPoints: [{ x: 194, y: 590 - 44 * step, id: 1 }],
+      });
+      // Give Chromium a compositor frame per move. An artificial clock can
+      // collapse several moves when another worker is rendering at the same time.
+      await page.evaluate(() => new Promise(requestAnimationFrame));
+    }
+    await client.send("Input.dispatchTouchEvent", {
+      type: "touchEnd",
+      touchPoints: [],
+    });
+  } finally {
+    await client.detach();
+  }
+  const gesture = await observation.evaluate((event) => event.release);
+  await observation.dispose();
+  const settled = await page.evaluate(
+    () =>
+      new Promise<number>((resolve) => {
+        let last = scrollY,
+          unchanged = performance.now();
+        const sample = (now: number) => {
+          if (scrollY !== last) {
+            last = scrollY;
+            unchanged = now;
+          }
+          if (now - unchanged >= 180) resolve(scrollY);
+          else requestAnimationFrame(sample);
+        };
+        requestAnimationFrame(sample);
+      }),
+  );
+  return { ...gesture, settled };
+}
+
+async function nativeRootScrollbar(page: Page, forcedColors: "active" | "none") {
+  // Headless Firefox overrides even an explicitly styled root to "none".
+  // Read the browser's actual policy in an independently scrolling document.
+  const native = await page.context().newPage();
+  try {
+    await native.emulateMedia({ forcedColors });
+    const width = forcedColors === "active" ? "auto" : "thin";
+    await native.setContent(
+      `<!doctype html><style>html{scrollbar-width:${width}}body{height:300vh}</style>`,
+    );
+    return await native.locator("html").evaluate((el) => getComputedStyle(el).scrollbarWidth);
+  } finally {
+    await native.close();
+    await page.bringToFront();
+  }
+}
+
+test.describe("desktop viewport scrollbar", () => {
+  test.use({ hasTouch: false, viewport: { width: 1100, height: 568 }, reducedMotion: "reduce" });
+  for (const locale of ["en", "ar"]) {
+    test(`${locale}: Home paints a slim native thumb over the page while scrolling and dragging`, async ({
+      page,
+      browserName,
+    }, info) => {
+      await page.goto("/" + locale);
+      await page.evaluate(() => document.fonts.ready);
+      const root = page.locator("html");
+      await page.keyboard.press("PageDown");
+      await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0);
+      await expect(root).toHaveAttribute("data-scroll-activity", "idle");
+      const size = () =>
+        root.evaluate((el) => [innerWidth, el.clientWidth, document.body.clientWidth]);
+      const { width, height } = page.viewportSize()!;
+      expect(await size()).toEqual([width, width, width]);
+
+      const rail = page.locator(".home-scrollbar");
+      if (!(await rail.isVisible())) {
+        await expect(root).toHaveAttribute("data-scroll-gutter", "overlay");
+        await expect(root).toHaveCSS("scrollbar-width", await nativeRootScrollbar(page, "none"));
+        return; // Overlay visibility is controlled by the operating system.
+      }
+      const gutter = await rail.evaluate(
+        (el: HTMLElement) => el.getBoundingClientRect().width - el.clientWidth,
+      );
+      expect(gutter).toBeGreaterThan(0);
+      await expect(rail).toHaveAttribute("tabindex", "-1");
+      const clip = { x: width - gutter, y: 0, width: gutter, height };
+      const edge = (png: Buffer) =>
+        sharp(png)
+          .extract({ left: clip.x, top: 0, width: gutter, height })
+          .removeAlpha()
+          .raw()
+          .toBuffer();
+      await expect(rail).toHaveAttribute("data-scroll-activity", "idle");
+      const uncovered = await edge(
+        await page.screenshot({ style: ".home-scrollbar { visibility: hidden !important }" }),
+      );
+      await expect
+        .poll(
+          async () => {
+            const idle = await page.screenshot({ path: info.outputPath("home-idle.png") });
+            return (await edge(idle)).equals(uncovered);
+          },
+          { message: "idle track preserves every underlying edge pixel" },
+        )
+        .toBe(true);
+      const measureInk = (image: Buffer) => {
+        const xs = new Set<number>(),
+          ys = new Set<number>();
+        for (let y = 0; y < height; y++) {
+          for (let x = 0; x < gutter; x++) {
+            const i = 3 * (y * gutter + x);
+            if (image[i] === 113 && image[i + 1] === 142 && image[i + 2] === 159) {
+              xs.add(x);
+              ys.add(y);
+            }
+          }
+        }
+        return { width: xs.size, centerY: (Math.min(...ys) + Math.max(...ys)) / 2 };
+      };
+      const ink = async (evidence?: string) => {
+        const bytes = await page.screenshot(evidence ? { path: info.outputPath(evidence) } : {});
+        return measureInk(await edge(bytes));
+      };
+      expect((await ink()).width).toBe(0);
+      const pulse = await page.evaluate(() =>
+        window.setInterval(() => window.scrollBy({ top: 1, behavior: "instant" }), 35),
+      );
+      let active = { width: 0, centerY: 0 };
+      try {
+        await expect(rail).toHaveAttribute("data-scroll-activity", "scrolling");
+        await expect
+          .poll(async () => {
+            active = await ink("home-scrolling.png");
+            return active.width;
+          })
+          .toBeGreaterThanOrEqual(2);
+        expect(active.width).toBeLessThanOrEqual(4);
+      } finally {
+        await page.evaluate((id) => clearInterval(id), pulse);
+      }
+      await page.mouse.move(width - gutter / 2, active.centerY);
+      await page.mouse.down();
+      let held: Buffer;
+      const heldY = Math.round(active.centerY + 24);
+      try {
+        const initial = await page.evaluate(() => scrollY);
+        await page.mouse.move(width - gutter / 2, active.centerY + 24, { steps: 3 });
+        await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(initial + 10);
+        await expect(root).toHaveAttribute("data-scroll-activity", "idle");
+        await expect(rail).toHaveAttribute("data-scroll-activity", "idle");
+        held = await edge(await page.screenshot({ path: info.outputPath("home-held.png") }));
+        if (browserName === "chromium") {
+          // A native drag can finish in the DOM before Chromium composites
+          // its fixed layers at the new document offset. Check registration
+          // against the pointer before subtracting the uncovered pixels.
+          await expect
+            .poll(
+              async () => {
+                const distance = Math.abs(measureInk(held).centerY - heldY);
+                if (distance <= 2) return distance;
+                held = await edge(
+                  await page.screenshot({ path: info.outputPath("home-held.png") }),
+                );
+                return Math.abs(measureInk(held).centerY - heldY);
+              },
+              { message: "pressed thumb follows the physical drag by 24px" },
+            )
+            .toBeLessThanOrEqual(2);
+        }
+      } finally {
+        await page.mouse.up();
+      }
+      await page.mouse.move(50, 50);
+      const released = await edge(
+        await page.screenshot({ style: ".home-scrollbar { visibility:hidden!important }" }),
+      );
+      // Firefox shades the pressed native thumb. Measure its painted width
+      // against the actual uncovered section at the same scroll offset.
+      for (let y = heldY - 8; y <= heldY + 8; y++) {
+        let painted = 0;
+        for (let x = 0; x < gutter; x++) {
+          const i = 3 * (y * gutter + x);
+          if (!held.subarray(i, i + 3).equals(released.subarray(i, i + 3))) painted++;
+        }
+        expect(painted, `held thumb pixels on row ${y}`).toBeGreaterThanOrEqual(2);
+        expect(painted).toBeLessThanOrEqual(4);
+      }
+      await expect
+        .poll(async () => (await edge(await page.screenshot())).equals(released))
+        .toBe(true);
+      expect(await size()).toEqual([width, width, width]);
+      // A native scrollbar drag focuses its scroll owner. Chromium may still be
+      // finishing the End key's compositor scroll after it reports the last
+      // pixel. Issuing the opposite key during that same gesture can be ignored
+      // even on an ordinary unstyled document.
+      const endGesture = await page.evaluateHandle(() => ({
+        settled: new Promise<void>((resolve) => {
+          const rail = document.querySelector<HTMLElement>(".home-scrollbar")!;
+          const owner = document.activeElement === rail ? rail : document;
+          const offset = owner === rail ? rail : document.documentElement;
+          const done = () => {
+            if (Math.abs(offset.scrollHeight - offset.clientHeight - offset.scrollTop) <= 1) {
+              owner.removeEventListener("scrollend", done);
+              resolve();
+            }
+          };
+          owner.addEventListener("scrollend", done);
+        }),
+      }));
+      await page.keyboard.press("End");
+      await endGesture.evaluate((observer) => observer.settled);
+      await endGesture.dispose();
+      await expect
+        .poll(() => root.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop))
+        .toBeLessThanOrEqual(1);
+      await page.keyboard.press("Home");
+      await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+    });
+  }
+
+  test("Home respects forced colors and leaves native document navigation available", async ({
+    page,
+  }) => {
+    await page.emulateMedia({ forcedColors: "active" });
+    await page.goto("/en");
+    await expect(page.locator(".home-scrollbar")).toBeHidden();
+    await expect(page.locator("html")).toHaveCSS(
+      "scrollbar-width",
+      await nativeRootScrollbar(page, "active"),
+    );
+    await page.keyboard.press("Tab");
+    await expect(page.locator(".skip-link")).toBeFocused();
+    await page.keyboard.press("PageDown");
+    await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0);
+  });
+});
+
 for (const locale of ["en", "ar"] as const) {
+  test(`${locale}: a narrow Home page keeps its full width through a native touch fling`, async ({
+    page,
+    browserName,
+  }, info) => {
+    test.skip(
+      browserName !== "chromium",
+      "The native touch input fixture uses the Chromium protocol.",
+    );
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/" + locale);
+    await page.evaluate(() => document.fonts.ready);
+    const control = await page.context().newPage();
+    await control.setViewportSize({ width: 390, height: 844 });
+    await control.setContent(
+      `<!doctype html><html dir="${locale === "ar" ? "rtl" : "ltr"}"><meta name="viewport" content="width=device-width, initial-scale=1"><body style="margin:0;height:1000vh"></body></html>`,
+    );
+    const reference = await nativePhoneGesture(control);
+    await control.close();
+    const home = await nativePhoneGesture(page);
+    await info.attach("native-touch-reference", {
+      body: JSON.stringify({ reference, home }),
+      contentType: "application/json",
+    });
+    for (const result of [reference, home]) {
+      expect(result).toMatchObject({ fingerDistance: 220, trusted: true, nativeRoot: true });
+      expect(result.atLift).toBeGreaterThan(150);
+      expect(result.settled).toBeGreaterThanOrEqual(result.atLift);
+    }
+    // Platforms that deliver a kinetic tail after touchend must retain it.
+    // Some headless drivers finish their movement before delivering touchend.
+    if (reference.settled > reference.atLift) expect(home.settled).toBeGreaterThan(home.atLift);
+    await expect(page.locator("html")).toHaveAttribute("data-scroll-activity", "idle");
+    expect(
+      await page.evaluate(() => [
+        document.documentElement.clientWidth,
+        document.documentElement.scrollWidth,
+      ]),
+    ).toEqual([390, 390]);
+    await page.screenshot({ path: info.outputPath("phone-home-idle.png") });
+  });
+
   test(`${locale}: native scroll areas follow both themes without moving the bottom sheet or its content`, async ({
     page,
   }) => {

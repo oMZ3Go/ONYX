@@ -1,5 +1,8 @@
 import { currentWrapMapping, documentNumberLimit, type EditorProject } from "./document";
 import { hasSeamRegistration } from "./seam-mapping";
+import { cottonMaterial } from "./garment-material";
+import { validImageEdit } from "./image-model";
+import { hasPartOnSide, hoodieColors, vectorRegistration } from "./garment-parts";
 import { textLimits } from "./text-model";
 import { validateShapeData, validateStickerData, vectorLimits } from "./vector-model";
 
@@ -82,6 +85,7 @@ function timestamp(value: unknown, path: string): asserts value is string {
 
 /** Pure structural validation followed by a detached copy; no fetch, renderer or active-state mutation. */
 export function parseEditorProject(input: unknown): EditorProject {
+  const reviewed = Object.hasOwn(record(input, "project"), "review");
   const p = exact(
     input,
     [
@@ -92,6 +96,7 @@ export function parseEditorProject(input: unknown): EditorProject {
       "updatedAt",
       "catalogRevision",
       "garment",
+      ...(reviewed ? ["review"] : []),
       "sides",
       "assets",
       "fonts",
@@ -106,10 +111,32 @@ export function parseEditorProject(input: unknown): EditorProject {
   timestamp(p.updatedAt, "updatedAt");
   if (Date.parse(p.updatedAt) < Date.parse(p.createdAt)) fail("updatedAt precedes createdAt");
   string(p.catalogRevision, "catalogRevision");
-  const garment = exact(p.garment, ["productId", "variantId", "sizeId"], "garment");
+  const garment = record(p.garment, "garment");
+  const vector = Object.hasOwn(garment, "registration");
+  const material = vector && Object.hasOwn(garment, "material");
+  exact(
+    garment,
+    [
+      "productId",
+      "variantId",
+      "sizeId",
+      ...(vector ? ["registration", "color"] : []),
+      ...(material ? ["material"] : []),
+    ],
+    "garment",
+  );
+  if (vector) {
+    if (garment.registration !== vectorRegistration) fail("garment.registration");
+    if (material && garment.material !== cottonMaterial) fail("garment.material");
+    enumeration(garment.color, hoodieColors, "garment.color");
+  }
   id(garment.productId, "garment.productId");
   id(garment.variantId, "garment.variantId");
   if (garment.sizeId !== null) id(garment.sizeId, "garment.sizeId");
+  if (reviewed) {
+    const review = exact(p.review, ["quantity"], "review");
+    integer(review.quantity, "review.quantity", 1);
+  }
   if (p.productionSpecRef !== null) ref(p.productionSpecRef, "productionSpecRef");
   const assets = manifest(p.assets, "assets", documentLimits.assets);
   for (const [key, value] of Object.entries(assets)) {
@@ -163,12 +190,14 @@ export function parseEditorProject(input: unknown): EditorProject {
   const sides = exact(p.sides, ["front", "back"], "sides");
   const seen = new Set<string>();
   let hasWrappedArtwork = false;
-  for (const side of ["front", "back"]) {
+  for (const side of ["front", "back"] as const) {
     const s = exact(sides[side], ["space", "objectsById", "layerOrder"], `sides.${side}`);
     const space = record(s.space, "space");
     if (space.unit === "preview-px") {
       exact(space, ["unit", "width", "height", "mockup"], "space");
       ref(space.mockup, "space.mockup");
+      if (!vector && record(space.mockup, "space.mockup").revision === vectorRegistration)
+        fail("garment.registration");
       if (p.productionSpecRef !== null) fail("preview space cannot be production calibrated");
     } else {
       exact(space, ["unit", "width", "height", "calibration"], "space");
@@ -193,9 +222,21 @@ export function parseEditorProject(input: unknown): EditorProject {
     for (const [key, value] of Object.entries(objects)) {
       const o = record(value, `objects.${key}`);
       const fields = ["id", "kind", "name", "visible", "locked", "opacity", "transform"];
+      if (Object.hasOwn(o, "garmentPart")) {
+        fields.push("garmentPart");
+        if (!vector || !hasPartOnSide(o.garmentPart, side)) fail("object.garmentPart");
+        if (
+          Object.hasOwn(o, "seamWrap") &&
+          !hasPartOnSide(o.garmentPart, side === "front" ? "back" : "front")
+        )
+          fail("seamWrap.garmentPart");
+      }
       if (o.kind === "artwork" || o.kind === "image") {
         if (o.kind === "artwork") fields.push("artwork", "assetId", "rights");
-        else fields.push("assetId", "crop");
+        else {
+          fields.push("assetId", "crop");
+          if (Object.hasOwn(o, "imageEdit")) fields.push("imageEdit");
+        }
       } else if (o.kind === "text") {
         fields.push(
           "text",
@@ -218,6 +259,7 @@ export function parseEditorProject(input: unknown): EditorProject {
       if (Object.hasOwn(o, "seamWrap")) {
         fields.push("seamWrap");
         const wrap = exact(o.seamWrap, ["mapping", "sourceSide"], "seamWrap");
+        if (vector && wrap.mapping !== currentWrapMapping) fail("seamWrap.registration");
         if (
           !(
             wrap.mapping === currentWrapMapping ||
@@ -348,11 +390,20 @@ export function parseEditorProject(input: unknown): EditorProject {
             (c.y as number) + (c.height as number) > (pixels.height as number)
           )
             fail("crop.bounds");
+          if (
+            Object.hasOwn(o, "imageEdit") &&
+            !validImageEdit(
+              o.imageEdit,
+              { width: c.width as number, height: c.height as number },
+              { width: pixels.width as number, height: pixels.height as number },
+            )
+          )
+            fail("imageEdit");
         }
       }
     }
   }
   const project = input as EditorProject;
-  if (hasWrappedArtwork && !hasSeamRegistration(project)) fail("seamWrap.mockups");
+  if ((vector || hasWrappedArtwork) && !hasSeamRegistration(project)) fail("garment.mockups");
   return structuredClone(project);
 }

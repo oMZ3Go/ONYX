@@ -1,20 +1,20 @@
 .ds-page {
-  --ds-panel-pad: 10px;
-  --ds-panel-gap: 7px;
+  --ds-panel-pad: 12px;
+  --ds-panel-gap: 8px;
   --ds-panel-control: 34px;
   --ds-thumb-size: 103px;
 }
 @media (max-height: 760px) and (min-width: 1000px) {
   .ds-page {
     --ds-panel-pad: 8px;
-    --ds-panel-gap: 5px;
+    --ds-panel-gap: 6px;
     --ds-thumb-size: 86px;
   }
 }
 @media (max-width: 999px), (pointer: coarse) {
   .ds-page {
     --ds-panel-pad: 8px;
-    --ds-panel-gap: 5px;
+    --ds-panel-gap: 7px;
     --ds-panel-control: 44px;
     --ds-thumb-size: 115px;
   }

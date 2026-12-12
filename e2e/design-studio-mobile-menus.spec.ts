@@ -54,6 +54,7 @@ test("short RTL touch menus fit, scroll and anchor without moving the canvas", a
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/ar/design-studio");
   await studioImagesReady(page);
+  await expect(page.locator(".ds-canvas")).toHaveAttribute("data-mobile", "true");
   const viewport = page.locator(".ds-viewport");
   const before = await viewport.boundingBox();
   const camera = await viewport.getAttribute("data-zoom");
@@ -137,5 +138,53 @@ for (const locale of ["en", "ar"] as const) {
     await sheet.locator(".ds-sheet-close").tap();
     await expect(sheet).toHaveCount(0);
     await expect(page.locator(".ds-workflow")).toBeVisible();
+  });
+
+  test(`${locale}: active tools have separate rows and the Hand highlight stays inside its hit target`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.goto(`/${locale}/design-studio`);
+    await studioImagesReady(page);
+    const hand = page.locator(".ds-mode-toggle");
+    const original = await hand.boundingBox();
+    await hand.tap();
+    await expect(hand).toHaveAttribute("data-mode", "hand");
+    expect(await hand.boundingBox()).toEqual(original);
+    const geometry = await hand.evaluate((el) => {
+      const b = el.getBoundingClientRect();
+      const icon = el.querySelector("svg")!.getBoundingClientRect();
+      const style = getComputedStyle(el);
+      return {
+        size: Math.min(b.width, b.height),
+        dx: Math.abs(b.x + b.width / 2 - icon.x - icon.width / 2),
+        dy: Math.abs(b.y + b.height / 2 - icon.y - icon.height / 2),
+        inset: parseFloat(style.borderWidth),
+        clip: style.backgroundClip,
+      };
+    });
+    expect(geometry.size).toBeGreaterThanOrEqual(44);
+    expect(Math.max(geometry.dx, geometry.dy)).toBeLessThan(1);
+    expect(geometry.inset).toBeGreaterThanOrEqual(3);
+    expect(geometry.clip).toBe("padding-box");
+    await page.locator("#ds-tools-menu").tap();
+    const menu = page.locator("#ds-tools-menu-menu:popover-open");
+    const boxes = [];
+    for (const id of ["smart", "clip", "outline"]) {
+      const item = menu.locator(`[data-item=${id}]`);
+      if (!(await item.isChecked())) await item.tap();
+      await expect(item.locator(".ds-menu-check")).toBeVisible();
+      await expect
+        .poll(() => item.evaluate((el) => getComputedStyle(el, "::before").opacity))
+        .toBe("1");
+      boxes.push((await item.boundingBox())!);
+    }
+    for (const [index, row] of boxes.entries()) {
+      expect(row.height).toBeGreaterThanOrEqual(44);
+      expect(row.x).toBe(boxes[0]!.x);
+      if (index) expect(row.y - boxes[index - 1]!.y - boxes[index - 1]!.height).toBeGreaterThan(2);
+    }
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#ds-tools-menu")).toBeFocused();
   });
 }

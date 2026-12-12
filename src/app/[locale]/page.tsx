@@ -8,6 +8,7 @@ import { catalog } from "@/modules/catalog/read-catalog";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { HeroSection } from "@/modules/landing/components/hero-section";
+import { HomeScrollbar } from "@/modules/landing/components/home-scrollbar";
 import { FeaturedProducts } from "@/modules/landing/components/featured-products";
 import { CategoryGrid } from "@/modules/landing/components/category-grid";
 import { getLandingCategories } from "@/modules/landing/categories";
@@ -50,6 +51,7 @@ export default async function LandingPage({ params }: Props) {
           <DesignStudioShowcase copy={m.studio} locale={locale} />
         </main>
         <SiteFooter messages={m} locale={locale} />
+        <HomeScrollbar />
       </div>
     </ViewTransition>
   );

@@ -1,3 +1,4 @@
+import { vectorMaskURL } from "../src/modules/design-studio/editor/vector-hoodie";
 import { mkdir } from "node:fs/promises";
 import { expect, test, type Locator } from "./browser-test";
 import { setStudioTheme } from "./studio-controls";
@@ -83,11 +84,11 @@ for (const locale of ["en", "ar"] as const) {
       expect(total).toBeLessThan(1.07);
       await expect(source.locator(".ds-artwork-render")).toHaveCSS(
         "mask-image",
-        new RegExp("hoodie-black-" + side),
+        `url("${vectorMaskURL(side)}")`,
       );
       await expect(target.locator(".ds-artwork-render")).toHaveCSS(
         "mask-image",
-        new RegExp("hoodie-black-" + dest),
+        `url("${vectorMaskURL(dest)}")`,
       );
       const directory = ".cache/phase-03/advanced-seams";
       await mkdir(directory, { recursive: true });

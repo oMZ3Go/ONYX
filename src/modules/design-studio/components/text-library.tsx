@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { SideTarget } from "../editor/editor-controls";
+import type { PlaceDraft } from "./placement-draft";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import {
   defaultTextSettings,
   supportsLetterSpacing,
@@ -7,11 +7,14 @@ import {
   type TextSettings,
 } from "../editor/text-model";
 import { loadPresetFont, loadTextFont, textFontFamily } from "../editor/text-fonts";
+import { availableTextLayout, drawText } from "../editor/text-layout";
 import type { Editor } from "../editor/use-editor";
 import type { LocalizedStudioProps } from "../types";
 import { StudioIcon } from "./studio-icon";
+import { DraftPlacement, usePartDraft } from "./garment-part-control";
 import { contrastingInk, Ink } from "./ink-control";
 import { TextFontPicker, fontChange } from "./text-font-picker";
+import { TextEffects, TextEmphasis, TypeNumber } from "./text-format-controls";
 import "./text-tools.css";
 
 const presets = [
@@ -74,22 +77,65 @@ function PresetSample({
   );
 }
 
+function DraftProof({ settings, label }: { settings: TextSettings; label: string }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useLayoutEffect(() => {
+    const canvas = ref.current!;
+    const layout = availableTextLayout(settings);
+    if (!layout) {
+      canvas.width = canvas.height = 0;
+      return;
+    }
+    // Paint the canonical lines and decorations into a bounded preview bitmap.
+    const scale = Math.min(1, 720 / layout.width, 320 / layout.height);
+    canvas.width = Math.ceil(layout.width * scale);
+    canvas.height = Math.ceil(layout.height * scale);
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    ctx.scale(scale, scale);
+    drawText(ctx, settings, layout);
+  }, [settings]);
+  return (
+    <canvas
+      data-ink={settings.fill}
+      data-font={settings.fontId}
+      ref={ref}
+      className="ds-draft-proof"
+      role="img"
+      aria-label={label}
+      style={{ backgroundColor: contrastingInk(settings.fill) }}
+    />
+  );
+}
+
 function DraftComposer({
   draft,
   copy,
   busy,
+  ready,
   change,
   children,
 }: {
   draft: TextSettings;
   copy: LocalizedStudioProps["copy"];
   busy: boolean;
+  ready: boolean;
   change: (patch: Partial<TextSettings>) => void;
   children: ReactNode;
 }) {
   const labels = copy.textTools;
+  const [effectInk, setEffectInk] = useState<{ effect: "stroke" | "shadow"; ink: string } | null>(
+    null,
+  );
   const [inkPreview, setInkPreview] = useState<string | null>(null);
+  const [formatOpen, setFormatOpen] = useState(false);
+  const formatId = useId();
   const ink = inkPreview ?? draft.fill;
+  let proof = ink === draft.fill ? draft : { ...draft, fill: ink };
+  if (effectInk?.effect === "stroke" && draft.stroke)
+    proof = { ...proof, stroke: { ...draft.stroke, color: effectInk.ink } };
+  if (effectInk?.effect === "shadow" && draft.shadow)
+    proof = { ...proof, shadow: { ...draft.shadow, color: effectInk.ink } };
   return (
     <>
       <label className="ds-type-field ds-draft-field">
@@ -97,16 +143,7 @@ function DraftComposer({
         <textarea
           className="ds-draft-specimen"
           aria-busy={busy}
-          style={{
-            fontFamily: textFontFamily(draft.fontId),
-            fontWeight: draft.weight,
-            fontStyle: draft.style,
-            fontSize: Math.min(24, Math.max(17, draft.fontSize * 0.28)),
-            lineHeight: draft.lineHeight,
-            color: ink,
-            backgroundColor: contrastingInk(ink),
-          }}
-          dir="auto"
+          dir={draft.direction}
           rows={2}
           maxLength={textLimits.length}
           placeholder={labels.placeholder}
@@ -114,7 +151,73 @@ function DraftComposer({
           onChange={(e) => change({ text: e.target.value })}
         />
       </label>
+      {ready && draft.text.trim() && <DraftProof label={labels.specimen} settings={proof} />}
       {children}
+      <div className="ds-type-grid">
+        {" "}
+        <TypeNumber
+          label={labels.size}
+          value={draft.fontSize}
+          range={textLimits.fontSize}
+          error={labels.invalidNumber}
+          commit={(fontSize) => change({ fontSize })}
+        />
+        <label className="ds-type-field">
+          <span>{labels.align}</span>
+          <select
+            value={draft.align}
+            onChange={(e) => change({ align: e.target.value as TextSettings["align"] })}
+          >
+            {(["left", "center", "right"] as const).map((key) => (
+              <option key={key} value={key}>
+                {labels[key]}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <div className="ds-draft-format">
+        <TextEmphasis
+          strike
+          settings={draft}
+          labels={labels}
+          update={change}
+          changeStyle={(style) => change({ style })}
+        />
+        <button
+          type="button"
+          className="ds-draft-layout"
+          aria-expanded={formatOpen}
+          aria-controls={formatId}
+          onClick={() => setFormatOpen(!formatOpen)}
+        >
+          {copy.creativeTools.layout} <StudioIcon name="chevron" />
+        </button>
+        <div id={formatId} hidden={!formatOpen} className="ds-draft-layout-fields">
+          <div className="ds-type-grid">
+            <TypeNumber
+              label={labels.lineHeight}
+              value={draft.lineHeight}
+              range={textLimits.lineHeight}
+              error={labels.invalidNumber}
+              commit={(lineHeight) => change({ lineHeight })}
+            />
+            <label className="ds-type-field">
+              <span>{labels.direction}</span>
+              <select
+                value={draft.direction}
+                onChange={(e) => change({ direction: e.target.value as TextSettings["direction"] })}
+              >
+                {(["auto", "ltr", "rtl"] as const).map((key) => (
+                  <option key={key} value={key}>
+                    {labels[key]}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+        </div>
+      </div>
       <Ink
         label={labels.customColor}
         copy={copy}
@@ -126,6 +229,20 @@ function DraftComposer({
         preview={setInkPreview}
         creationPalette={labels.creationPalette}
       />
+      <details className="ds-type-details ds-draft-effects">
+        <summary>{labels.appearance}</summary>
+        <div className="ds-type-section">
+          <TextEffects
+            settings={draft}
+            copy={copy}
+            update={(patch) => {
+              setEffectInk(null);
+              change(patch);
+            }}
+            preview={(effect, ink) => setEffectInk({ effect, ink })}
+          />
+        </div>
+      </details>
     </>
   );
 }
@@ -139,10 +256,11 @@ export function TextLibrary({
 }: LocalizedStudioProps & {
   editor: Editor;
   active: boolean;
-  onPlace: (settings: TextSettings) => void;
+  onPlace: PlaceDraft;
 }) {
   const labels = copy.textTools;
   const entry = useRef<HTMLDivElement>(null);
+  const placement = usePartDraft(editor);
   const [draft, setDraft] = useState<TextSettings>(() => ({
     ...defaultTextSettings(locale),
     text: labels.initial,
@@ -150,7 +268,6 @@ export function TextLibrary({
   const [preset, setPreset] = useState<Preset | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [loaded, setLoaded] = useState<{ key: string; ok: boolean } | null>(null);
-  const [feedback, setFeedback] = useState("");
   useEffect(() => {
     const composer = entry.current;
     const sheet = composer?.closest<HTMLDialogElement>(".ds-panel-dialog");
@@ -244,7 +361,6 @@ export function TextLibrary({
   ];
   const change = (patch: Partial<TextSettings>) => {
     setDraft((current) => ({ ...current, ...patch }));
-    setFeedback("");
   };
   const arabic = locale === "ar" || /\p{Script=Arabic}/u.test(draft.text);
   const choosePreset = (next: Preset) => {
@@ -280,7 +396,22 @@ export function TextLibrary({
   };
   return (
     <div className="ds-text-library" ref={entry}>
-      <DraftComposer draft={draft} copy={copy} busy={!ready && !failed} change={change}>
+      <DraftComposer
+        draft={draft}
+        copy={copy}
+        busy={!ready && !failed}
+        ready={active && ready}
+        change={change}
+      >
+        <TextFontPicker
+          value={draft.fontId}
+          copy={copy}
+          creation
+          onChange={(id) => {
+            change(fontChange(id, draft));
+            setPreset(null);
+          }}
+        />
         {failed && (
           <div role="alert">
             {copy.textEditing.fontError}
@@ -288,9 +419,6 @@ export function TextLibrary({
               {copy.textEditing.retry}
             </button>
           </div>
-        )}
-        {editor.state.view === "both" && (
-          <SideTarget editor={editor} copy={copy} locale={locale} label={labels.target} />
         )}
       </DraftComposer>
       <div className="ds-text-creation-styles">
@@ -305,38 +433,30 @@ export function TextLibrary({
           </div>
         </details>
       </div>
-      <TextFontPicker
-        value={draft.fontId}
+
+      <DraftPlacement
+        sideLabel={labels.target}
+        editor={editor}
+        locale={locale}
         copy={copy}
-        creation
-        onChange={(id) => {
-          change(fontChange(id, draft));
-          setPreset(null);
-        }}
+        placement={placement}
       />
       <button
         type="button"
         className="ds-text-add ds-add-reference"
         disabled={!draft.text.trim() || !ready}
-        onClick={() => {
-          try {
-            onPlace(draft);
-            setFeedback(labels.added);
-          } catch {
-            setFeedback(copy.textEditing.invalid);
-          }
-        }}
+        onClick={(event) =>
+          onPlace(
+            { kind: "text", settings: draft, garmentPart: placement.value },
+            editor.state.activeSide,
+            event,
+          )
+        }
       >
         <StudioIcon name="plus" />
         {labels.add}
         <span className="ds-accessible-help">{copy.workspace[editor.state.activeSide]}</span>
       </button>
-      <p
-        role="status"
-        className={feedback === copy.textEditing.invalid ? "ds-type-error" : "ds-accessible-help"}
-      >
-        {feedback}
-      </p>
     </div>
   );
 }

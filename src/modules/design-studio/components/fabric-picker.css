@@ -1,0 +1,94 @@
+.ds-page[data-theme="light"] .ds-garment-image img[data-light-dye] {
+  filter: drop-shadow(0 1px 3px rgb(22 46 58 / 26%));
+}
+.ds-fabric {
+  min-inline-size: 0;
+  margin: 0 0 6px;
+  padding: 0;
+  border: none;
+}
+.ds-fabric legend {
+  color: var(--ds-text);
+  font-weight: 650;
+  font-size: 12px;
+  margin-block-end: 5px;
+}
+.ds-dyes {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.ds-dyes > span {
+  margin-inline-start: 4px;
+  color: var(--ds-text);
+  font-weight: 550;
+  font-size: 13px;
+}
+.ds-dyes button[data-hoodie-color] {
+  display: grid;
+  place-items: center;
+  inline-size: 44px;
+  block-size: 44px;
+  border-radius: 50%;
+  border: 0;
+  padding: 0;
+  background: transparent;
+}
+.ds-dyes button i {
+  display: grid;
+  place-items: center;
+  height: 32px;
+  width: 32px;
+  border-radius: 50%;
+  color: var(--onyx-white);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ds-text) 42%, transparent);
+  outline: 2px solid transparent;
+  outline-offset: 0;
+  transition:
+    outline-color 180ms var(--onyx-ease),
+    outline-offset 180ms var(--onyx-ease),
+    transform 180ms var(--onyx-ease);
+}
+.ds-dyes button[data-hoodie-color="white"] i {
+  color: var(--onyx-ink);
+}
+.ds-dyes button i svg {
+  width: 18px;
+  height: 18px;
+  stroke-width: 2.4;
+  opacity: 0;
+  transform: scale(0.75);
+  transition:
+    opacity 160ms var(--onyx-ease),
+    transform 180ms var(--onyx-ease);
+}
+@media (hover: hover) {
+  .ds-dyes button:hover i {
+    outline-offset: 2px;
+    outline-color: var(--ds-line);
+    transform: translateY(-1px);
+  }
+}
+.ds-dyes button[aria-pressed="true"] i {
+  outline-offset: 3px;
+  outline-color: var(--ds-selection-line);
+}
+.ds-dyes button[aria-pressed="true"] i svg {
+  opacity: 1;
+  transform: none;
+}
+.ds-dyes button[data-hoodie-color]:active i {
+  transform: scale(0.94);
+}
+.ds-dyes button[data-hoodie-color]:focus-visible {
+  outline: 2px solid var(--ds-text);
+  outline-offset: 1px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ds-dyes button[data-hoodie-color] i,
+  .ds-dyes button[data-hoodie-color] i svg {
+    transition: none;
+    transform: none;
+  }
+}

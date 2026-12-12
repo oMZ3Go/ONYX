@@ -1,0 +1,29 @@
+{
+  "black": {
+    "swatch": "#101010",
+    "diffuse": 1,
+    "contact": 1.55,
+    "detail": 0.9,
+    "shadow": 15,
+    "light": 23,
+    "depth": 0.14
+  },
+  "white": {
+    "swatch": "#ebeae7",
+    "diffuse": 2.8,
+    "contact": 11,
+    "detail": 1.95,
+    "shadow": 156,
+    "light": 16,
+    "depth": 0.23
+  },
+  "blue": {
+    "swatch": "#255487",
+    "diffuse": 2.6,
+    "contact": 7.6,
+    "detail": 1.7,
+    "shadow": 73,
+    "light": 49,
+    "depth": 0.19
+  }
+}

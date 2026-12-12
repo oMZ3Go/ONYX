@@ -1,4 +1,6 @@
 import type { Side } from "../types";
+import { hasPartOnSide, type GarmentPart } from "./garment-parts";
+import { garmentPartVerticalBounds } from "./vector-hoodie";
 import type { Point } from "./coordinates";
 import {
   bounds,
@@ -308,19 +310,129 @@ function unfoldedCharts(side: Side) {
 }
 const unfolded: Partial<Record<Side, ReturnType<typeof unfoldedCharts>>> = {};
 const fullContinuation: Partial<Record<Side, Map<EdgeFamily, EdgePatch[]>>> = {};
-export function projectContinuousEdges(side: Side, frame: Point[]) {
+// A cuff shares the end of both sleeve seams, and the waistband shares the
+// bottom of each body seam. The destination's precise part cut trims these runs.
+function allowsPart(chart: Chart, side: Side, part: GarmentPart) {
+  const name = chart.name;
+  if (part === "torso" || part === "torso-full") return name.endsWith("-body");
+  if (part === "hood") return name.endsWith("-hood");
+  if (part === "waistband") return name.endsWith("-body");
+  const wearerSide = part.endsWith("-left") ? "left" : "right";
+  const viewerSide = side === "back" ? wearerSide : wearerSide === "left" ? "right" : "left";
+  if (part.startsWith("hood-")) return name === viewerSide + "-hood";
+  if (!name.startsWith(viewerSide + "-")) return false;
+  return name.endsWith("-sleeve") || (part.startsWith("cuff-") && name.endsWith("-cuff"));
+}
+
+// Entire-hoodie V4 pairs crown with hem. A named waistband or outer hood
+// instead folds over its homologous rim. Match the registered native seam
+// ordinates at opposing wearer X coordinates, preserving signed depth and area.
+// Adjacent strips share their exact boundary and affine transform there.
+function appendMatchingRim(
+  groups: Map<EdgeFamily, EdgePatch[]>,
+  side: Side,
+  part: GarmentPart,
+  frame: Point[],
+) {
+  const hem = part === "waistband";
+  const halfHood = part === "hood-wearer-right" || part === "hood-wearer-left";
+  if (!hem && part !== "hood" && !halfHood) return;
+  const destination = side === "front" ? "back" : "front";
+  const extent = garmentPartVerticalBounds(destination, part);
+  if (!extent) return;
+  const rim = (view: Side) =>
+    (charts[view] ??= read(view)).find((c) => c.name === (hem ? "hem" : "crown"))!.contact;
+  const from = rim(side),
+    to = rim(destination);
+  const width = 1774,
+    half = width / 2;
+  const viewerRight = (part === "hood-wearer-right") === (side === "back");
+  const left = Math.max(from[0]!.x, width - to.at(-1)!.x, halfHood && viewerRight ? half : 0);
+  const right = Math.min(from.at(-1)!.x, width - to[0]!.x, halfHood && !viewerRight ? half : width);
+  const frameBox = bounds(frame);
+  if (frameBox.right <= left || frameBox.left >= right) return;
+  const stops = [...new Set([left, right, ...from.map((p) => p.x), ...to.map((p) => width - p.x)])]
+    .filter((x) => x >= left && x <= right)
+    .sort((a, b) => a - b);
+  function ordinate(points: Point[], x: number) {
+    const i = points.findIndex((p) => p.x >= x);
+    if (i <= 0) return points[0]!.y;
+    const a = points[i - 1]!,
+      b = points[i]!;
+    return a.y + ((x - a.x) * (b.y - a.y)) / (b.x - a.x);
+  }
+  // Only painted side-chart triangles can reserve source/destination territory.
+  // Construct the collision index lazily when the moving frame actually meets the rim.
+  let occupied: { source: Occupied; target: Occupied } | undefined;
+  const patches: EdgePatch[] = [];
+  for (let i = 1; i < stops.length; i++) {
+    const lo = stops[i - 1]!,
+      hi = stops[i]!;
+    const a = ordinate(from, lo),
+      b = ordinate(from, hi);
+    // At most the height of the whole named target is needed. Its exact curve
+    // and all overlay cuts are applied in target coordinates by the painter.
+    const near = a + ordinate(to, width - lo),
+      far = b + ordinate(to, width - hi);
+    const limit = hem ? extent.top : extent.bottom;
+    const strip = [
+      { x: lo, y: a },
+      { x: hi, y: b },
+      { x: hi, y: far - limit },
+      { x: lo, y: near - limit },
+    ];
+    const native = rectIntersection(frame, frameBox, { points: strip, box: bounds(strip) });
+    if (!native.length) continue;
+    if (!occupied) {
+      occupied = { source: new Occupied(), target: new Occupied() };
+      for (const family of groups.values())
+        for (const patch of family) {
+          for (const ring of patch.source) occupied.source.add(0, ring);
+          for (const ring of patch.target) occupied.target.add(0, ring);
+        }
+    }
+    const slope = (far - near) / (hi - lo),
+      offset = near - slope * lo;
+    const forward = (p: Point) => ({ x: width - p.x, y: offset + slope * p.x - p.y });
+    const inverse = (p: Point) => ({ x: width - p.x, y: offset + slope * (width - p.x) - p.y });
+    const target = occupied.source
+      .available(1, native)
+      .flatMap((ring) => occupied!.target.available(1, ring.map(forward)));
+    if (target.length)
+      patches.push({
+        x: width,
+        y: offset,
+        rotation: 180,
+        skewX: 0,
+        skewY: -slope,
+        target,
+        source: target.map((ring) => ring.map(inverse)),
+      });
+  }
+  if (patches.length) groups.set(hem ? "bottom" : "top", patches);
+}
+
+export function projectContinuousEdges(side: Side, frame: Point[], part?: GarmentPart) {
   const groups = new Map<EdgeFamily, EdgePatch[]>();
+  if (
+    part &&
+    (!hasPartOnSide(part, side) || !hasPartOnSide(part, side === "front" ? "back" : "front"))
+  )
+    return groups;
   const box = bounds(frame);
   const all = (unfolded[side] ??= unfoldedCharts(side));
-  const full = all.every(({ chart }) => {
-    const b = chart.bounds;
-    return containsFrame(frame, [
-      { x: b.left, y: b.top },
-      { x: b.right, y: b.top },
-      { x: b.right, y: b.bottom },
-      { x: b.left, y: b.bottom },
-    ]);
-  });
+  const eligible = part ? all.map(({ chart }) => allowsPart(chart, side, part)) : undefined;
+  const full =
+    !part &&
+    all.every(({ chart }) => {
+      const b = chart.bounds;
+      return containsFrame(frame, [
+        { x: b.left, y: b.top },
+        { x: b.right, y: b.top },
+        { x: b.right, y: b.bottom },
+        { x: b.left, y: b.bottom },
+      ]);
+    });
   if (full && fullContinuation[side]) return fullContinuation[side]!;
   // The authored target atlas already knows exactly which higher-priority
   // contacts can cover each region. Only their four moving frame edges can
@@ -329,7 +441,8 @@ export function projectContinuousEdges(side: Side, frame: Point[]) {
     const points = chart.forward(frame);
     return { points, box: bounds(points) };
   });
-  for (const { chart, regions } of all) {
+  for (const [index, { chart, regions }] of all.entries()) {
+    if (eligible && !eligible[index]) continue;
     if (!intersects(box, chart.bounds)) continue;
     const target: Point[][] = [];
     for (const { pieces, covers } of regions) {
@@ -341,6 +454,7 @@ export function projectContinuousEdges(side: Side, frame: Point[]) {
         if (!source.length) continue;
         let visible = [chart.forward(source)];
         for (const id of covers) {
+          if (eligible && !eligible[id]) continue;
           const cut = frames[id]!;
           visible = visible.flatMap((ring) => {
             if (!intersects(bounds(ring), cut.box)) return [ring];
@@ -354,6 +468,7 @@ export function projectContinuousEdges(side: Side, frame: Point[]) {
     }
     appendPatch(groups, chart, target);
   }
+  if (part) appendMatchingRim(groups, side, part, frame);
   if (full) fullContinuation[side] = groups;
   return groups;
 }

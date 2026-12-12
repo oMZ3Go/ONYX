@@ -71,10 +71,7 @@ for (const locale of ["en", "ar"] as const) {
         await tracking.fill("3");
         await tracking.press("Enter");
       }
-      await props
-        .locator(".ds-type-details summary")
-        .filter({ hasText: labels.appearance })
-        .click();
+      await expect(props.locator(".ds-type-details")).toHaveJSProperty("open", true);
       const hex = props.getByRole("textbox", { name: labels.ink + " · HEX", exact: true });
       const before = Number(await revision());
       await hex.fill("#f3f7fa");

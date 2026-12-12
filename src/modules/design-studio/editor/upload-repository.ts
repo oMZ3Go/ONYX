@@ -121,7 +121,10 @@ export class UploadRepository {
         const duplicate = existing.listed;
         existing.listed = true;
         this.publish();
-        return duplicate ? ("duplicate" as const) : ("imported" as const);
+        return {
+          status: duplicate ? ("duplicate" as const) : ("imported" as const),
+          asset: existing.asset,
+        };
       }
       // Reserve original bytes, an RGBA decode, and bounded thumbnail raster + PNG.
       const cost = file.size + info.width * info.height * 4 + uploadPolicy.thumbnailEdge ** 2 * 9;
@@ -160,7 +163,7 @@ export class UploadRepository {
       this.entries.set(id, { asset, listed: true, cost });
       url = thumbnail = undefined;
       this.publish();
-      return "imported" as const;
+      return { status: "imported" as const, asset };
     } catch (error) {
       check();
       if (error instanceof ImageImportError) throw error;

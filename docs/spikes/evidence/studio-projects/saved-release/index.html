@@ -1,0 +1,326 @@
+﻿<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Saved designs · ONYX Studio visual review</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        font:
+          100%/1.55 system-ui,
+          sans-serif;
+        color: #183447;
+        background: #edf2f4;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+      }
+      header {
+        background: #132b38;
+        color: #f2f6f7;
+        padding: 2rem max(1rem, calc((100vw - 1060px) / 2));
+      }
+      main,
+      footer {
+        max-width: 1100px;
+        margin: auto;
+        padding: 1rem;
+      }
+      a {
+        color: #1e5068;
+      }
+      header a {
+        color: #cee3ec;
+      }
+      a:focus-visible {
+        outline: 3px solid currentColor;
+        outline-offset: 3px;
+      }
+      h1,
+      h2,
+      h3,
+      p {
+        margin: 0 0 0.45rem;
+      }
+      p {
+        max-width: 76ch;
+      }
+      section {
+        margin: 1.75rem 0 2.5rem;
+      }
+      .pair {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
+        gap: 1rem;
+        align-items: start;
+      }
+      figure {
+        margin: 0;
+        border: 1px solid #aebfc8;
+        border-radius: 10px;
+        overflow: hidden;
+        background: #fff;
+      }
+      figure img {
+        display: block;
+        max-width: 100%;
+        height: auto;
+        margin: auto;
+      }
+      figure a {
+        display: block;
+        padding: 8px;
+        background: #dce4e8;
+      }
+      figcaption {
+        padding: 0.8rem 1rem;
+      }
+      figcaption strong {
+        display: block;
+      }
+      details {
+        padding: 0.7rem 0;
+      }
+      summary {
+        cursor: pointer;
+        font-weight: 650;
+        margin-bottom: 0.6rem;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          color: #e1edf2;
+          background: #101e26;
+        }
+        figure {
+          background: #162b36;
+          border-color: #536e7c;
+        }
+        figure a {
+          background: #263c49;
+        }
+        a {
+          color: #b6daec;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <a href="#review">Skip to comparisons</a>
+      <h1>Saved designs</h1>
+      <p>
+        ONYX Studio production comparisons for saving, opening and managing designs in this browser.
+      </p>
+    </header>
+    <main id="review">
+      <section>
+        <h2>Desktop library</h2>
+        <p>
+          Both captures use the same local Atelier design. Activate an image to inspect its original
+          screenshot crop.
+        </p>
+        <div class="pair">
+          <figure>
+            <a href="shelf-before.webp"
+              ><img
+                src="shelf-before.webp"
+                alt="Five buttons precede the old card. Front and back sit above its title, date and More actions disclosure."
+            /></a>
+            <figcaption>
+              <strong>Before</strong>To open a project, the user had to recognize the thumbnail and
+              title as a button.
+            </figcaption>
+          </figure>
+          <figure>
+            <a href="shelf-after.webp"
+              ><img
+                src="shelf-after.webp"
+                alt="Current design and Save actions precede the device library. The card has labeled previews, modified time, a visible Open button and an options menu."
+            /></a>
+            <figcaption>
+              <strong>After</strong>Local Save and Save as sit with the active design. Import and
+              export have their own section below the device library.
+            </figcaption>
+          </figure>
+        </div>
+      </section>
+      <section>
+        <h2>Save as in Arabic</h2>
+        <div class="pair">
+          <figure>
+            <a href="save-as-before.webp"
+              ><img
+                src="save-as-before.webp"
+                alt="Earlier Arabic Save as dialog with a short instruction, a name field and two buttons."
+            /></a>
+            <figcaption>
+              <strong>Before</strong>The dialog exposed the name field and confirmation controls.
+            </figcaption>
+          </figure>
+          <figure>
+            <a href="save-as-after.webp"
+              ><img
+                src="save-as-after.webp"
+                alt="Light theme Arabic Save as dialog with the two garment previews, a long source name, saved state, copy name and local-browser destination."
+            /></a>
+            <figcaption>
+              <strong>After</strong>Stored previews identify the source. Save as creates an
+              independent local copy. The destination explains where to find portable .ox export.
+            </figcaption>
+          </figure>
+        </div>
+      </section>
+      <section>
+        <h2>Phone panels</h2>
+        <div class="pair">
+          <figure>
+            <a href="fullscreen-phone.webp"
+              ><img
+                loading="lazy"
+                src="fullscreen-phone.webp"
+                alt="Arabic light-theme Saved panel at 375 by 667. A long design name wraps within the paired preview card."
+            /></a>
+            <figcaption>
+              <strong>375 × 667, Arabic fullscreen</strong>The logical start, menu button and Open
+              arrow follow Arabic reading direction. The thumbnails retain their physical garment
+              sides.
+            </figcaption>
+          </figure>
+          <figure>
+            <a href="landscape-phone.webp"
+              ><img
+                loading="lazy"
+                src="landscape-phone.webp"
+                alt="Short 667 by 375 landscape Saved panel with the labeled front and back next to the name and Open action."
+            /></a>
+            <figcaption>
+              <strong>667 × 375, English fullscreen</strong>A single design uses a horizontal card
+              when the sheet has room. Its previews and actions fit together in the short viewport.
+            </figcaption>
+          </figure>
+        </div>
+      </section>
+      <details>
+        <summary>Card layout comparison and secondary actions</summary>
+        <div class="pair">
+          <figure>
+            <a href="design-alternatives.webp"
+              ><img
+                loading="lazy"
+                src="design-alternatives.webp"
+                alt="The same English project in a large paired-preview card and a compact alternative with vertically stacked garment thumbnails."
+            /></a>
+            <figcaption>
+              <strong>Two actual layouts in the same desktop rail</strong>The paired stage preserves
+              recognizable artwork and gives long names the full rail width. The compact alternative
+              shortened the card at the cost of smaller garments and more name wrapping.
+            </figcaption>
+          </figure>
+          <figure>
+            <a href="project-menu.webp"
+              ><img
+                loading="lazy"
+                src="project-menu.webp"
+                alt="One menu contains Rename, Duplicate, Export ONYX project and Delete, with Delete separated at the end."
+            /></a>
+            <figcaption>
+              <strong>More actions</strong>Arrow keys move through the menu. Escape returns focus to
+              the card’s More button.
+            </figcaption>
+          </figure>
+        </div>
+      </details>
+      <details>
+        <summary>First save, recovery and portable files</summary>
+        <div class="pair">
+          <figure>
+            <a href="first-save.webp"
+              ><img
+                loading="lazy"
+                src="first-save.webp"
+                alt="First save shows Untitled design, a New design label, editable name, and the local-browser destination."
+            /></a>
+            <figcaption>
+              <strong>First save</strong>The new design has no stored previews yet.
+            </figcaption>
+          </figure>
+          <figure>
+            <a href="empty.webp"
+              ><img
+                loading="lazy"
+                src="empty.webp"
+                alt="The empty device library says no designs have been saved yet."
+            /></a>
+            <figcaption>
+              <strong>Empty library</strong>The loading state ends after the first IndexedDB read
+              completes.
+            </figcaption>
+          </figure>
+          <figure>
+            <a href="recovery.webp"
+              ><img
+                loading="lazy"
+                src="recovery.webp"
+                alt="A named and dated recovery draft offers Recover draft and Discard draft."
+            /></a>
+            <figcaption>
+              <strong>Recovery</strong>Automatic drafts stay separate from manual saves.
+            </figcaption>
+          </figure>
+          <figure>
+            <a href="transfers.webp"
+              ><img
+                loading="lazy"
+                src="transfers.webp"
+                alt="The Portable files section offers .ox import and export. A separate capture shows an export in progress with Cancel."
+            /></a>
+            <figcaption>
+              <strong>Portable files</strong>Export progress describes package preparation before
+              the download starts.
+            </figcaption>
+          </figure>
+        </div>
+      </details>
+      <details>
+        <summary>Errors with the current design still open</summary>
+        <div class="pair">
+          <figure>
+            <a href="invalid-file.webp"
+              ><img
+                loading="lazy"
+                src="invalid-file.webp"
+                alt="An alert explains that the file contains missing or damaged project data and confirms that the current design is still open."
+            /></a>
+            <figcaption>
+              <strong>Damaged .ox file</strong>This capture used an invalid local test file.
+            </figcaption>
+          </figure>
+          <figure>
+            <a href="storage-error.webp"
+              ><img
+                loading="lazy"
+                src="storage-error.webp"
+                alt="A quota alert offers a direct Export .ox action to keep the current design."
+            /></a>
+            <figcaption>
+              <strong>Storage failure</strong>This capture used a controlled quota error during the
+              preview write of a real save.
+            </figcaption>
+          </figure>
+        </div>
+      </details>
+    </main>
+    <footer>
+      <p>
+        <a href="../../../../phase-03/saved-designs-release.md">Release verification</a> ·
+        <a href="../../../../phase-03/hoodie-placement-and-rendering.md"
+          >Hoodie placement comparisons</a
+        >
+      </p>
+    </footer>
+  </body>
+</html>

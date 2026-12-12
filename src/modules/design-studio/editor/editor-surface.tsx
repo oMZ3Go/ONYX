@@ -2,13 +2,16 @@
 
 import {
   useEffect,
+  useId,
   useLayoutEffect,
   useRef,
   useState,
   type CSSProperties,
   type PointerEvent,
+  type ReactNode,
 } from "react";
-import { Stage, Layer, Image as KonvaImage } from "react-konva";
+import { Stage, Layer, Group, Image as KonvaImage, Shape } from "react-konva";
+import { drawEditedImage, maskPath as imageMaskPath } from "./image-render";
 import type Konva from "konva";
 import type { DesignObject, Transform } from "./document";
 import type { Editor } from "./use-editor";
@@ -35,6 +38,7 @@ import {
   type ResizeHandle,
 } from "./resize";
 import { resolveCatalogSource } from "./catalog-assets";
+import { embeddedURL } from "../projects/active-resources";
 import { decodeOriginal } from "./decoded-image";
 import { TextPaint, useSurfaceFonts } from "./text-paint";
 import { VectorPaint } from "./vector-paint";
@@ -42,7 +46,15 @@ import { dragShapeHandle, shapeHandles, type ShapeHandle } from "./shape-handles
 import { vectorName } from "./vector-catalog";
 import { NativeTextEditor } from "./native-text-editor";
 import { hasSeamRegistration, seamScene } from "./seam-mapping";
-import { decorationMask, SurfaceHits } from "./decoration-surface";
+import { vectorRegistration } from "./garment-parts";
+import { garmentPartClip, vectorMaskURL } from "./vector-hoodie";
+import {
+  decorationMask,
+  fullyClippedFrame,
+  onDecorationSurface,
+  SurfaceHits,
+} from "./decoration-surface";
+import { garmentLabels } from "./garment-actions";
 import { FragmentHits } from "./seam-controls";
 import { ProjectedFragment, SourceRemainder } from "./seam-paint";
 import { renderPixelRatio } from "./render-quality";
@@ -72,10 +84,11 @@ function Artwork({
 }) {
   const [image, setImage] = useState<HTMLImageElement>();
   const asset = editor.state.project.assets[object.assetId];
-  const src =
+  const source =
     asset?.source.kind === "local"
       ? editor.controller.uploads.resolve(asset.id)?.url
       : asset && resolveCatalogSource(asset);
+  const src = source && (embeddedURL(source) ?? source);
   const assetId = asset?.id;
   const sourceWidth = asset?.pixels?.width,
     sourceHeight = asset?.pixels?.height;
@@ -99,6 +112,27 @@ function Artwork({
       active = false;
     };
   }, [src, sourceWidth, sourceHeight, onError, assetId]);
+  if (object.kind === "image" && object.imageEdit) {
+    const draft = { crop: object.crop, imageEdit: object.imageEdit };
+    return (
+      <Shape
+        x={transform.centerX}
+        y={transform.centerY}
+        offsetX={transform.width / 2}
+        offsetY={transform.height / 2}
+        scaleX={transform.flipX ? -1 : 1}
+        scaleY={transform.flipY ? -1 : 1}
+        rotation={transform.rotationDeg}
+        opacity={object.opacity}
+        listening={false}
+        perfectDrawEnabled={false}
+        sceneFunc={(context) => {
+          if (image)
+            drawEditedImage(context._context, image, draft, transform.width, transform.height);
+        }}
+      />
+    );
+  }
   return (
     <KonvaImage
       image={image}
@@ -135,6 +169,7 @@ export default function EditorSurface({
     doc = state.project.sides[side];
   const center = garmentCenter(side, doc.space);
   const host = useRef<HTMLDivElement>(null);
+  const maskNamespace = useId();
   const lastTextPress = useRef<{ id: string; time: number; x: number; y: number } | null>(null);
   const fonts = useSurfaceFonts(state.project);
   const suppressClick = useRef(false);
@@ -241,7 +276,21 @@ export default function EditorSurface({
   const overflow = needsViewportPaint(doc, side === state.activeSide ? state.transient : undefined);
   const expanded = overflow ? viewportFrame : undefined;
   const registered = hasSeamRegistration(state.project);
-  const mask = registered ? decorationMask(side, maskSrc) : maskSrc;
+  const vector = registered && state.project.garment.registration === vectorRegistration;
+  const maskPath = vector
+    ? vectorMaskURL(side)
+    : registered
+      ? decorationMask(side, maskSrc)
+      : maskSrc;
+  const mask = embeddedURL(maskPath) ?? maskPath;
+  const restrictPaint = (object: DesignObject, key: string, artwork: ReactNode) =>
+    vector && object.garmentPart ? (
+      <Group key={key} clipFunc={() => [garmentPartClip(side, object.garmentPart)]}>
+        {artwork}
+      </Group>
+    ) : (
+      artwork
+    );
   // Fix the compact coordinate system to the document. Remembering the first
   // measured host size introduces slightly different X/Y sampling after a
   // panel resize or remount because CSS rounds each physical axis separately.
@@ -300,6 +349,24 @@ export default function EditorSurface({
     .map((id) => doc.objectsById[id]!)
     .filter((o) => o?.visible && !o.locked);
   const box = selected.length ? selectionFrame(selected.map(transforms)) : null;
+  // The pointer is captured on the editor surface, never on this grip. Check
+  // committed frames so leaving a mask mid-drag cannot replace the active hit.
+  const canRecover =
+    interactive &&
+    registered &&
+    state.activeSide === side &&
+    box &&
+    selected.length === state.selection[side].length;
+  const targeted = selected.some((item) => item.garmentPart);
+  const showGrip =
+    canRecover &&
+    (targeted
+      ? selected.every(
+          (item) =>
+            (state.clipGarment || item.garmentPart) &&
+            fullyClippedFrame(side, item.transform, vector, item.garmentPart),
+        )
+      : state.clipGarment && !onDecorationSurface(side, box.centerX, box.centerY, vector));
   const scaleX = size.width / doc.space.width,
     scaleY = size.height / doc.space.height;
   const selectedShape =
@@ -558,29 +625,89 @@ export default function EditorSurface({
             listening={false}
           >
             <Layer ref={layer} listening={false} imageSmoothingEnabled>
-              {incoming.map((part) => (
-                <ProjectedFragment key={part.object.id + part.sourceEdge} part={part}>
-                  {paint(part.object, part.transform)}
-                </ProjectedFragment>
-              ))}
+              {incoming.map((part) =>
+                restrictPaint(
+                  part.object,
+                  part.object.id + part.sourceEdge,
+                  <ProjectedFragment key={part.object.id + part.sourceEdge} part={part}>
+                    {paint(part.object, part.transform)}
+                  </ProjectedFragment>,
+                ),
+              )}
               {doc.layerOrder.map((id) => {
                 const object = doc.objectsById[id]!;
                 if (!object.visible) return null;
                 const artwork = paint(object, transforms(object));
                 const parts = outgoing.get(id);
-                return parts ? (
-                  <SourceRemainder key={id} parts={parts}>
-                    {artwork}
-                  </SourceRemainder>
-                ) : (
-                  artwork
+                return restrictPaint(
+                  object,
+                  id,
+                  parts ? (
+                    <SourceRemainder key={id} parts={parts}>
+                      {artwork}
+                    </SourceRemainder>
+                  ) : (
+                    artwork
+                  ),
                 );
               })}
             </Layer>
           </Stage>
         )}
       </div>
-      <SurfaceHits side={side} clipped={registered && state.clipGarment}>
+      {interactive && registered && state.clipGarment && (
+        <div className="ds-logical-hits" aria-hidden="true">
+          {doc.layerOrder.map((id) => {
+            const object = doc.objectsById[id]!;
+            if (
+              !object.visible ||
+              object.locked ||
+              object.garmentPart ||
+              !fullyClippedFrame(side, object.transform, vector)
+            )
+              return null;
+            const t = transforms(object);
+            // Huge invisible objects leave their surrounding empty space available for camera gestures.
+            const maxHit = (176 * 100) / zoom;
+            return (
+              <span
+                key={id}
+                className="ds-logical-hit"
+                data-logical-object={id}
+                style={{
+                  left: t.centerX * scaleX,
+                  top: t.centerY * scaleY,
+                  width: Math.min(t.width * scaleX, maxHit),
+                  height: Math.min(t.height * scaleY, maxHit),
+                  transform: `translate(-50%, -50%) rotate(${t.rotationDeg}deg)`,
+                }}
+                onPointerDown={(event) => start(event, id)}
+              />
+            );
+          })}
+        </div>
+      )}
+      {showGrip && box && (
+        <button
+          type="button"
+          className="ds-selection-recovery"
+          data-targeted={targeted}
+          title={garmentLabels[locale].move}
+          aria-label={garmentLabels[locale].move}
+          tabIndex={-1}
+          style={
+            {
+              left: box.centerX * scaleX,
+              top: box.centerY * scaleY,
+              "--ds-handle-unit": `${100 / zoom}px`,
+            } as CSSProperties
+          }
+          onPointerDown={(event) => start(event, undefined, "move")}
+        >
+          <StudioIcon name="move" />
+        </button>
+      )}
+      <SurfaceHits side={side} clipped={registered && state.clipGarment} vector={vector}>
         {interactive && (
           <FragmentHits parts={incoming} side={side} editor={editor} copy={copy} locale={locale} />
         )}
@@ -598,7 +725,9 @@ export default function EditorSurface({
                 : object.kind === "shape" || object.kind === "sticker"
                   ? vectorName(object, locale)
                   : object.name);
-            return (
+            const mask = object.kind === "image" ? object.imageEdit?.mask : undefined;
+            const clipId = maskNamespace + "-" + id;
+            const hit = (
               <button
                 key={id}
                 type="button"
@@ -606,19 +735,40 @@ export default function EditorSurface({
                 aria-label={name}
                 aria-pressed={state.selection[side].includes(id)}
                 data-object-id={id}
+                data-garment-part={object.garmentPart}
                 data-transform={JSON.stringify(object.transform)}
                 style={{
                   left: `${(t.centerX / doc.space.width) * 100}%`,
                   top: `${(t.centerY / doc.space.height) * 100}%`,
                   width: t.width * scaleX,
                   height: t.height * scaleY,
-                  transform: `translate(-50%, -50%) rotate(${t.rotationDeg}deg)`,
+                  clipPath: mask ? "url(#" + clipId + ")" : undefined,
+                  transform:
+                    `translate(-50%, -50%) rotate(${t.rotationDeg}deg)` +
+                    (mask ? ` scale(${t.flipX ? -1 : 1},${t.flipY ? -1 : 1})` : ""),
                 }}
                 onPointerDown={(event) => start(event, id)}
                 onClick={(event) => {
                   if (event.detail === 0) controller.select(side, [id], event.shiftKey);
                 }}
-              />
+              >
+                {mask && (
+                  <svg className="ds-edge-clip-def" aria-hidden="true" width="0" height="0">
+                    <defs>
+                      <clipPath id={clipId} clipPathUnits="objectBoundingBox">
+                        <path d={imageMaskPath(mask)} transform="scale(.01)" clipRule="evenodd" />
+                      </clipPath>
+                    </defs>
+                  </svg>
+                )}
+              </button>
+            );
+            return vector && object.garmentPart ? (
+              <SurfaceHits key={id} side={side} part={object.garmentPart} vector clipped>
+                {hit}
+              </SurfaceHits>
+            ) : (
+              hit
             );
           })}
       </SurfaceHits>

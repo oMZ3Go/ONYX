@@ -1,29 +1,37 @@
 import { StudioIcon } from "../components/studio-icon";
+import { garmentPartCopy } from "../components/garment-part-copy";
+import { hasPartOnSide } from "./garment-parts";
 import { useId } from "react";
 import { currentWrapMapping, type DesignObject } from "./document";
 import type { LocalizedStudioProps, Side } from "../types";
 import type { Editor } from "./use-editor";
 import {
   hasSeamRegistration,
+  otherSide,
   exceedsEdgeProfile,
   seamScene,
   type SeamFragment,
 } from "./seam-mapping";
 import { polygonArea } from "./edge-profile";
 import { vectorName } from "./vector-catalog";
+import { SurfaceHits } from "./decoration-surface";
 import "./seam-controls.css";
 
 type Props = { editor: Editor } & LocalizedStudioProps;
 export function SeamWrapControl({
   editor,
   copy,
+  locale,
   object,
 }: Props & { object: DesignObject | undefined }) {
   if (!object || !hasSeamRegistration(editor.state.project)) return null;
   const { state } = editor;
+  const canContinue =
+    !object.garmentPart || hasPartOnSide(object.garmentPart, otherSide(state.activeSide));
   const legacy = object.seamWrap && object.seamWrap.mapping !== currentWrapMapping;
   const limited =
     object.visible &&
+    !object.garmentPart &&
     object.seamWrap &&
     !legacy &&
     exceedsEdgeProfile(
@@ -41,12 +49,20 @@ export function SeamWrapControl({
         <input
           type="checkbox"
           checked={Boolean(object.seamWrap)}
-          disabled={object.locked || !object.visible}
+          disabled={object.locked || !object.visible || !canContinue}
           onChange={(event) => editor.controller.setSeamWrap(event.target.checked)}
         />
-        {copy.seams.toggle}
+        {object.garmentPart ? garmentPartCopy[locale].continuePart : copy.seams.toggle}
       </label>
-      <p>{legacy ? copy.seams.legacy : copy.seams.hint}</p>
+      <p>
+        {!canContinue
+          ? garmentPartCopy[locale].localOnly
+          : object.garmentPart
+            ? garmentPartCopy[locale].continuationHint
+            : legacy
+              ? copy.seams.legacy
+              : copy.seams.hint}
+      </p>
       {limited && <p className="ds-edge-limit">{copy.seams.limit}</p>}
     </fieldset>
   );
@@ -78,9 +94,17 @@ export function FragmentHits({
   }
   return (
     <>
-      {[...bySource.values()].map((p) => (
-        <FragmentHit key={p[0]!.object.id} parts={p} side={side} {...props} />
-      ))}
+      {[...bySource.values()].map((p) => {
+        const { id, garmentPart } = p[0]!.object;
+        const hit = <FragmentHit key={id} parts={p} side={side} {...props} />;
+        return garmentPart ? (
+          <SurfaceHits key={id} side={side} part={garmentPart} vector clipped>
+            {hit}
+          </SurfaceHits>
+        ) : (
+          hit
+        );
+      })}
     </>
   );
 }

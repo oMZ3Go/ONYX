@@ -1,6 +1,6 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useLayoutEffect, useRef, useSyncExternalStore, type RefObject } from "react";
 import { parseWorkspaceTheme, workspaceThemeKey } from "./preferences";
 import type { WorkspaceTheme } from "./types";
 
@@ -25,8 +25,25 @@ function snapshot() {
     return memory ?? "dark";
   }
 }
-export function useWorkspaceTheme(initialTheme: WorkspaceTheme) {
+export function useWorkspaceTheme(
+  initialTheme: WorkspaceTheme,
+  root: RefObject<HTMLElement | null>,
+) {
   const theme = useSyncExternalStore(subscribe, snapshot, () => initialTheme);
+  const previous = useRef(theme);
+  useLayoutEffect(() => {
+    if (previous.current === theme) return;
+    previous.current = theme;
+    // Interpolating opposite foreground and background palettes crosses equal
+    // luminance. Apply both before paint while preserving unrelated motion.
+    for (const animation of root.current?.getAnimations({ subtree: true }) ?? []) {
+      if (!(animation instanceof CSSTransition)) continue;
+      const target = animation.effect instanceof KeyframeEffect ? animation.effect.target : null;
+      if (animation.transitionProperty.endsWith("color") || target?.matches(".ds-environment")) {
+        animation.finish();
+      }
+    }
+  }, [root, theme]);
   const setTheme = (next: WorkspaceTheme) => {
     memory = next;
     try {

@@ -1,0 +1,403 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ONYX | دليل المراجعة البصرية</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        font:
+          16px/1.65 system-ui,
+          sans-serif;
+        background: #061620;
+        color: #f0f5f8;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        max-width: 1300px;
+        padding: clamp(12px, 4vw, 48px);
+        margin: auto;
+      }
+      header {
+        padding-block: 26px;
+      }
+      b {
+        font: 700 0.88rem/1.4 system-ui;
+        letter-spacing: 0.12em;
+        color: #a8d1e6;
+      }
+      h1,
+      h2 {
+        line-height: 1.28;
+        margin: 0.45em 0;
+      }
+      h1 {
+        font-size: clamp(1.7rem, 5vw, 3rem);
+      }
+      h2 {
+        font-size: 1.5rem;
+      }
+      a {
+        color: #afd8f0;
+        text-underline-offset: 0.32em;
+      }
+      p {
+        color: #b4cad7;
+        max-width: 72ch;
+        margin: 0.5rem 0 1.4rem;
+      }
+      nav {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.45rem 1.35rem;
+        align-items: center;
+      }
+      nav a {
+        padding: 0.52rem 0.05rem;
+      }
+      nav a:first-child {
+        color: #092232;
+        background: #a7cfe3;
+        border-radius: 8px;
+        padding: 0.65rem 1rem;
+        font-weight: 700;
+        text-decoration: none;
+      }
+      section {
+        padding: 1.25rem 0 2.4rem;
+        border-top: 1px solid #335361;
+      }
+      div {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 405px), 1fr));
+        gap: 22px;
+      }
+      figure {
+        margin: 0;
+        min-width: 0;
+      }
+      figure img,
+      video {
+        background: #0e2634;
+        width: 100%;
+        height: clamp(280px, 38vw, 460px);
+        object-fit: contain;
+        display: block;
+        border-radius: 10px;
+        border: 1px solid #335361;
+      }
+      figcaption {
+        padding: 9px 0;
+      }
+      a:focus-visible,
+      video:focus-visible {
+        outline: 3px solid #c3ecff;
+        outline-offset: 3px;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <b dir="ltr">ONYX / STUDIO 03.3 + 03.4</b>
+      <h1>دليل المراجعة البصرية</h1>
+      <p>
+        اختر صورة لعرضها بالحجم الكامل أو شغّل تسجيل الحركة. اللقطات من نسخة الإنتاج في Chromium على
+        Windows، مع محاكاة اللمس على الشاشات الصغيرة.
+      </p>
+      <nav aria-label="أقسام الدليل">
+        <a href="dawn.ox" download>تنزيل مشروع فجر <bdi dir="ltr">.ox</bdi></a
+        ><a href="#review">المراجعة والمقاس</a><a href="#cotton">خامة الهودي</a
+        ><a href="#placement">التحكم في الأجزاء</a><a href="#edit">تحرير الصور</a
+        ><a href="#workspace">الأدوات والحفظ</a>
+      </nav>
+    </header>
+    <main>
+      <section id="review">
+        <h2>المراجعة والمقاس</h2>
+        <p>
+          عينة «فجر» على هودي أزرق. استوردنا التصميم بحجم L وكمية قطعتين، ثم جرّبنا تغيير المقاس
+          والعدد وحفظ نسخة والعودة إلى المحرّر.
+        </p>
+        <div>
+          <figure>
+            <video
+              aria-label="التفاف الرسم من الأمام إلى الخلف"
+              playsinline
+              controls
+              muted
+              preload="none"
+              poster="review/1440-en-dark-both.webp"
+              src="review/1440-en-dark.webm"
+            ></video>
+            <figcaption>
+              التفاف الرسم من الأمام إلى الخلف ·
+              <a href="review/1440-en-dark-both.webp">لقطة ثابتة</a>
+            </figcaption>
+          </figure>
+          <figure>
+            <video
+              aria-label="من الاستيراد إلى الحفظ في واجهة عربية"
+              playsinline
+              controls
+              muted
+              preload="none"
+              poster="review/390-ar-light-front.webp"
+              src="review/390-ar-light.webm"
+            ></video>
+            <figcaption>
+              من الاستيراد إلى الحفظ في واجهة عربية ·
+              <a href="review/390-ar-light-front.webp">لقطة ثابتة</a>
+            </figcaption>
+          </figure>
+          <figure>
+            <a href="review/390-ar-light-guide.webp"
+              ><img
+                loading="lazy"
+                src="review/390-ar-light-guide.webp"
+                alt="دليل المقاسات عند غياب بيانات المورّد"
+            /></a>
+            <figcaption>دليل المقاسات عند غياب بيانات المورّد</figcaption>
+          </figure>
+          <figure>
+            <a href="review/390-ar-light-summary.webp"
+              ><img
+                loading="lazy"
+                src="review/390-ar-light-summary.webp"
+                alt="ملخّص التصميم بعد اختيار XL وثلاث قطع"
+            /></a>
+            <figcaption>ملخّص التصميم بعد اختيار XL وثلاث قطع</figcaption>
+          </figure>
+          <figure>
+            <a href="review/667-ar-dark-front.webp"
+              ><img
+                loading="lazy"
+                src="review/667-ar-dark-front.webp"
+                alt="هاتف أفقي، عرض 667 بكسل"
+            /></a>
+            <figcaption>هاتف أفقي، عرض 667 بكسل</figcaption>
+          </figure>
+          <figure>
+            <a href="review/320-en-dark-front.webp"
+              ><img loading="lazy" src="review/320-en-dark-front.webp" alt="العرض الأدنى، 320 بكسل"
+            /></a>
+            <figcaption>العرض الأدنى، 320 بكسل</figcaption>
+          </figure>
+          <figure>
+            <a href="review/768-en-light-front.webp"
+              ><img
+                loading="lazy"
+                src="review/768-en-light-front.webp"
+                alt="جهاز لوحي بالوضع الرأسي"
+            /></a>
+            <figcaption>جهاز لوحي بالوضع الرأسي</figcaption>
+          </figure>
+          <figure>
+            <a href="review/1024-ar-dark-front.webp"
+              ><img
+                loading="lazy"
+                src="review/1024-ar-dark-front.webp"
+                alt="واجهة عربية بعرض 1024 بكسل"
+            /></a>
+            <figcaption>واجهة عربية بعرض 1024 بكسل</figcaption>
+          </figure>
+        </div>
+      </section>
+      <section id="cotton">
+        <h2>خامة الهودي</h2>
+        <p>
+          يعرض كل صف من صور المقارنة التظليل السابق يسارًا والخامة الجديدة يمينًا. الألوان تجريبية،
+          وتبقى مطابقة القماش الحقيقي بحاجة إلى عيّنات.
+        </p>
+        <div>
+          <figure>
+            <a href="cotton/fitted-dark.webp"
+              ><img loading="lazy" src="cotton/fitted-dark.webp" alt="المقارنة على خلفية داكنة"
+            /></a>
+            <figcaption>المقارنة على خلفية داكنة</figcaption>
+          </figure>
+          <figure>
+            <a href="cotton/fitted-light.webp"
+              ><img loading="lazy" src="cotton/fitted-light.webp" alt="المقارنة على خلفية فاتحة"
+            /></a>
+            <figcaption>المقارنة على خلفية فاتحة</figcaption>
+          </figure>
+          <figure>
+            <a href="cotton/fibre-details.webp"
+              ><img
+                loading="lazy"
+                src="cotton/fibre-details.webp"
+                alt="النسيج والخياطة والأساور عند التكبير"
+            /></a>
+            <figcaption>النسيج والخياطة والأساور عند التكبير</figcaption>
+          </figure>
+          <figure>
+            <video
+              aria-label="تغيير اللون على الوجهين"
+              playsinline
+              controls
+              muted
+              preload="none"
+              poster="cotton/swatches-en.webp"
+              src="cotton/dyes.webm"
+            ></video>
+            <figcaption>
+              تغيير اللون على الوجهين · <a href="cotton/swatches-en.webp">لقطة ثابتة</a>
+            </figcaption>
+          </figure>
+        </div>
+      </section>
+      <section id="placement">
+        <h2>التحكم في الأجزاء</h2>
+        <p>
+          يظل مقبض التحريك متاحًا حتى عند خروج الرسم بكامله عن الجيب. يعود الرسم بالتحريك مع الحفاظ
+          على حجمه وزاويته.
+        </p>
+        <div>
+          <figure>
+            <video
+              aria-label="إعادة الرسم بالفأرة"
+              playsinline
+              controls
+              muted
+              preload="none"
+              poster="placement/en-recovered.webp"
+              src="placement/en-pocket-recovery.webm"
+            ></video>
+            <figcaption>
+              إعادة الرسم بالفأرة · <a href="placement/en-recovered.webp">لقطة ثابتة</a>
+            </figcaption>
+          </figure>
+          <figure>
+            <video
+              aria-label="إعادة الرسم باللمس"
+              playsinline
+              controls
+              muted
+              preload="none"
+              poster="placement/ar-recovered.webp"
+              src="placement/ar-pocket-recovery.webm"
+            ></video>
+            <figcaption>
+              إعادة الرسم باللمس · <a href="placement/ar-recovered.webp">لقطة ثابتة</a>
+            </figcaption>
+          </figure>
+          <figure>
+            <a href="placement/en-placement.webp"
+              ><img
+                loading="lazy"
+                src="placement/en-placement.webp"
+                alt="موضع الطبقة ومنطقة ظهورها"
+            /></a>
+            <figcaption>موضع الطبقة ومنطقة ظهورها</figcaption>
+          </figure>
+          <figure>
+            <a href="placement/ar-hood.webp"
+              ><img loading="lazy" src="placement/ar-hood.webp" alt="اختيار غطاء الرأس"
+            /></a>
+            <figcaption>اختيار غطاء الرأس</figcaption>
+          </figure>
+        </div>
+      </section>
+      <section id="edit">
+        <h2>تحرير الصور</h2>
+        <p>تبقى الصورة الأصلية داخل المشروع. يمكن تغيير القص والتكبير والقناع بعد إضافة الطبقة.</p>
+        <div>
+          <figure>
+            <a href="image-circle-en-1440.webp"
+              ><img loading="lazy" src="image-circle-en-1440.webp" alt="تحرير قناع دائري"
+            /></a>
+            <figcaption>تحرير قناع دائري</figcaption>
+          </figure>
+          <figure>
+            <video
+              aria-label="الرسم الحر والتكبير بإصبعين"
+              playsinline
+              controls
+              muted
+              preload="none"
+              poster="image-lasso-ar-390.webp"
+              src="image-edit-touch-ar.webm"
+            ></video>
+            <figcaption>
+              الرسم الحر والتكبير بإصبعين · <a href="image-lasso-ar-390.webp">لقطة ثابتة</a>
+            </figcaption>
+          </figure>
+          <figure>
+            <a href="image-crop-en-320.webp"
+              ><img loading="lazy" src="image-crop-en-320.webp" alt="القص على شاشة صغيرة"
+            /></a>
+            <figcaption>القص على شاشة صغيرة</figcaption>
+          </figure>
+          <figure>
+            <a href="image-lasso-ar-667.webp"
+              ><img loading="lazy" src="image-lasso-ar-667.webp" alt="الرسم الحر في الوضع الأفقي"
+            /></a>
+            <figcaption>الرسم الحر في الوضع الأفقي</figcaption>
+          </figure>
+        </div>
+      </section>
+      <section id="workspace">
+        <h2>الأدوات والحفظ</h2>
+        <p>
+          معاينة واحدة للنص. يلتقط الحفظ الوجه المعروض ويستخدم الزوج نفسه للبطاقة. صوّرنا كل
+          العمليات ببيانات اختبار داخل ملفات متصفح منفصلة.
+        </p>
+        <div>
+          <figure>
+            <video
+              aria-label="الحفظ والنسخ والحذف وتبديل اللغة"
+              playsinline
+              controls
+              muted
+              preload="none"
+              poster="session/actions.webp"
+              src="session/project-actions.webm"
+            ></video>
+            <figcaption>
+              الحفظ والنسخ والحذف وتبديل اللغة · <a href="session/actions.webp">لقطة ثابتة</a>
+            </figcaption>
+          </figure>
+          <figure>
+            <a href="session/ink.webp"
+              ><img loading="lazy" src="session/ink.webp" alt="تنسيق النص والتأثيرات داخل اللوحة"
+            /></a>
+            <figcaption>تنسيق النص والتأثيرات داخل اللوحة</figcaption>
+          </figure>
+          <figure>
+            <a href="session/save-proof.webp"
+              ><img loading="lazy" src="session/save-proof.webp" alt="معاينة المسوّدة لحظة الحفظ"
+            /></a>
+            <figcaption>معاينة المسوّدة لحظة الحفظ</figcaption>
+          </figure>
+          <figure>
+            <a href="session/actions-ar-light.webp"
+              ><img
+                loading="lazy"
+                src="session/actions-ar-light.webp"
+                alt="قائمة عمليات التصميم بالعربية"
+            /></a>
+            <figcaption>قائمة عمليات التصميم بالعربية</figcaption>
+          </figure>
+          <figure>
+            <a href="session/390-ar-light-type.webp"
+              ><img loading="lazy" src="session/390-ar-light-type.webp" alt="إضافة النص على الهاتف"
+            /></a>
+            <figcaption>إضافة النص على الهاتف</figcaption>
+          </figure>
+          <figure>
+            <a href="session/375-en-light-menu.webp"
+              ><img
+                loading="lazy"
+                src="session/375-en-light-menu.webp"
+                alt="قائمة المكتبة على الهاتف"
+            /></a>
+            <figcaption>قائمة المكتبة على الهاتف</figcaption>
+          </figure>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>

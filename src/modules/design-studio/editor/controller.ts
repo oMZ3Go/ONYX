@@ -24,12 +24,24 @@ import {
 } from "./vector-model";
 import { fontManifest, textFontReady } from "./text-fonts";
 import { availableTextLayout, layoutText } from "./text-layout";
-import { parseEditorProject } from "./validation";
+import { documentLimits, parseEditorProject } from "./validation";
 import { catalogAsset, resolvePlacementProduct } from "./catalog-assets";
 import { UploadRepository } from "./upload-repository";
+import { originalDraft, type ImageDraft } from "./image-model";
 import { apply, objectToDocument } from "./coordinates";
-import { hasSeamRegistration } from "./seam-mapping";
+import { hasSeamRegistration, otherSide } from "./seam-mapping";
+import { garmentPartAnchor } from "./vector-hoodie";
+import { correspondingPlacement, reflectPlacement } from "./garment-placement";
+import {
+  hasPartOnSide,
+  hoodieColors,
+  mirroredPart,
+  vectorRegistration,
+  type GarmentPart,
+  type HoodieColor,
+} from "./garment-parts";
 import { garmentCenter } from "../grid";
+import { isQuantity, reviewQuantity, reviewSizes } from "../review/sizes";
 
 export const HISTORY_LIMIT = 100;
 const HISTORY_BYTES = 8 * 1024 * 1024;
@@ -42,6 +54,8 @@ type Entry = {
   assetsAfter: EditorProject["assets"];
   fontsBefore: EditorProject["fonts"];
   fontsAfter: EditorProject["fonts"];
+  garmentBefore: EditorProject["garment"];
+  garmentAfter: EditorProject["garment"];
   bytes: number;
 };
 export interface EditorState {
@@ -128,6 +142,13 @@ export class EditorController {
     };
   }
   getSnapshot = () => this.state;
+  setProjectIdentity(id: string, createdAt: string) {
+    if (this.state.project.id !== id || this.state.project.createdAt !== createdAt) {
+      const updatedAt =
+        this.state.project.updatedAt < createdAt ? createdAt : this.state.project.updatedAt;
+      this.emit({ project: { ...this.state.project, id, createdAt, updatedAt } });
+    }
+  }
   subscribe = (listener: () => void) => {
     this.listeners.add(listener);
     return () => {
@@ -182,6 +203,63 @@ export class EditorController {
   setLinkDimensions(linkDimensions: boolean) {
     if (this.state.linkDimensions !== linkDimensions) this.emit({ linkDimensions });
   }
+  /** Persist review choices without spending an artwork Undo or discarding Redo. */
+  setReview(sizeId: string | null, quantity: number) {
+    const { project } = this.state;
+    if (
+      !isQuantity(quantity) ||
+      (project.garment.sizeId === sizeId && reviewQuantity(project) === quantity) ||
+      (sizeId !== null &&
+        !reviewSizes(project, "en", this.catalog).some(
+          (size) => size.id === sizeId && size.available,
+        ))
+    )
+      return false;
+    this.cancel();
+    this.emit({
+      project: {
+        ...project,
+        revision: project.revision + 1,
+        updatedAt: this.now(),
+        garment: { ...project.garment, sizeId },
+        review: { quantity },
+      },
+    });
+    return true;
+  }
+  setHoodieColor(color: HoodieColor) {
+    const { project, activeSide } = this.state;
+    if (
+      project.garment.registration !== vectorRegistration ||
+      project.garment.color === color ||
+      !hoodieColors.includes(color)
+    )
+      return false;
+    this.commit(activeSide, project.sides[activeSide], project.assets, project.fonts, {
+      ...project.garment,
+      color,
+    });
+    return true;
+  }
+  setGarmentPart(part: GarmentPart | undefined) {
+    const { activeSide: side, project, selection } = this.state;
+    const object = this.editable()[0];
+    if (
+      project.garment.registration !== vectorRegistration ||
+      selection[side].length !== 1 ||
+      !object ||
+      object.garmentPart === part ||
+      (part !== undefined && !hasPartOnSide(part, side))
+    )
+      return false;
+    const doc = project.sides[side];
+    const updated = { ...object };
+    if (part) updated.garmentPart = part;
+    else delete updated.garmentPart;
+    delete updated.seamWrap;
+    this.commit(side, { ...doc, objectsById: { ...doc.objectsById, [object.id]: updated } });
+    return true;
+  }
   setSeamWrap(enabled: boolean) {
     const { activeSide: side, project, selection } = this.state;
     const object = this.editable()[0];
@@ -189,7 +267,9 @@ export class EditorController {
       selection[side].length !== 1 ||
       !object ||
       Boolean(object.seamWrap) === enabled ||
-      (enabled && !hasSeamRegistration(project))
+      (enabled &&
+        (!hasSeamRegistration(project) ||
+          (object.garmentPart && !hasPartOnSide(object.garmentPart, otherSide(side)))))
     )
       return;
     const updated = { ...object };
@@ -208,15 +288,27 @@ export class EditorController {
     for (const id of ids) if (objects[id]) objects[id] = { ...objects[id], locked };
     this.commit(side, { ...doc, objectsById: objects });
   }
-  centerSelection(axis: "x" | "y") {
+  recoverSelection() {
+    const [object] = this.editable();
+    const side = this.state.activeSide;
+    if (this.state.selection[side].length === 1 && object?.garmentPart) {
+      const { x, y } = garmentPartAnchor(side, object.garmentPart);
+      this.transforms(side, { [object.id]: { ...object.transform, centerX: x, centerY: y } });
+    } else this.centerSelection("both");
+  }
+  centerSelection(axis: "x" | "y" | "both") {
     const objects = this.editable();
-    if (!objects.length) return;
+    if (
+      !objects.length ||
+      (axis === "both" && objects.length !== this.state.selection[this.state.activeSide].length)
+    )
+      return;
     const side = this.state.activeSide,
       space = this.state.project.sides[side].space,
       reference = garmentCenter(side, space),
       b = bounds(objects.map((o) => o.transform));
-    const dx = axis === "x" ? reference.x - b.centerX : 0,
-      dy = axis === "y" ? reference.y - b.centerY : 0;
+    const dx = axis !== "y" ? reference.x - b.centerX : 0,
+      dy = axis !== "x" ? reference.y - b.centerY : 0;
     this.transforms(
       side,
       Object.fromEntries(
@@ -287,11 +379,18 @@ export class EditorController {
     after: SideDocument,
     assets = this.state.project.assets,
     fonts = this.state.project.fonts,
+    garment = this.state.project.garment,
   ) {
     this.cancel();
     const p = this.state.project,
       before = p.sides[side];
-    if (JSON.stringify(before) === JSON.stringify(after) && assets === p.assets) return;
+    if (
+      garment === p.garment &&
+      JSON.stringify(before) === JSON.stringify(after) &&
+      assets === p.assets &&
+      fonts === p.fonts
+    )
+      return;
     const sides = { ...p.sides, [side]: after };
     const referenced = new Set(
       Object.values(sides).flatMap((doc) =>
@@ -305,6 +404,7 @@ export class EditorController {
       revision: p.revision + 1,
       updatedAt: this.now(),
       sides,
+      garment,
       fonts,
       assets: Object.fromEntries(
         Object.entries(assets).filter(
@@ -321,6 +421,8 @@ export class EditorController {
       assetsAfter: next.assets,
       fontsBefore: p.fonts,
       fontsAfter: next.fonts,
+      garmentBefore: p.garment,
+      garmentAfter: next.garment,
       bytes: 0,
     };
     entry.bytes = new TextEncoder().encode(JSON.stringify(entry)).byteLength;
@@ -345,25 +447,81 @@ export class EditorController {
       back: this.state.selection.back.filter((id) => project.sides.back.objectsById[id]),
     };
   }
-  add(side: Side, artworkId: string) {
-    const { artwork, asset } = catalogAsset(this.state.project, this.catalog, artworkId);
-    this.place(side, asset, artwork.name.en, {
-      kind: "artwork",
-      artwork: { id: artwork.id, revision: this.catalog.revision },
-      rights: { ...artwork.rights },
-    });
+  /** Apply a requested target before the first commit. A later change of mask
+   * deliberately keeps the existing transform until the user chooses Move. */
+  private initialPosition(side: Side, part?: GarmentPart) {
+    const { garment, sides } = this.state.project;
+    if (!part) {
+      const { space } = sides[side];
+      return { centerX: space.width / 2, centerY: space.height * 0.43 };
+    }
+    if (garment.registration !== vectorRegistration || !hasPartOnSide(part, side))
+      throw new RangeError("Unavailable garment part");
+    const { x, y } = garmentPartAnchor(side, part);
+    return { centerX: x, centerY: y };
   }
-  addUpload(side: Side, assetId: string) {
+  add(side: Side, artworkId: string, part?: GarmentPart) {
+    const { artwork, asset } = catalogAsset(this.state.project, this.catalog, artworkId);
+    return this.place(
+      side,
+      asset,
+      artwork.name.en,
+      {
+        kind: "artwork",
+        artwork: { id: artwork.id, revision: this.catalog.revision },
+        rights: { ...artwork.rights },
+      },
+      part,
+    );
+  }
+  addUpload(side: Side, assetId: string, part?: GarmentPart, draft?: ImageDraft) {
     resolvePlacementProduct(this.state.project, this.catalog);
     const upload = this.uploads.resolve(assetId);
     if (!upload || !this.uploads.getSnapshot().includes(upload))
       throw new Error("Image unavailable");
-    return this.place(side, upload.record, upload.name, {
-      kind: "image",
-      crop: { x: 0, y: 0, ...upload.record.pixels },
-    });
+    return this.place(
+      side,
+      upload.record,
+      upload.name,
+      {
+        kind: "image",
+        crop: draft?.crop ?? { x: 0, y: 0, ...upload.record.pixels },
+        ...(draft && { imageEdit: draft.imageEdit }),
+      },
+      part,
+    );
   }
-  private newVector(side: Side, name: string, width: number, height: number) {
+  editImage(id: string, draft: ImageDraft) {
+    const side = this.state.activeSide,
+      doc = this.state.project.sides[side];
+    const object = this.editable()[0];
+    if (this.state.selection[side].length !== 1 || object?.kind !== "image" || object.id !== id)
+      return false;
+    const size = this.state.project.assets[object.assetId]!.pixels!;
+    // Reset to the legacy representation. Applying an unchanged session is a no-op.
+    const unedited = originalDraft(size, draft.crop).imageEdit;
+    const updated = { ...object, crop: draft.crop };
+    if (JSON.stringify(unedited) === JSON.stringify(draft.imageEdit)) delete updated.imageEdit;
+    else updated.imageEdit = draft.imageEdit;
+    // Cropping changes the local frame. Keep the garment anchor, rotation, flips
+    // and longest side. A pan, zoom or mask edit preserves the exact transform.
+    const t = object.transform,
+      { width, height } = draft.crop;
+    const scale = Math.max(t.width, t.height) / Math.max(width, height);
+    const transform =
+      width * object.crop.height === height * object.crop.width
+        ? t
+        : { ...t, width: width * scale, height: height * scale };
+    this.commit(this.state.activeSide, {
+      ...doc,
+      objectsById: {
+        ...doc.objectsById,
+        [id]: { ...updated, transform },
+      },
+    });
+    return true;
+  }
+  private newVector(side: Side, name: string, width: number, height: number, part?: GarmentPart) {
     resolvePlacementProduct(this.state.project, this.catalog);
     const doc = this.state.project.sides[side];
     if (
@@ -378,9 +536,9 @@ export class EditorController {
       visible: true,
       locked: false,
       opacity: 1,
+      ...(part && { garmentPart: part }),
       transform: {
-        centerX: doc.space.width / 2,
-        centerY: doc.space.height * 0.43,
+        ...this.initialPosition(side, part),
         width: width * scale,
         height: height * scale,
         rotationDeg: 0,
@@ -399,15 +557,25 @@ export class EditorController {
     this.select(side, [object.id]);
     return object;
   }
-  addShape(side: Side, type: ShapeType, paint?: ShapeCreationPaint): ShapeObject {
+  addShape(
+    side: Side,
+    type: ShapeType,
+    paint?: ShapeCreationPaint,
+    part?: GarmentPart,
+  ): ShapeObject {
     const def = shapeCatalog.find((entry) => entry.type === type);
     if (!def) throw new Error("Unknown shape");
     return this.insertVector(side, {
-      ...this.newVector(side, def.name.en, def.size[0], def.size[1]),
+      ...this.newVector(side, def.name.en, def.size[0], def.size[1], part),
       ...defaultShape(type, paint),
     });
   }
-  addSticker(side: Side, id: string, colors?: readonly string[]): StickerObject {
+  addSticker(
+    side: Side,
+    id: string,
+    colors?: readonly string[],
+    part?: GarmentPart,
+  ): StickerObject {
     const def = stickerDefinition(id),
       w = def.viewBox[2],
       h = def.viewBox[3],
@@ -415,7 +583,7 @@ export class EditorController {
     const sticker = defaultSticker(id);
     if (colors) validateStickerData(sticker.sticker, colors);
     return this.insertVector(side, {
-      ...this.newVector(side, def.name.en, w * scale, h * scale),
+      ...this.newVector(side, def.name.en, w * scale, h * scale, part),
       ...sticker,
       colors: colors ? [...colors] : sticker.colors,
     });
@@ -492,7 +660,7 @@ export class EditorController {
       { ...p.fonts, [object.fontId]: manifest.record },
     );
   }
-  addText(side: Side, settings: TextSettings) {
+  addText(side: Side, settings: TextSettings, part?: GarmentPart) {
     const values = checkedText(settings);
     if (!textFontReady(values.fontId, values.style, values.text))
       throw new Error("Font is not ready");
@@ -514,9 +682,9 @@ export class EditorController {
       visible: true,
       locked: false,
       opacity: 1,
+      ...(part && { garmentPart: part }),
       transform: {
-        centerX: doc.space.width / 2,
-        centerY: doc.space.height * 0.43,
+        ...this.initialPosition(side, part),
         width: layout.width * scale,
         height: layout.height * scale,
         rotationDeg: 0,
@@ -634,10 +802,11 @@ export class EditorController {
     asset: AssetRecord,
     name: string,
     source:
-      | Pick<Extract<DesignObject, { kind: "image" }>, "kind" | "crop">
+      | Pick<Extract<DesignObject, { kind: "image" }>, "kind" | "crop" | "imageEdit">
       | Pick<Extract<DesignObject, { kind: "artwork" }>, "kind" | "artwork" | "rights">,
+    part?: GarmentPart,
   ) {
-    const pixels = asset.pixels!;
+    const pixels = source.kind === "image" ? source.crop : asset.pixels!;
     const doc = this.state.project.sides[side],
       width = Math.min(
         doc.space.width * 0.15,
@@ -652,9 +821,9 @@ export class EditorController {
       visible: true,
       locked: false,
       opacity: 1,
+      ...(part && { garmentPart: part }),
       transform: {
-        centerX: doc.space.width / 2,
-        centerY: doc.space.height * 0.43,
+        ...this.initialPosition(side, part),
         width,
         height: (width * pixels.height) / pixels.width,
         rotationDeg: 0,
@@ -851,41 +1020,128 @@ export class EditorController {
     });
   }
   duplicate() {
-    const side = this.state.activeSide,
-      doc = this.state.project.sides[side];
+    this.copyObjects(this.state.activeSide, this.editable(), (t) => ({
+      ...t,
+      centerX: t.centerX + 20,
+      centerY: t.centerY + 20,
+    }));
+  }
+  private copyObjects(
+    side: Side,
+    selection: readonly DesignObject[],
+    place: (t: Transform, object: DesignObject) => Transform,
+    partForCopy: (part: GarmentPart) => GarmentPart | undefined = (part) => part,
+  ) {
+    if (!selection.length) return false;
+    const doc = this.state.project.sides[side];
     const objects = { ...doc.objectsById },
       order = [...doc.layerOrder],
       ids: string[] = [];
-    const editable = this.editable();
-    const newText = editable.filter((o) => o.kind === "text").length;
+    const newText = selection.filter((o) => o.kind === "text").length;
     const vectors = (o: DesignObject) => o.kind === "shape" || o.kind === "sticker";
-    const newVectors = editable.filter(vectors).length;
+    const newVectors = selection.filter(vectors).length;
+    if (order.length + selection.length > documentLimits.objectsPerSide) return false;
     if (
       newVectors &&
       Object.values(objects).filter(vectors).length + newVectors > vectorLimits.objects
     )
-      return;
+      return false;
     if (
       newText &&
       Object.values(objects).filter((o) => o.kind === "text").length + newText > textLimits.objects
     )
-      return;
-    for (const o of editable) {
+      return false;
+    for (const o of selection) {
+      const transform = place(o.transform, o);
+      if (Math.max(Math.abs(transform.centerX), Math.abs(transform.centerY)) > documentNumberLimit)
+        return false;
       const id = this.newId();
       ids.push(id);
       objects[id] = {
         ...o,
         id,
-        transform: {
-          ...o.transform,
-          centerX: o.transform.centerX + 20,
-          centerY: o.transform.centerY + 20,
-        },
+        transform,
+        ...(o.seamWrap && { seamWrap: { ...o.seamWrap, sourceSide: side } }),
       };
+      if (o.garmentPart) {
+        const part = partForCopy(o.garmentPart);
+        const copy = { ...objects[id]! };
+        if (part) copy.garmentPart = part;
+        else delete copy.garmentPart;
+        objects[id] = copy;
+      }
       order.push(id);
     }
     this.commit(side, { ...doc, objectsById: objects, layerOrder: order });
-    if (ids.length) this.select(side, ids);
+    if (this.state.view !== "both" && this.state.view !== side) this.setView(side);
+    this.select(side, ids);
+    return true;
+  }
+  placeSelection(
+    operation: "mirror" | "mirrorCopy" | "oppositeCopy",
+    axis: "x" | "y" = "x",
+    keepOrientation = false,
+    fallback?: GarmentPart | "entire",
+  ) {
+    const { project, activeSide: side, selection } = this.state;
+    const ids = new Set(selection[side]);
+    if (!ids.size || this.editable().length !== ids.size || !hasSeamRegistration(project))
+      return false;
+    const doc = project.sides[side];
+    // Layer order, not checkbox click order, controls the copies' stacking.
+    const objects = doc.layerOrder.filter((id) => ids.has(id)).map((id) => doc.objectsById[id]!);
+    const origin = garmentCenter(side, doc.space);
+    if (operation === "oppositeCopy") {
+      const target = otherSide(side),
+        destination = garmentCenter(target, project.sides[target].space);
+      const needsTarget = objects.some(
+        (o) => o.garmentPart && !hasPartOnSide(o.garmentPart, target),
+      );
+      if (needsTarget && fallback !== "entire" && !hasPartOnSide(fallback, target)) return false;
+      return this.copyObjects(
+        target,
+        objects,
+        (t, object) => {
+          const part = object.garmentPart;
+          if (part && hasPartOnSide(part, target)) {
+            const from = garmentPartAnchor(side, part),
+              to = garmentPartAnchor(target, part);
+            return {
+              ...t,
+              centerX: to.x - (t.centerX - from.x),
+              centerY: to.y + (t.centerY - from.y),
+            };
+          }
+          if (part && fallback && fallback !== "entire") {
+            const anchor = garmentPartAnchor(target, fallback);
+            return { ...t, centerX: anchor.x, centerY: anchor.y };
+          }
+          return correspondingPlacement(t, side, origin, destination);
+        },
+        (part) =>
+          hasPartOnSide(part, target) ? part : fallback === "entire" ? undefined : fallback,
+      );
+    }
+    const reflect = (t: Transform) => reflectPlacement(t, origin, axis, keepOrientation);
+    const reflectedPart = (part: GarmentPart) => (axis === "x" ? mirroredPart(part) : part);
+    if (operation === "mirrorCopy") return this.copyObjects(side, objects, reflect, reflectedPart);
+    const transforms = Object.fromEntries(objects.map((o) => [o.id, reflect(o.transform)]));
+    if (
+      Object.values(transforms).some(
+        (t) => Math.max(Math.abs(t.centerX), Math.abs(t.centerY)) > documentNumberLimit,
+      )
+    )
+      return false;
+    const objectsById = { ...doc.objectsById };
+    for (const object of objects) {
+      objectsById[object.id] = {
+        ...object,
+        transform: transforms[object.id]!,
+        ...(object.garmentPart && { garmentPart: reflectedPart(object.garmentPart) }),
+      };
+    }
+    this.commit(side, { ...doc, objectsById });
+    return true;
   }
   remove() {
     const side = this.state.activeSide,
@@ -982,6 +1238,10 @@ export class EditorController {
       sides: { ...p.sides, [entry.side]: undo ? entry.before : entry.after },
       assets: undo ? entry.assetsBefore : entry.assetsAfter,
       fonts: undo ? entry.fontsBefore : entry.fontsAfter,
+      garment: {
+        ...(undo ? entry.garmentBefore : entry.garmentAfter),
+        sizeId: p.garment.sizeId,
+      },
     });
     from.pop();
     to.push(entry);

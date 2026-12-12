@@ -41,8 +41,8 @@ test.describe("mobile artwork", () => {
         revisionBeforeClip!,
       );
       await page.keyboard.press("Escape");
-      await expect(page.locator("#ds-mobile-tools")).toBeVisible();
-      await page.locator(".ds-sheet-close").click();
+      await expect(page.locator("#ds-mobile-tools")).toBeHidden();
+      await expect(page.locator(".ds-workflow")).toBeVisible();
       // A layout change cancels a gesture by contract. Start after the panel settles.
       await page.evaluate(async () => {
         await Promise.all(
@@ -138,7 +138,8 @@ async function add(page: Page, locale: "en" | "ar", mobile = false) {
   }
   await page.locator(".ds-artwork").first().click();
   await expect(hit(page)).toHaveCount(0);
-  await page.getByRole("button", { name: copy.properties.add, exact: true }).click();
+  if (mobile) await page.locator(".ds-image-preview:modal .ds-preview-add").tap();
+  else await page.getByRole("button", { name: copy.properties.add, exact: true }).click();
   await expect(hit(page)).toHaveCount(1);
   await expect(page.locator(".ds-garments .ds-artwork-render canvas")).toHaveCount(1);
   await expect
@@ -211,7 +212,7 @@ for (const locale of ["en", "ar"] as const) {
       .getByRole("button", { name: copy.editor.delete, exact: true })
       .click();
     await expect(hit(page)).toHaveCount(1);
-    await expect(page.locator(".ds-save-status")).toHaveText(copy.notSaved);
+    await expect(page.locator(".ds-save-status")).toHaveText(copy.saveStates.unsaved);
     expect(
       await page.evaluate(() =>
         Object.keys(localStorage).filter((key) => /project|artwork|history/i.test(key)),

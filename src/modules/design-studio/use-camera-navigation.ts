@@ -95,12 +95,14 @@ export function useCameraNavigation(
       const target = e.target instanceof Element ? e.target : null;
       if (
         target?.closest(
-          "[data-editor-toolbar],[data-text-editing],textarea,input,select,[contenteditable=true]",
+          "[data-editor-toolbar],[data-text-editing],dialog[open],textarea,input,select,[contenteditable=true]",
         )
       )
         return;
       if (e.button !== 0 || points.size >= 2) return;
-      const artwork = target?.closest(".ds-object-hit,.ds-transform-handle,[data-seam-source]");
+      const artwork = target?.closest(
+        ".ds-object-hit,.ds-logical-hit,.ds-transform-handle,.ds-selection-recovery,[data-seam-source]",
+      );
       if (artwork && !canDrag() && e.pointerType !== "touch") return;
       if (!points.size) {
         moved = false;

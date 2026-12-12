@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { StudioCopy } from "../types";
 import type { Editor } from "../editor/use-editor";
 import type { DesignObject } from "../editor/document";
@@ -10,108 +10,20 @@ import {
   type TextSettings,
 } from "../editor/text-model";
 import { StudioIcon } from "./studio-icon";
+import { TextEffects, TextEmphasis, TypeNumber } from "./text-format-controls";
 import { Ink } from "./ink-control";
 import { TextFontPicker, fontChange } from "./text-font-picker";
-
-function TypeNumber({
-  label,
-  value,
-  range,
-  disabled,
-  error,
-  commit,
-}: {
-  label: string;
-  value: number;
-  range: { min: number; max: number };
-  disabled?: boolean;
-  error: string;
-  commit: (n: number) => void;
-}) {
-  const [draft, setDraft] = useState<string | null>(null);
-  const message = useId();
-  const n = Number(draft);
-  const invalid =
-    draft !== null && (!draft.trim() || !Number.isFinite(n) || n < range.min || n > range.max);
-  const finish = () => {
-    if (invalid) return;
-    if (draft !== null && n !== Number(value.toFixed(3))) commit(n);
-    setDraft(null);
-  };
-  return (
-    <label className="ds-type-field">
-      <span>{label}</span>
-      <input
-        type="number"
-        dir="ltr"
-        aria-label={label}
-        step="any"
-        min={range.min}
-        max={range.max}
-        disabled={disabled}
-        value={draft ?? Number(value.toFixed(3))}
-        aria-invalid={invalid || undefined}
-        aria-describedby={invalid ? message : undefined}
-        onChange={(e) => setDraft(e.target.value)}
-        onBlur={finish}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") {
-            e.preventDefault();
-            finish();
-          }
-          if (e.key === "Escape") {
-            e.stopPropagation();
-            setDraft(null);
-          }
-        }}
-      />
-      {invalid && (
-        <small id={message}>
-          {error}{" "}
-          <bdi>
-            {range.min}–{range.max}
-          </bdi>
-        </small>
-      )}
-    </label>
-  );
-}
-
-function Emphasis({
-  label,
-  pressed,
-  disabled = false,
-  onClick,
-  children,
-}: {
-  label: string;
-  pressed: boolean;
-  disabled?: boolean;
-  onClick: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      title={label}
-      aria-label={label}
-      aria-pressed={pressed}
-      disabled={disabled}
-      onClick={onClick}
-    >
-      {children}
-    </button>
-  );
-}
 
 export function TextInspector({
   object,
   editor,
   copy,
+  opacity,
 }: {
   object: Extract<DesignObject, { kind: "text" }>;
   editor: Editor;
   copy: StudioCopy;
+  opacity: ReactNode;
 }) {
   const s = textSettings(object),
     labels = copy.textTools,
@@ -169,9 +81,6 @@ export function TextInspector({
       commit={(n) => update({ [key]: n })}
     />
   );
-  const blankShadow = { color: "#102e40", opacity: 0.6, offsetX: 2, offsetY: 3, blur: 3 };
-  const bold = face?.weights.find((weight) => weight >= 700);
-  const regular = face?.weights.find((weight) => weight >= 400) ?? face?.weights[0];
   return (
     <fieldset
       className="ds-text-inspector ds-element-group ds-type-section"
@@ -193,6 +102,36 @@ export function TextInspector({
       <p className="ds-content-excerpt" dir="auto">
         {s.text}
       </p>
+      <details className="ds-type-details" open>
+        <summary>
+          <StudioIcon className="ds-label-icon" name="fill" />
+          {labels.appearance}
+        </summary>
+        <div className="ds-type-section">
+          {opacity}
+          <Ink
+            label={labels.ink}
+            value={s.fill}
+            swatches
+            copy={copy}
+            preview={(fill) => controller.previewTextAppearance(object.id, { fill })}
+            change={(fill) => {
+              controller.clearTextAppearance();
+              if (fill.toLowerCase() !== s.fill.toLowerCase()) update({ fill });
+            }}
+          />
+          <TextEffects
+            settings={s}
+            copy={copy}
+            update={update}
+            preview={(effect, ink) =>
+              controller.previewTextAppearance(object.id, {
+                [effect === "stroke" ? "strokeInk" : "shadowInk"]: ink,
+              })
+            }
+          />
+        </div>
+      </details>
       <TextFontPicker
         value={pendingFont?.id ?? s.fontId}
         copy={copy}
@@ -211,38 +150,13 @@ export function TextInspector({
           </select>
         </label>
       </div>
-      <div className="ds-text-emphasis" dir="ltr">
-        <Emphasis
-          label={labels.bold}
-          pressed={s.weight >= 700}
-          disabled={!bold || !regular}
-          onClick={() => update({ weight: s.weight >= 700 ? regular : bold })}
-        >
-          <b aria-hidden="true">B</b>
-        </Emphasis>
-        <Emphasis
-          label={labels.italic}
-          pressed={s.style === "italic"}
-          disabled={!face?.italic}
-          onClick={() => void font(s.fontId, s.style === "italic" ? "normal" : "italic")}
-        >
-          <i aria-hidden="true">I</i>
-        </Emphasis>
-        <Emphasis
-          label={labels.underline}
-          pressed={s.underline}
-          onClick={() => update({ underline: !s.underline })}
-        >
-          <u aria-hidden="true">U</u>
-        </Emphasis>
-        <Emphasis
-          label={labels.strike}
-          pressed={s.strike}
-          onClick={() => update({ strike: !s.strike })}
-        >
-          <s aria-hidden="true">S</s>
-        </Emphasis>
-      </div>
+      <TextEmphasis
+        settings={s}
+        labels={labels}
+        update={update}
+        changeStyle={(style) => void font(s.fontId, style)}
+        strike
+      />
       <h4 className="ds-type-heading">
         <StudioIcon name="alignLeft" />
         {copy.creativeTools.layout}
@@ -281,92 +195,6 @@ export function TextInspector({
         <small className="ds-subtle">{labels.arabicTracking}</small>
       )}
       {numeric("layoutWidth", labels.boxWidth)}
-      <details className="ds-type-details">
-        <summary>
-          <StudioIcon className="ds-label-icon" name="fill" />
-          {labels.appearance}
-        </summary>
-        <div className="ds-type-section">
-          <Ink
-            label={labels.ink}
-            value={s.fill}
-            swatches
-            copy={copy}
-            preview={(fill) => controller.previewTextAppearance(object.id, { fill })}
-            change={(fill) => {
-              controller.clearTextAppearance();
-              if (fill.toLowerCase() !== s.fill.toLowerCase()) update({ fill });
-            }}
-          />
-          <label>
-            <input
-              type="checkbox"
-              checked={!!s.stroke}
-              onChange={(e) =>
-                update({ stroke: e.target.checked ? { color: "#102e40", width: 2 } : null })
-              }
-            />{" "}
-            <StudioIcon className="ds-label-icon" name="stroke" />
-            {labels.stroke}
-          </label>
-          {s.stroke && (
-            <>
-              <Ink
-                label={labels.strokeColor}
-                value={s.stroke.color}
-                copy={copy}
-                preview={(strokeInk) => controller.previewTextAppearance(object.id, { strokeInk })}
-                change={(color) => update({ stroke: { ...s.stroke!, color } })}
-              />
-              <TypeNumber
-                label={labels.strokeWidth}
-                value={s.stroke.width}
-                range={textLimits.strokeWidth}
-                error={labels.invalidNumber}
-                commit={(width) => update({ stroke: { ...s.stroke!, width } })}
-              />
-            </>
-          )}
-          <label>
-            <input
-              type="checkbox"
-              checked={!!s.shadow}
-              onChange={(e) => update({ shadow: e.target.checked ? blankShadow : null })}
-            />{" "}
-            <StudioIcon className="ds-label-icon" name="shadow" />
-            {labels.shadow}
-          </label>
-          {s.shadow && (
-            <>
-              <Ink
-                label={labels.shadowColor}
-                value={s.shadow.color}
-                copy={copy}
-                preview={(shadowInk) => controller.previewTextAppearance(object.id, { shadowInk })}
-                change={(color) => update({ shadow: { ...s.shadow!, color } })}
-              />
-              <div className="ds-type-grid">
-                {(["opacity", "offsetX", "offsetY", "blur"] as const).map((key) => (
-                  <TypeNumber
-                    key={key}
-                    label={key === "opacity" ? labels.shadowOpacity : labels[key]}
-                    value={s.shadow![key]}
-                    range={
-                      key === "opacity"
-                        ? { min: 0, max: 1 }
-                        : key === "blur"
-                          ? textLimits.shadowBlur
-                          : textLimits.shadowOffset
-                    }
-                    error={labels.invalidNumber}
-                    commit={(value) => update({ shadow: { ...s.shadow!, [key]: value } })}
-                  />
-                ))}
-              </div>
-            </>
-          )}
-        </div>
-      </details>
       {feedback && (
         <p role="status" className="ds-subtle">
           {feedback}{" "}

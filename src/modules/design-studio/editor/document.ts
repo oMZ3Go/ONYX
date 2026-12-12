@@ -1,8 +1,22 @@
 import type { Side } from "../types";
+import type { ImageEdit } from "./image-model";
+import type { GarmentPart, HoodieColor, vectorRegistration } from "./garment-parts";
+import type { cottonMaterial } from "./garment-material";
 import type { ShapeSpec, StickerSpec } from "./vector-model";
 export type { ShapeObject, StickerObject } from "./vector-model";
 
 export const documentNumberLimit = 10_000_000;
+
+/** A random project identity also works in a non-secure local preview. */
+export function projectId() {
+  if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
+  return (
+    "project-" +
+    Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) =>
+      b.toString(16).padStart(2, "0"),
+    ).join("")
+  );
+}
 
 export interface RevisionRef {
   readonly id: string;
@@ -60,6 +74,7 @@ export interface TextTypography {
   } | null;
 }
 interface ObjectBase {
+  readonly garmentPart?: GarmentPart;
   readonly id: string;
   readonly name: string;
   readonly visible: boolean;
@@ -80,6 +95,7 @@ export type DesignObject = ObjectBase &
       }
     | {
         readonly kind: "image";
+        readonly imageEdit?: ImageEdit;
         readonly seamWrap?: WrapSetting;
         readonly assetId: string;
         readonly crop: {
@@ -140,7 +156,12 @@ export interface EditorProject {
     readonly productId: string;
     readonly variantId: string;
     readonly sizeId: string | null;
+    readonly registration?: typeof vectorRegistration;
+    readonly material?: typeof cottonMaterial;
+    readonly color?: HoodieColor;
   };
+  /** Independent of artwork history. Earlier documents imply one item. */
+  readonly review?: { readonly quantity: number };
   readonly sides: Readonly<Record<Side, SideDocument>>;
   readonly assets: Readonly<Record<string, AssetRecord>>;
   readonly fonts: Readonly<Record<string, FontRecord>>;

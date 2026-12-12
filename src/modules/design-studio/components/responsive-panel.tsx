@@ -177,7 +177,7 @@ export function MobileTools({
     const keyboard = (event: KeyboardEvent) => {
       if (
         event.defaultPrevented ||
-        document.querySelector(":popover-open, dialog:modal") ||
+        document.querySelector('[popover="auto"]:popover-open, dialog:modal') ||
         event
           .composedPath()
           .some((node) => node instanceof Element && node.matches("[data-text-editing]"))

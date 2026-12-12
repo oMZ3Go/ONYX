@@ -1793,11 +1793,14 @@
 @media (max-width: 599px) {
   .category-grid {
     grid-template-columns: minmax(0, 1fr);
+    container-type: inline-size;
   }
-  .category-card {
+  .category-grid > .category-card {
+    /* Size the row from the current column even when WebKit resizes it offscreen. */
+    height: calc(100cqw / 1.5);
     min-height: 220px;
     max-height: 300px;
-    aspect-ratio: 1.5;
+    aspect-ratio: auto;
   }
   .category-content {
     inset-inline: 12px;

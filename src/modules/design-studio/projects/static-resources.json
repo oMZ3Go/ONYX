@@ -1,0 +1,66 @@
+{
+  "/fonts/alexandria-OFL.txt": {
+    "bytes": 4389,
+    "sha256": "491200f67c5d48f10cf090b6a86a61abc1e3ab9c496e43e6787ffb5601a43e34"
+  },
+  "/fonts/space-grotesk-OFL.txt": {
+    "bytes": 4401,
+    "sha256": "18a4de52385f6b988782639d5d0cc1326e5a8c2de9a7f01d7b20d9aedcc60943"
+  },
+  "/fonts/studio/amiri-OFL.txt": {
+    "bytes": 4690,
+    "sha256": "1833b55414d413b07e5b4ea64710c2832ad4cb2a24484d30febdf992819b09ed"
+  },
+  "/fonts/studio/aref-ruqaa-OFL.txt": {
+    "bytes": 4574,
+    "sha256": "1e79736c861a12e4a8eee4b35c40acbfcd41cb2049a69952e89c30c731f6f343"
+  },
+  "/fonts/studio/black-ops-one-OFL.txt": {
+    "bytes": 4392,
+    "sha256": "da25c041ade112f78fdfb165a73c1e0b1b15fe2c26580644e4598dc4a9116460"
+  },
+  "/fonts/studio/caveat-OFL.txt": {
+    "bytes": 4384,
+    "sha256": "163a2b400e16916ad3196296c946c526d0efce6baf22a2164269ffc62fb9f671"
+  },
+  "/fonts/studio/ibm-plex-mono-OFL.txt": {
+    "bytes": 5299,
+    "sha256": "23b0a9d0c6d3f140a0b77e483c5cfa6bba574325ef5cb189ed9f2fec4884533f"
+  },
+  "/fonts/studio/inter-OFL.txt": {
+    "bytes": 4477,
+    "sha256": "3b0a5fca3d17942cde889069889dedbbbd075e9b599968c82a95f4d944e9b345"
+  },
+  "/fonts/studio/noto-sans-arabic-OFL.txt": {
+    "bytes": 4380,
+    "sha256": "91053c23e8a0fe5fc9b5fdbe5ff74ceffd66f6f996c123f1a6ca4c23487c1fff"
+  },
+  "/fonts/studio/oswald-OFL.txt": {
+    "bytes": 4388,
+    "sha256": "23916cdee678823c3c517c699cb2e043088de0d46c959eeaa168b54bb84534df"
+  },
+  "/fonts/studio/playfair-display-OFL.txt": {
+    "bytes": 4630,
+    "sha256": "c052aafd2a71e90bcee6e69f475029d430a10d548c08ffcae350171f0e9668b1"
+  },
+  "/fonts/studio/reem-kufi-OFL.txt": {
+    "bytes": 4393,
+    "sha256": "4acf8b5c574cab02c3e270d18ede94b72e66928024ea9ee072b05eb03fe01c6e"
+  },
+  "/images/design-studio/hoodies/hoodie-black-back.png": {
+    "bytes": 952658,
+    "sha256": "348204391d2cd0183e7c6a2d412a837b653b2c73e70b5974c05e1dd54d687e5b"
+  },
+  "/images/design-studio/hoodies/hoodie-black-front.png": {
+    "bytes": 948949,
+    "sha256": "8941eb1c20963453aeb4df94eade6be4a0da372231e4e2b06455e2b555fe5f3b"
+  },
+  "/images/design-studio/hoodies/surfaces/hoodie-black-back.png": {
+    "bytes": 48842,
+    "sha256": "1faba91b868a48bb08d8a6a9b182099e11b473822195bf635f42528199f1563c"
+  },
+  "/images/design-studio/hoodies/surfaces/hoodie-black-front.png": {
+    "bytes": 49435,
+    "sha256": "ca9290187d8ea2e689eb9df9c7b4ec9f57c7ed7b4625ec976d1bcfd16f5fe6ee"
+  }
+}

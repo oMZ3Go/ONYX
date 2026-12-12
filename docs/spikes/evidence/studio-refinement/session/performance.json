@@ -1,0 +1,19 @@
+{
+  "viewport": [390, 844],
+  "dpr": 2,
+  "cpuSlowdown": 4,
+  "before": {
+    "menuMs": [272, 110, 89],
+    "fabricMs": [550, 186, 123, 116],
+    "proofSaveMs": [832, 397, 305],
+    "openMs": [514, 463, 471],
+    "languageMs": [477, 635, 608, 598]
+  },
+  "candidate": {
+    "menuMs": [426, 99, 84],
+    "fabricMs": [408, 177, 160, 133],
+    "proofSaveMs": [864, 242, 211],
+    "openMs": [631, 464, 505],
+    "languageMs": [212, 164, 147, 148]
+  }
+}

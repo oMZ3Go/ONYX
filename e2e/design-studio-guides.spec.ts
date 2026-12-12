@@ -206,8 +206,7 @@ test.describe("magnetic touch gestures", () => {
     await page.keyboard.press("Escape");
     await selectMobileTab(page, "artwork");
     await page.locator(".ds-library-add").first().tap();
-    const close = page.locator(".ds-sheet-close");
-    if (await close.isVisible()) await close.click();
+    await expect(page.locator(".ds-sheet-close")).toBeHidden();
     await frames(page);
     const art = page.locator(".ds-garments .ds-object-hit"),
       start = await center(art),

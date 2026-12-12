@@ -22,10 +22,10 @@ for (const kind of ["text", "shape"] as const) {
       page.getByRole("group", { name: "Recent colors", exact: true }).getByTitle("#3976aa"),
     ).toBeVisible();
     if (text)
-      await page
-        .locator(".ds-text-inspector")
-        .getByText("Ink and effects", { exact: true })
-        .click();
+      await expect(page.locator(".ds-text-inspector .ds-type-details")).toHaveJSProperty(
+        "open",
+        true,
+      );
     const placed = page.locator(text ? ".ds-text-inspector" : ".ds-vector-inspector");
     await expect(placed.getByLabel(text ? "Text color · HEX" : "Fill color · HEX")).toHaveValue(
       "#3976aa",
@@ -62,6 +62,8 @@ for (const locale of ["en", "ar"] as const) {
     await expect.poll(() => requested).toEqual([previewFile]);
     await page.locator("#ds-tool-artwork").click();
     await page.locator("#ds-tool-text").click();
+    const field = library.locator("textarea");
+    const plainFamily = await field.evaluate((el) => getComputedStyle(el).fontFamily);
     await lettering.click();
     await expect(lettering).toHaveAttribute("aria-pressed", "true");
     const sample = lettering.locator("span");
@@ -78,7 +80,12 @@ for (const locale of ["en", "ar"] as const) {
         ),
       )
       .toBe(true);
-    await expect(library.locator("textarea")).toHaveCSS("font-family", new RegExp(family));
+    // Only the canonical bitmap is styled. The text editor remains legible
+    // even when the design ink matches the current interface background.
+    await expect(field).toHaveCSS("font-family", plainFamily);
+    const proof = library.locator(".ds-draft-proof");
+    await expect(proof).toHaveCount(1);
+    await expect(proof).toHaveAttribute("data-font", family);
     await expect(library.locator(".ds-text-add")).toBeEnabled();
     expect(requested.filter((file) => file === previewFile)).toHaveLength(1);
     expect(new Set(requested).size).toBe(requested.length);
@@ -88,7 +95,27 @@ for (const locale of ["en", "ar"] as const) {
         input.dispatchEvent(new Event("input", { bubbles: true }));
       }
     });
-    await expect(library.locator("textarea")).toHaveCSS("color", "rgb(171, 205, 239)");
+    await expect(proof).toHaveAttribute("data-ink", "#abcdef");
+    await expect
+      .poll(() =>
+        proof.evaluate((canvas: HTMLCanvasElement) => {
+          if (!canvas.width || !canvas.height) return false;
+          const pixels = canvas
+            .getContext("2d")!
+            .getImageData(0, 0, canvas.width, canvas.height).data;
+          for (let i = 0; i < pixels.length; i += 4) {
+            if (
+              pixels[i] === 171 &&
+              pixels[i + 1] === 205 &&
+              pixels[i + 2] === 239 &&
+              pixels[i + 3] === 255
+            )
+              return true;
+          }
+          return false;
+        }),
+      )
+      .toBe(true);
     await expect(recent).toHaveCount(0);
     await expect(library.locator(".ds-recent-inks")).toHaveCount(0);
     await picker.dispatchEvent("change");

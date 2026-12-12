@@ -44,7 +44,7 @@ async function place(page: Page, kind: Kind) {
       mimeType: "image/" + kind,
       buffer: await sharp(fixture).toFormat(kind).toBuffer(),
     });
-    await page.locator(".ds-upload-card .ds-upload-add").click();
+    await page.locator(".ds-image-preview:modal .ds-preview-add").click();
   }
 }
 async function snapshot(page: Page, side: string) {
@@ -110,7 +110,10 @@ for (const [kind, dpr, side] of cases)
         await place(page, kind);
         if (kind === "text") {
           await spin(page, copy.textTools.size, 110);
-          await page.locator(".ds-type-details summary").click();
+          await expect(page.locator(".ds-text-inspector .ds-type-details")).toHaveJSProperty(
+            "open",
+            true,
+          );
           const properties = page.locator(".ds-properties");
           await properties
             .getByRole("checkbox", { name: copy.textTools.stroke, exact: true })

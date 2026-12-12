@@ -110,7 +110,8 @@ test.describe("compact native typography", () => {
     const lib = await library(page, "ar", true);
     await lib.locator("textarea").fill(initial);
     await lib.locator(".ds-text-add").click();
-    await page.locator(".ds-sheet-close:visible").click();
+    await expect(page.locator(".ds-sheet-close:visible")).toHaveCount(0);
+    await expect(page.locator('.ds-object-hit[aria-pressed="true"]')).toHaveCount(1);
     await page.locator("#ds-object-more").tap();
     await page.locator("#ds-object-more-menu [data-item=editText]").tap();
     const modal = page.locator(".ds-native-text-dialog[open]"),

@@ -9,7 +9,7 @@ export function NativeScrollActivity() {
     const root = document.documentElement;
     // Classic scrollbars reserve space. Match the platform's existing thin
     // gutter before replacing its arrows. Overlay devices keep their OS track.
-    if (CSS.supports("selector(::-webkit-scrollbar)")) {
+    {
       const probe = document.createElement("div");
       probe.style.cssText =
         "position:fixed;visibility:hidden;contain:strict;width:100px;height:100px;overflow:scroll;scrollbar-width:thin";
@@ -19,7 +19,7 @@ export function NativeScrollActivity() {
       if (gutter > 0) {
         root.style.setProperty("--onyx-scroll-gutter", `${gutter}px`);
         root.dataset.scrollGutter = "classic";
-      }
+      } else root.dataset.scrollGutter = "overlay";
     }
 
     const active = new Map<HTMLElement, { last: number; timer: number }>();

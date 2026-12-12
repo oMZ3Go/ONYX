@@ -141,10 +141,14 @@ for (const locale of ["en", "ar"] as const) {
     await selectMobileTab(page, "layers");
     await expect(panel.getByRole("heading", { name: copy.layers.empty })).toBeVisible();
     await selectMobileTab(page, "properties");
-    await expect(panel.locator(".ds-variants button")).toHaveAttribute("aria-pressed", "true");
+    await expect(panel.locator("[data-hoodie-color]")).toHaveCount(3);
+    await expect(panel.locator('[data-hoodie-color="black"]')).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
     await selectMobileTab(page, "artwork");
     await page.locator(".ds-artwork").first().click();
-    await panel.getByRole("button", { name: copy.properties.add, exact: true }).click();
+    await page.locator(".ds-image-preview:modal .ds-preview-add").click();
     for (const width of [320, 375, 390, 768]) {
       await page.setViewportSize({ width, height: width === 768 ? 1024 : 812 });
       await selectMobileTab(page, "layers");

@@ -1,0 +1,26 @@
+{
+  "/images/design-studio/hoodies/vector/ONYX-Hoodie-Back-blue.svg": {
+    "bytes": 29436,
+    "sha256": "244c0bdbed416361081b4f47d263c43d44fc9c0f4afcd4dfe07afae47b36c582"
+  },
+  "/images/design-studio/hoodies/vector/ONYX-Hoodie-Back-white.svg": {
+    "bytes": 29436,
+    "sha256": "637a6702743ba03b7e8c4149424b4c93a7ff17b3dbed6f948c7fab0ff6d344d2"
+  },
+  "/images/design-studio/hoodies/vector/ONYX-Hoodie-Back.svg": {
+    "bytes": 29436,
+    "sha256": "c2481600eb59004773a06883195d26194a612648bdb897f4ac17f63093529346"
+  },
+  "/images/design-studio/hoodies/vector/ONYX-Hoodie-Front-blue.svg": {
+    "bytes": 38624,
+    "sha256": "d4c7dc9cc72d8ed69412fee965d2bd18c76b12d5612f05ae6448faa7a774acfa"
+  },
+  "/images/design-studio/hoodies/vector/ONYX-Hoodie-Front-white.svg": {
+    "bytes": 38624,
+    "sha256": "fdf896c427244469220b93fb824a8e046f9a8c16b78073375224a1bc0bab420e"
+  },
+  "/images/design-studio/hoodies/vector/ONYX-Hoodie-Front.svg": {
+    "bytes": 38624,
+    "sha256": "863cb824a130a2a2d79a1cc2118053f04fdfe91c98dc2c93f2cc19ef47ae3b1d"
+  }
+}

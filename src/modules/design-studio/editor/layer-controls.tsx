@@ -2,8 +2,11 @@ import Image from "next/image";
 import { useEffect, useId, useRef, useState, type PointerEvent } from "react";
 import { Icon } from "@/components/icon";
 import { StudioIcon } from "../components/studio-icon";
+import { EditedThumbnail } from "../components/image-editor";
+import { garmentPartCopy } from "../components/garment-part-copy";
+import { logicalRegion } from "./garment-parts";
 import type { LocalizedStudioProps, Side } from "../types";
-import { SideTarget } from "./editor-controls";
+import { SideTarget } from "../components/side-target";
 import { VectorPreview } from "./vector-preview";
 import { vectorName } from "./vector-catalog";
 import { LinkedLayers } from "./seam-controls";
@@ -283,6 +286,7 @@ export function LayerControls({ editor, locale, copy }: { editor: Editor } & Loc
                   key={id}
                   className="ds-editor-layer"
                   data-layer-id={id}
+                  data-garment-part={object.garmentPart}
                   data-selected={selected}
                   data-visible={object.visible}
                   data-locked={object.locked}
@@ -302,6 +306,12 @@ export function LayerControls({ editor, locale, copy }: { editor: Editor } & Loc
                           object={vector}
                           className="ds-vector-thumb"
                           title={copy.vectors[vector.kind]}
+                        />
+                      ) : upload && object.kind === "image" && object.imageEdit ? (
+                        <EditedThumbnail
+                          source={{ ...upload.record.pixels, src: upload.thumbnail }}
+                          draft={{ crop: object.crop, imageEdit: object.imageEdit }}
+                          title={copy.uploads.type}
                         />
                       ) : upload ? (
                         <Image
@@ -327,6 +337,11 @@ export function LayerControls({ editor, locale, copy }: { editor: Editor } & Loc
                     </span>
                     <span className="ds-layer-text">
                       <bdi>{name}</bdi>
+                      {object.garmentPart && (
+                        <small className="ds-layer-part">
+                          {garmentPartCopy[locale].parts[logicalRegion(object.garmentPart)]}
+                        </small>
+                      )}
                       {object.seamWrap && (
                         <span
                           className="ds-seam-badge"

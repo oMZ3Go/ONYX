@@ -2,6 +2,7 @@ import Image from "next/image";
 import { Icon } from "@/components/icon";
 import { formatPrice } from "@/modules/catalog/contracts";
 import { StudioIcon } from "./studio-icon";
+import { embeddedURL } from "../projects/active-resources";
 import type {
   AvailableVariant,
   GarmentProduct,
@@ -14,20 +15,25 @@ export function WorkflowBar({
   copy,
   product,
   variant,
+  onReview,
+  reviewing,
   save = { state: "notSaved" },
 }: LocalizedStudioProps & {
   product: GarmentProduct;
   variant: AvailableVariant;
+  onReview: () => void;
+  reviewing: boolean;
   save?: SaveLifecycle;
 }) {
   return (
-    <footer className="ds-workflow">
+    <footer className="ds-workflow" inert={reviewing}>
       <div className="ds-workflow-product">
         <span className="ds-product-thumbnail">
           <Image
-            src={variant.mockups.front.src}
+            src={embeddedURL(variant.mockups.front.originalSrc) ?? variant.mockups.front.src}
             width={variant.mockups.front.width}
             height={variant.mockups.front.height}
+            unoptimized={variant.mockups.front.originalSrc.endsWith(".webp")}
             alt=""
             sizes="84px"
           />
@@ -54,18 +60,22 @@ export function WorkflowBar({
           disabled={!save.onSave || save.state === "saving"}
           aria-busy={save.state === "saving"}
           onClick={save.onSave}
-          aria-describedby="ds-workflow-note"
         >
           <StudioIcon name="bookmark" />
           <span>{save.state === "saving" ? copy.saveStates.saving : copy.workflow.save}</span>
         </button>
-        <button type="button" className="ds-continue" disabled aria-describedby="ds-workflow-note">
+        <button
+          type="button"
+          className="ds-continue"
+          onClick={onReview}
+          aria-describedby="ds-workflow-note"
+        >
           <span>{copy.workflow.continue}</span>
           <Icon name="arrow" className="directional" />
         </button>
       </div>
       <p id="ds-workflow-note" className="ds-accessible-help">
-        {copy.deferred.workflow}
+        {copy.workflow.review}
       </p>
     </footer>
   );

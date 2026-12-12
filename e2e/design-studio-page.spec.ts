@@ -116,13 +116,23 @@ async function limit(page: Page, name: string) {
   if (compact) await page.keyboard.press("Escape");
   await contained(page);
 }
-async function readablePalette(page: Page) {
+async function readablePalette(page: Page, switchingTo?: "light" | "dark") {
   // Conservative backdrops for translucent surfaces: white beneath dark UI,
   // black beneath light UI. This checks the computed text palette, not image pixels.
-  const ratios = await page.evaluate(() => {
+  const ratios = await page.evaluate(async (switchingTo) => {
     const root = document.querySelector<HTMLElement>(".ds-page")!;
-    const base = root.dataset.theme === "dark" ? [255, 255, 255] : [0, 0, 0];
-    const rgba = (value: string) => value.match(/[\d.]+/g)!.map(Number);
+    const ctx = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
+    ctx.canvas.width = ctx.canvas.height = 1;
+    const cache = new Map<string, number[]>();
+    const rgba = (color: string) => {
+      if (!cache.has(color)) {
+        ctx.clearRect(0, 0, 1, 1);
+        ctx.fillStyle = color;
+        ctx.fillRect(0, 0, 1, 1);
+        cache.set(color, Array.from(ctx.getImageData(0, 0, 1, 1).data));
+      }
+      return cache.get(color)!;
+    };
     const luminance = (color: number[]) =>
       color
         .slice(0, 3)
@@ -131,39 +141,56 @@ async function readablePalette(page: Page) {
           return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
         })
         .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i]!, 0);
-    return [
-      ".ds-library > h2",
-      ".ds-tool-trigger",
-      ".ds-subtle",
-      ".ds-layers .ds-empty p",
-      ".ds-workflow-product p",
-      ".ds-continue",
-    ].map((selector) => {
-      const element = root.querySelector<HTMLElement>(selector)!;
-      const ancestors: HTMLElement[] = [];
-      for (
-        let current: HTMLElement | null = element;
-        current && current !== root;
-        current = current.parentElement
-      )
-        ancestors.unshift(current);
-      let bg = base;
-      for (const ancestor of ancestors) {
-        const style = getComputedStyle(ancestor);
-        const gradient = style.backgroundImage.match(/rgba?\([^)]+\)/)?.[0];
-        const value = rgba(gradient ?? style.backgroundColor);
-        const alpha = value[3] ?? 1;
-        bg = bg.map((c, i) => value[i]! * alpha + c * (1 - alpha));
-      }
-      const foreground = luminance(rgba(getComputedStyle(element).color));
-      const background = luminance(bg);
-      return {
-        selector,
-        ratio:
-          (Math.max(foreground, background) + 0.05) / (Math.min(foreground, background) + 0.05),
-      };
-    });
-  });
+    const palette = () => {
+      const base = root.dataset.theme === "dark" ? [255, 255, 255] : [0, 0, 0];
+      return [
+        ".ds-library > h2",
+        ".ds-tool-trigger",
+        ".ds-subtle",
+        ".ds-layers .ds-empty p",
+        ".ds-workflow-product p",
+        ".ds-continue",
+      ].map((selector) => {
+        const element = root.querySelector<HTMLElement>(selector)!;
+        const ancestors: HTMLElement[] = [];
+        for (
+          let current: HTMLElement | null = element;
+          current && current !== root;
+          current = current.parentElement
+        )
+          ancestors.unshift(current);
+        let bg = base;
+        for (const ancestor of ancestors) {
+          const style = getComputedStyle(ancestor);
+          const gradient = style.backgroundImage.match(
+            /(?:rgba?|color|oklab|oklch|lab|lch)\([^)]+\)/,
+          )?.[0];
+          const value = rgba(gradient ?? style.backgroundColor);
+          const alpha = value[3]! / 255;
+          bg = bg.map((c, i) => value[i]! * alpha + c * (1 - alpha));
+        }
+        const foreground = luminance(rgba(getComputedStyle(element).color));
+        const background = luminance(bg);
+        return {
+          selector,
+          ratio:
+            (Math.max(foreground, background) + 0.05) / (Math.min(foreground, background) + 0.05),
+        };
+      });
+    };
+    if (!switchingTo) return palette();
+    while (root.dataset.theme !== switchingTo) await new Promise(requestAnimationFrame);
+    const minima = palette();
+    // Include the actual switch frames, even when the browser is under load.
+    const end = performance.now() + 300;
+    while (performance.now() < end) {
+      await new Promise(requestAnimationFrame);
+      palette().forEach(({ ratio }, i) => {
+        minima[i]!.ratio = Math.min(minima[i]!.ratio, ratio);
+      });
+    }
+    return minima;
+  }, switchingTo);
   for (const { selector, ratio } of ratios) expect(ratio, selector).toBeGreaterThanOrEqual(4.5);
 }
 
@@ -248,12 +275,12 @@ for (const locale of ["ar", "en"] as const) {
     await ready(page);
     await expect(page.locator("html")).toHaveAttribute("dir", locale === "ar" ? "rtl" : "ltr");
     const garment = page.locator(".ds-garment img");
-    await expect(garment).toHaveAttribute("src", /hoodie-black-back/);
+    await expect(garment).toHaveAttribute("src", /cotton-v1\/back-black\.webp$/);
     const grid = page.getByRole("button", { name: copy.workspace.grid, exact: true });
     await expect(grid).toHaveAttribute("aria-pressed", "false");
     await setStudioView(page, "front");
     await ready(page);
-    await expect(garment).toHaveAttribute("src", /hoodie-black-front/);
+    await expect(garment).toHaveAttribute("src", /cotton-v1\/front-black\.webp$/);
     await setStudioView(page, "both");
     await expect(garment).toHaveCount(2);
     const sources = await garment.evaluateAll((images) =>
@@ -270,7 +297,7 @@ for (const locale of ["ar", "en"] as const) {
     await readablePalette(page);
     await expect(page.locator(".ds-header")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
     await expect(page.locator(".ds-header")).toHaveCSS("backdrop-filter", "none");
-    await setStudioTheme(page, "light");
+    await Promise.all([readablePalette(page, "light"), setStudioTheme(page, "light")]);
     await expect(page.locator(".ds-page")).toHaveAttribute("data-theme", "light");
     await expect(page.locator(".ds-environment-light")).toHaveCSS("opacity", "0.75");
     const light = await surfaceColors();
@@ -290,9 +317,12 @@ for (const locale of ["ar", "en"] as const) {
     const before = await page.locator(".ds-zoom-content").boundingBox();
     await limit(page, copy.workspace.zoomIn);
     const after = await page.locator(".ds-zoom-content").boundingBox();
+    const viewport = (await page.locator(".ds-viewport").boundingBox())!;
     expect(after!.width).toBeGreaterThan(before!.width);
     expect(after!.x + after!.width / 2).toBeCloseTo(before!.x + before!.width / 2, 0);
     expect(after!.y + after!.height / 2).toBeCloseTo(before!.y + before!.height / 2, 0);
+    expect(after!.x + after!.width / 2).toBeCloseTo(viewport.x + viewport.width / 2, 0);
+    expect(after!.y + after!.height / 2).toBeCloseTo(viewport.y + viewport.height / 2, 0);
     const zoom = Number(await page.locator(".ds-viewport").getAttribute("data-zoom"));
     const gridSize = await page
       .locator(".ds-position-grid")
@@ -336,9 +366,12 @@ for (const locale of ["ar", "en"] as const) {
     page,
   }) => {
     await page.goto(`/${locale}/design-studio`);
-    await expect(page.locator(".ds-variants button")).toHaveCount(1);
-    await page.locator(".ds-variants button").click();
-    await expect(page.locator(".ds-variants button")).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator("[data-hoodie-color]")).toHaveCount(3);
+    await page.locator('[data-hoodie-color="black"]').click();
+    await expect(page.locator('[data-hoodie-color][aria-pressed="true"]')).toHaveAttribute(
+      "data-hoodie-color",
+      "black",
+    );
     await expect(page.locator(".ds-artwork")).toHaveCount(fixtureStudioCatalog.artworks.length);
     const dragon = fixtureStudioCatalog.artworks.find((art) => art.id.includes("dragon"))!;
     await page
@@ -372,10 +405,10 @@ for (const locale of ["ar", "en"] as const) {
       else if (section === "shapes") {
         await page.locator('.ds-tool-content:visible [data-vector-id="rectangle"]').click();
         await expect(page.locator(".ds-tool-content:visible .ds-vector-add")).toBeEnabled();
-      } else
-        await expect(page.locator(".ds-tool-content:visible")).toContainText(
-          copy.deferred[section],
-        );
+      } else {
+        await expect(page.locator(".ds-tool-content:visible .ds-project-empty")).toBeVisible();
+        await expect(page.locator(".ds-tool-content:visible .ds-project-primary")).toBeEnabled();
+      }
       await expect.poll(() => page.locator(".ds-library").boundingBox()).toEqual(panelBefore);
       await contained(page);
     }
@@ -383,13 +416,12 @@ for (const locale of ["ar", "en"] as const) {
     await expect(page.locator(".ds-category-tabs button[aria-pressed=true]")).toHaveText(
       locale === "ar" ? "مجردة" : "Abstract",
     );
-    for (const name of [
-      copy.workflow.save,
-      copy.workflow.continue,
-      copy.workspace.undo,
-      copy.workspace.redo,
-    ])
+    for (const name of [copy.workspace.undo, copy.workspace.redo])
       await expect(page.getByRole("button", { name, exact: true })).toBeDisabled();
+    await expect(
+      page.getByRole("button", { name: copy.workflow.continue, exact: true }),
+    ).toBeEnabled();
+    await expect(page.locator(".ds-save")).toBeEnabled();
     await expect(page.locator(".ds-workflow")).toContainText(copy.workflow.priceUnavailable);
     await expect(page.locator(".ds-save-status")).toHaveText(copy.notSaved);
     expect(await page.evaluate(() => Object.keys(localStorage))).toHaveLength(0);
@@ -472,12 +504,19 @@ for (const locale of ["ar", "en"] as const) {
         await expect(page.locator("#ds-toggle-library")).toBeFocused();
         await expect(page.locator(".ds-library-host")).toBeHidden();
         await selectMobileTab(page, "artwork");
-        await page.locator(".ds-artwork").first().click();
-        await expect(page.locator("#ds-sheet-heading")).toBeFocused();
-        await expect(page.locator(".ds-library-host")).toBeHidden();
-        await expect(page.locator(".ds-artwork-detail")).toBeVisible();
-        await page.locator("dialog[open]").getByRole("button", { name: copy.closePanel }).click();
-        await expect(page.locator("#ds-toggle-inspector")).toBeFocused();
+        const artwork = page.locator(".ds-artwork").first();
+        await artwork.click();
+        const dialog = page.locator(".ds-image-preview:modal");
+        await expect(dialog.locator(".ds-preview-close")).toBeFocused();
+        await expect(dialog.locator(".ds-preview-image")).toBeVisible();
+        await dialog.locator(".ds-preview-back").click();
+        await expect(artwork).toBeFocused();
+        await expect(page.locator(".ds-library-host")).toBeVisible();
+        await page
+          .locator("#ds-mobile-tools")
+          .getByRole("button", { name: copy.closePanel })
+          .click();
+        await expect(page.locator("#ds-toggle-library")).toBeFocused();
       } else {
         await page.locator("#ds-tool-text").click();
         await contained(page);
@@ -629,7 +668,7 @@ for (const locale of ["en", "ar"] as const) {
       if (final !== "both")
         await expect(page.locator(".ds-garment img")).toHaveAttribute(
           "src",
-          new RegExp(`hoodie-black-${final}`),
+          new RegExp(`cotton-v1/${final}-black\\.webp$`),
         );
       await expect(page.locator(".ds-zoom output")).toHaveText(zoom!);
       const active = page.locator('.ds-view-control button[aria-pressed="true"]');
@@ -671,7 +710,10 @@ for (const locale of ["en", "ar"] as const) {
     await page.keyboard.press("Escape");
     await expect(page.locator("dialog[open]")).toHaveCount(1);
     await ready(page);
-    await expect(page.locator(".ds-garment img")).toHaveAttribute("src", /hoodie-black-front/);
+    await expect(page.locator(".ds-garment img")).toHaveAttribute(
+      "src",
+      /cotton-v1\/front-black\.webp$/,
+    );
     await selectMobileTab(page, "layers");
     await expect(page.locator(".ds-layers")).toBeVisible();
     await page.keyboard.press("Escape");
@@ -696,9 +738,9 @@ for (const locale of ["en", "ar"] as const) {
       }),
     );
     expect(footerButtons[0]).toEqual(footerButtons[1]);
-    await expect(page.locator(".ds-save")).toBeDisabled();
-    await expect(page.locator(".ds-continue")).toBeDisabled();
-    await expect(page.locator(".ds-save")).toHaveAccessibleDescription(copy.deferred.workflow);
+    await expect(page.locator(".ds-save")).toBeEnabled();
+    await expect(page.locator(".ds-continue")).toBeEnabled();
+    await expect(page.locator(".ds-continue")).toHaveAccessibleDescription(copy.workflow.review);
     expect((await page.locator("#ds-workflow-note").boundingBox())!.height).toBeLessThanOrEqual(1);
   });
 }
@@ -749,6 +791,9 @@ test("reduced-motion entry and back/forward navigation remain usable", async ({ 
   await page.goForward();
   await expect(page.locator(".ds-viewport")).toBeVisible();
   await page.getByRole("button", { name: "Front", exact: true }).click();
-  await expect(page.locator(".ds-garment img")).toHaveAttribute("src", /hoodie-black-front/);
+  await expect(page.locator(".ds-garment img")).toHaveAttribute(
+    "src",
+    /cotton-v1\/front-black\.webp$/,
+  );
   await contained(page);
 });

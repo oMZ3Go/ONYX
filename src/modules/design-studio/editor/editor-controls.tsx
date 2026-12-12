@@ -6,40 +6,18 @@ import { VectorInspector } from "../components/vector-inspector";
 import { VectorPreview } from "./vector-preview";
 import { vectorName } from "./vector-catalog";
 import { SeamWrapControl } from "./seam-controls";
+import { GarmentPartControl } from "../components/garment-part-control";
+import { ImageEditor, EditedThumbnail } from "../components/image-editor";
+import { originalDraft } from "./image-model";
+import { vectorRegistration } from "./garment-parts";
 import type { LocalizedStudioProps } from "../types";
 import type { Editor } from "./use-editor";
 import { selectionFrame } from "./resize";
+import { GarmentActions, garmentLabels } from "./garment-actions";
+import { hasSeamRegistration } from "./seam-mapping";
 
 type IconName = ComponentProps<typeof StudioIcon>["name"];
 type NumericField = "centerX" | "centerY" | "width" | "height" | "rotationDeg";
-
-export function SideTarget({
-  editor,
-  copy,
-  label,
-}: { editor: Editor; label: string } & LocalizedStudioProps) {
-  return (
-    <fieldset className="ds-editor-side">
-      <legend>{label}</legend>
-      {(["front", "back"] as const).map((side) => (
-        <button
-          type="button"
-          key={side}
-          aria-label={copy.workspace[side] + " · " + label}
-          title={copy.workspace[side] + " · " + label}
-          aria-pressed={editor.state.activeSide === side}
-          onClick={() => {
-            if (editor.state.view === "both") editor.controller.setSide(side);
-            else editor.controller.setView(side);
-          }}
-        >
-          <StudioIcon name={side} />
-          {copy.workspace[side]}
-        </button>
-      ))}
-    </fieldset>
-  );
-}
 
 function Numeric({
   label,
@@ -158,6 +136,8 @@ export function TransformControls({
   const visible = selected.every((o) => o.visible);
   const locked = selected.every((o) => o.locked);
   const [error, setError] = useState(false);
+  const [editingImage, setEditingImage] = useState(false);
+  const [placementOpen, setPlacementOpen] = useState(false);
   const linkedSize = state.linkDimensions;
   const labels = copy.elementPanel;
   const run = (fn: () => void) => {
@@ -184,12 +164,29 @@ export function TransformControls({
         }}
       />
     );
+  const opacity = object && (
+    <Numeric
+      key={object.id + "-opacity"}
+      label={labels.opacity}
+      value={object.opacity * 100}
+      unit="%"
+      disabled={!editable}
+      onCommit={(n) => {
+        if (n < 0 || n > 100) setError(true);
+        else run(() => controller.setOpacity(n / 100));
+      }}
+    />
+  );
   const vector = object?.kind === "shape" || object?.kind === "sticker" ? object : undefined;
   const name = vector
     ? vectorName(vector, locale)
     : (artwork?.name[locale] ?? object?.name ?? labels.selection);
   const uploaded =
     object?.kind === "image" ? editor.controller.uploads.resolve(object.assetId) : undefined;
+  const edited =
+    object?.kind === "image" && object.imageEdit
+      ? { crop: object.crop, imageEdit: object.imageEdit }
+      : undefined;
   const objectType =
     object?.kind === "text"
       ? copy.tools.text
@@ -199,12 +196,30 @@ export function TransformControls({
           ? copy.vectors[vector.kind]
           : copy.tools.artwork;
   const count = new Intl.NumberFormat(locale).format(selected.length);
+  const placementAction = hasSeamRegistration(state.project) && (
+    <button
+      type="button"
+      className="ds-element-action"
+      aria-haspopup="dialog"
+      disabled={!editable}
+      onClick={() => setPlacementOpen(true)}
+    >
+      <StudioIcon name="garmentOutline" />
+      {garmentLabels[locale].title}
+    </button>
+  );
   return (
     <section className="ds-transform-controls" aria-label={copy.editor.transform}>
       <header className="ds-element-summary" tabIndex={-1} aria-label={name}>
         <div className="ds-selection-thumbnail" aria-hidden="true">
           {vector ? (
             <VectorPreview object={vector} className="ds-vector-thumb" title={objectType} />
+          ) : uploaded && edited ? (
+            <EditedThumbnail
+              source={{ ...uploaded.record.pixels, src: uploaded.thumbnail }}
+              draft={edited}
+              title={name}
+            />
           ) : uploaded ? (
             <Image unoptimized src={uploaded.thumbnail} width={50} height={50} alt="" />
           ) : artwork ? (
@@ -243,8 +258,51 @@ export function TransformControls({
           </p>
         </div>
       </header>
+      {object?.kind === "image" && uploaded && (
+        <>
+          <button
+            type="button"
+            className="ds-image-edit"
+            aria-haspopup="dialog"
+            disabled={!editable}
+            onClick={() => setEditingImage(true)}
+          >
+            <StudioIcon name="cropImage" />
+            {copy.imageEditing.title}
+          </button>
+          {editingImage && (
+            <ImageEditor
+              key={object.id}
+              copy={copy}
+              source={{ ...uploaded.record.pixels, src: uploaded.url }}
+              initial={edited ?? originalDraft(uploaded.record.pixels, object.crop)}
+              onClose={() => setEditingImage(false)}
+              onApply={(draft) => run(() => controller.editImage(object.id, draft))}
+            />
+          )}
+        </>
+      )}
+      {object && editor.state.project.garment.registration === vectorRegistration ? (
+        <GarmentPartControl
+          key={"part-" + object.id}
+          editor={editor}
+          object={object}
+          locale={locale}
+          copy={copy}
+        >
+          {placementAction}
+        </GarmentPartControl>
+      ) : (
+        placementAction
+      )}
       {object?.kind === "text" && (
-        <TextInspector key={object.id} object={object} editor={editor} copy={copy} />
+        <TextInspector
+          key={object.id}
+          object={object}
+          editor={editor}
+          copy={copy}
+          opacity={opacity}
+        />
       )}
       {vector && (
         <VectorInspector
@@ -292,6 +350,14 @@ export function TransformControls({
           ))}
         </div>
       </fieldset>
+      {placementOpen && (
+        <GarmentActions
+          editor={editor}
+          copy={copy}
+          locale={locale}
+          onClose={() => setPlacementOpen(false)}
+        />
+      )}
       {object && liveTransform && (
         <>
           <fieldset className="ds-element-group">
@@ -368,17 +434,7 @@ export function TransformControls({
             {labels.appearance}
           </legend>
           <div className="ds-element-appearance">
-            <Numeric
-              key={object.id + "-opacity"}
-              label={labels.opacity}
-              value={object.opacity * 100}
-              unit="%"
-              disabled={!editable}
-              onCommit={(n) => {
-                if (n < 0 || n > 100) setError(true);
-                else run(() => controller.setOpacity(n / 100));
-              }}
-            />
+            {object.kind !== "text" && opacity}
             <Action
               label={object.visible ? copy.editor.hide : copy.editor.show}
               icon={object.visible ? "eye" : "eyeOff"}

@@ -51,7 +51,12 @@ for (const locale of ["en", "ar"] as const) {
       "",
     );
     await expect(page.locator(".ds-garments .ds-object-hit")).toHaveCount(1);
-    await expect(library.getByRole("status")).toContainText(dragon);
+    await expect(page.locator(".ds-project-notice")).toHaveCount(0);
+    const announcement = page.getByRole("status").filter({ hasText: dragon });
+    await expect(announcement).toHaveCount(1);
+    await expect(announcement).toHaveText(
+      [copy.library.added, dragon, copy.workspace.back].join(" · "),
+    );
     await inspect.press("Enter");
     await expect(page.locator('.ds-garments [data-editor-side="back"]')).toHaveAttribute(
       "data-selected",
@@ -99,6 +104,9 @@ test.describe("compact design library", () => {
       expect(rect!.width).toBeGreaterThanOrEqual(44);
       expect(rect!.height).toBeGreaterThanOrEqual(44);
       await add.tap();
+      await expect(page.locator("#ds-mobile-tools")).toBeHidden();
+      await expect(page.locator(".ds-workflow")).toBeVisible();
+      await selectMobileTab(page, "artwork");
       await expect(panel).toBeVisible();
       await expect(page.locator(".ds-page")).toHaveAttribute("data-undo-count", "1");
       expect(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
@@ -125,12 +133,14 @@ test.describe("compact design library", () => {
           await region.getByRole("button", { name: copy.vectors.shapes, exact: true }).tap();
           await expect(region.locator(".ds-vector-card")).toHaveCount(15);
           await region.locator('[data-vector-id="rectangle"]').tap();
-          await expect(region.locator(".ds-vector-add")).toBeEnabled();
+          const preview = page.locator(".ds-image-preview:modal");
+          await expect(preview.locator(".ds-preview-add")).toBeEnabled();
+          await preview.locator(".ds-preview-back").tap();
           continue;
         }
-        await expect(region).toContainText(copy.deferred[section]);
-        await expect(region.getByRole("button")).toHaveCount(1);
-        await expect(region.locator("input,textarea,[contenteditable=true]")).toHaveCount(0);
+        await expect(region.locator(".ds-project-empty")).toBeVisible();
+        await expect(region.locator("input[type=file]")).toHaveAttribute("accept", ".ox");
+        await expect(region.locator(".ds-project-primary")).toBeEnabled();
       }
       await expect(page.locator(".ds-page")).toHaveAttribute("data-document-revision", "1");
     });

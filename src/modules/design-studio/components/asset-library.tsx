@@ -4,11 +4,12 @@ import { Icon } from "@/components/icon";
 import { StudioIcon } from "./studio-icon";
 import { UploadLibrary } from "./upload-library";
 import { TextLibrary } from "./text-library";
-import type { TextSettings } from "../editor/text-model";
+import type { PlaceDraft, VectorInspection } from "./placement-draft";
 import { ImagePreview, type PreviewImage } from "./image-preview";
-import { VectorLibrary, type VectorInspection } from "./vector-library";
-import type { Transform } from "../editor/document";
+import { VectorLibrary } from "./vector-library";
 import type { Editor } from "../editor/use-editor";
+import { ProjectLibrary } from "../projects/project-library";
+import type { ProjectWorkspace } from "../projects/use-project-workspace";
 import type {
   CatalogArtwork,
   LibrarySection,
@@ -20,6 +21,7 @@ import type {
 
 interface Props extends LocalizedStudioProps {
   editor: Editor;
+  projects: ProjectWorkspace;
   compact: boolean;
   catalog: StudioCatalog;
   artworks: readonly CatalogArtwork[];
@@ -30,10 +32,7 @@ interface Props extends LocalizedStudioProps {
   onInspect: (id: string) => void;
   onInspectUpload: (id: string) => void;
   onInspectVector: (item: VectorInspection, updateDraft?: boolean) => void;
-  onAdd: (id: string) => void;
-  onPlaceUpload: (assetId: string) => void;
-  onPlaceText: (settings: TextSettings) => void;
-  onVectorPlaced: (transform: Transform) => void;
+  onPlace: PlaceDraft;
 }
 const sections = ["artwork", "upload", "text", "shapes", "saved"] as const;
 function ToolIcon({ section }: { section: LibrarySection }) {
@@ -47,6 +46,7 @@ function ToolIcon({ section }: { section: LibrarySection }) {
 }
 export function AssetLibrary({
   editor,
+  projects,
   locale,
   copy,
   catalog,
@@ -58,21 +58,59 @@ export function AssetLibrary({
   onInspect,
   onInspectUpload,
   onInspectVector,
-  onAdd,
-  onPlaceUpload,
-  onPlaceText,
-  onVectorPlaced,
+  onPlace,
   compact,
 }: Props) {
   const entries = artworks.filter((artwork) => artwork.categoryId === workspace.categoryId);
-  const [placement, setPlacement] = useState({ message: "", failed: false });
-  const [preview, setPreview] = useState<PreviewImage | null>(null);
+  const [previews, setPreviews] = useState<PreviewImage[]>([]);
+  const preview = previews[0];
+  const enqueuePreview = (image: PreviewImage) =>
+    setPreviews((queue) =>
+      queue.some((item) => item.id === image.id) ? queue : [...queue, image],
+    );
+  const finishPreview = () => setPreviews((queue) => queue.slice(1));
+  const previousProject = useRef(editor.controller);
   const toolScroll = useRef<HTMLDivElement>(null);
   const scrollPositions = useRef<Partial<Record<LibrarySection, number>>>({});
   useLayoutEffect(() => {
+    const host = toolScroll.current;
+    if (!host) return;
+    if (previousProject.current !== editor.controller) {
+      previousProject.current = editor.controller;
+      scrollPositions.current = {};
+      host.scrollTop = 0;
+      if (!compact && host.contains(document.activeElement))
+        host
+          .querySelector<HTMLElement>(".ds-tool-trigger[aria-expanded=true]")
+          ?.focus({ preventScroll: true });
+    }
     if (compact && workspace.panel === "library" && workspace.section && toolScroll.current)
       toolScroll.current.scrollTop = scrollPositions.current[workspace.section] ?? 0;
-  }, [compact, workspace.panel, workspace.section]);
+  }, [compact, workspace.panel, workspace.section, editor.controller]);
+  useLayoutEffect(() => {
+    const host = toolScroll.current;
+    if (compact || !host || !workspace.section) return;
+    const trigger = host.querySelector<HTMLElement>(".ds-tool-trigger[aria-expanded=true]");
+    if (!trigger || trigger !== document.activeElement) return;
+    // The previous accordion may still be collapsing above this trigger.
+    const follow = () => {
+      if (document.activeElement !== trigger) return;
+      const y = trigger.offsetTop;
+      if (y < host.scrollTop || y + trigger.offsetHeight + 84 > host.scrollTop + host.clientHeight)
+        host.scrollTop = Math.max(0, y - 3);
+    };
+    follow();
+    const observer = new ResizeObserver(follow);
+    host.querySelectorAll(".ds-tool-content").forEach((panel) => observer.observe(panel));
+    const stop = () => observer.disconnect();
+    host.addEventListener("wheel", stop, { passive: true });
+    host.addEventListener("touchstart", stop, { passive: true });
+    return () => {
+      stop();
+      host.removeEventListener("wheel", stop);
+      host.removeEventListener("touchstart", stop);
+    };
+  }, [compact, workspace.section]);
   const firstAvailable = catalog.categories.find((category) =>
     artworks.some((artwork) => artwork.categoryId === category.id),
   );
@@ -101,17 +139,14 @@ export function AssetLibrary({
     event.stopPropagation();
     focusCategory(catalog.categories[next]!.id);
   };
-  const place = (artwork: CatalogArtwork) => {
-    try {
-      onAdd(artwork.id);
-      setPlacement({
-        message: `${copy.library.added} · ${artwork.name[locale]} · ${copy.workspace[side]}`,
-        failed: false,
-      });
-    } catch {
-      setPlacement({ message: copy.editor.invalid, failed: true });
-    }
-  };
+  const previewArtwork = (artwork: CatalogArtwork) =>
+    enqueuePreview({
+      id: artwork.id,
+      name: artwork.name[locale],
+      src: artwork.source.originalSrc,
+      width: artwork.source.originalWidth ?? artwork.source.width,
+      height: artwork.source.originalHeight ?? artwork.source.height,
+    });
   const trigger = (section: LibrarySection) => (
     <button
       id={`ds-tool-${section}`}
@@ -208,10 +243,13 @@ export function AssetLibrary({
                                   <button
                                     className="ds-artwork"
                                     type="button"
-                                    aria-label={`${copy.library.inspect}: ${name}`}
-                                    title={`${copy.library.inspect}: ${name}`}
-                                    aria-pressed={inspected}
-                                    onClick={() => onInspect(artwork.id)}
+                                    aria-label={`${compact ? copy.imagePreview.open : copy.library.inspect}: ${name}`}
+                                    title={`${compact ? copy.imagePreview.open : copy.library.inspect}: ${name}`}
+                                    aria-pressed={compact ? undefined : inspected}
+                                    aria-haspopup={compact ? "dialog" : undefined}
+                                    onClick={() =>
+                                      compact ? previewArtwork(artwork) : onInspect(artwork.id)
+                                    }
                                   >
                                     <span className="ds-artwork-image">
                                       <Image
@@ -234,23 +272,16 @@ export function AssetLibrary({
                                     type="button"
                                     aria-label={`${copy.imagePreview.open} · ${name}`}
                                     aria-haspopup="dialog"
-                                    onClick={() =>
-                                      setPreview({
-                                        id: artwork.id,
-                                        name,
-                                        src: artwork.source.originalSrc,
-                                        width: artwork.source.originalWidth ?? artwork.source.width,
-                                        height:
-                                          artwork.source.originalHeight ?? artwork.source.height,
-                                      })
-                                    }
+                                    onClick={() => previewArtwork(artwork)}
                                   >
                                     <StudioIcon name="previewImage" />
                                   </button>
                                   <button
                                     className="ds-library-add"
                                     type="button"
-                                    onClick={() => place(artwork)}
+                                    onClick={(event) =>
+                                      onPlace({ kind: "artwork", id: artwork.id }, side, event)
+                                    }
                                     title={addLabel}
                                     aria-label={addLabel}
                                     aria-describedby="ds-library-rights"
@@ -282,21 +313,16 @@ export function AssetLibrary({
                       <p id="ds-library-rights" className="ds-library-note">
                         {copy.library.referenceNote}
                       </p>
-                      <p
-                        role="status"
-                        className={placement.failed ? "ds-library-feedback" : "ds-accessible-help"}
-                      >
-                        {placement.message}
-                      </p>
                     </>
                   ) : section === "upload" ? (
                     <UploadLibrary
                       editor={editor}
                       copy={copy}
                       locale={locale}
-                      onPlace={onPlaceUpload}
+                      compact={compact}
+                      onPlace={onPlace}
                       onInspect={onInspectUpload}
-                      onPreview={setPreview}
+                      onPreview={enqueuePreview}
                     />
                   ) : section === "text" ? (
                     <TextLibrary
@@ -306,7 +332,7 @@ export function AssetLibrary({
                       active={
                         workspace.section === section && (!compact || workspace.panel === "library")
                       }
-                      onPlace={onPlaceText}
+                      onPlace={onPlace}
                     />
                   ) : section === "shapes" ? (
                     <VectorLibrary
@@ -317,28 +343,14 @@ export function AssetLibrary({
                         workspace.section === "shapes" &&
                         (!compact || workspace.panel === "library")
                       }
-                      onPlaced={onVectorPlaced}
+                      compact={compact}
+                      onPlace={onPlace}
                       onInspectVector={onInspectVector}
                     />
                   ) : (
-                    <div className="ds-tool-detail">
-                      <div className="ds-tool-preview" aria-hidden="true">
-                        <StudioIcon name="folder" />
-                      </div>
-                      <p>{copy.deferred[section]}</p>
-                      <button
-                        type="button"
-                        className="ds-text-button"
-                        onClick={() => {
-                          onSection("artwork");
-                          document
-                            .getElementById("ds-tool-artwork")
-                            ?.focus({ preventScroll: true });
-                        }}
-                      >
-                        {copy.library.back}
-                      </button>
-                    </div>
+                    workspace.section === "saved" && (
+                      <ProjectLibrary actions={projects} locale={locale} />
+                    )
                   )}
                 </div>
               </div>
@@ -348,6 +360,7 @@ export function AssetLibrary({
       </div>
       {preview && (
         <ImagePreview
+          key={preview.id}
           image={preview}
           caption={
             preview.file
@@ -357,12 +370,16 @@ export function AssetLibrary({
           side={side}
           locale={locale}
           copy={copy}
-          onClose={() => setPreview(null)}
-          onAdd={() => {
-            if (preview.file) onPlaceUpload(preview.id);
-            else onAdd(preview.id);
-            setPreview(null);
-          }}
+          onClose={finishPreview}
+          editor={editor}
+          onAdd={(target, garmentPart, edit) =>
+            onPlace(
+              preview.file
+                ? { kind: "upload", id: preview.id, garmentPart, edit }
+                : { kind: "artwork", id: preview.id, garmentPart },
+              target,
+            )
+          }
         />
       )}
     </div>

@@ -221,19 +221,17 @@ for (const locale of ["en", "ar"] as const) {
     ).toBe(0);
   });
 
-  test(`${locale}: repeated Pause and Play never move utility-bar elements`, async ({ page }) => {
-    await page.goto(`/${locale}`);
-    const toggle = page.locator(".motion-toggle");
-    const boxes = () =>
-      page.locator(".footer-bottom, .footer-bottom > *").evaluateAll((elements) =>
-        elements.map((el) => {
-          const rect = el.getBoundingClientRect();
-          return { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
-        }),
-      );
-    for (const width of [320, 390, 768, 1024, 1440, 1920]) {
-      await page.setViewportSize({ width, height: 950 });
+  const motionWidths = [320, 390, 768, 1024, 1440, 1920];
+  for (const [index, width] of motionWidths.entries()) {
+    test(`${locale} ${width}px: repeated Pause and Play never move utility-bar elements`, async ({
+      page,
+    }) => {
+      const previous = motionWidths[index - 1];
+      if (previous) await page.setViewportSize({ width: previous, height: 950 });
+      await page.goto(`/${locale}`);
       const logo = page.locator(".footer-brand img");
+      if (previous) await logo.scrollIntoViewIfNeeded();
+      await page.setViewportSize({ width, height: 950 });
       await logo.scrollIntoViewIfNeeded();
       await logo.evaluate(async (image: HTMLImageElement) => {
         // The optimized logo's decoded aspect ratio can move everything below it by a fraction of a pixel.
@@ -241,6 +239,14 @@ for (const locale of ["en", "ar"] as const) {
         await Promise.all([image.decode(), document.fonts.ready]);
         scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" });
       });
+      const toggle = page.locator(".motion-toggle");
+      const boxes = () =>
+        page.locator(".footer-bottom, .footer-bottom > *").evaluateAll((elements) =>
+          elements.map((el) => {
+            const rect = el.getBoundingClientRect();
+            return { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
+          }),
+        );
       await expect(toggle).toBeInViewport({ ratio: 1 });
       const baseline = await boxes();
       for (let count = 0; count < 6; count++) {
@@ -256,8 +262,8 @@ for (const locale of ["en", "ar"] as const) {
             ).toBeLessThan(0.01);
         });
       }
-    }
-  });
+    });
+  }
 
   test(`${locale}: atmosphere covers every corner through two round trips and seamless reversals`, async ({
     page,

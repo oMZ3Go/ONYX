@@ -1,0 +1,280 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ONYX editable project manifest v1",
+  "type": "object",
+  "required": [
+    "format",
+    "version",
+    "documentSchema",
+    "application",
+    "projectId",
+    "name",
+    "createdAt",
+    "modifiedAt",
+    "exportedAt",
+    "garment",
+    "catalogRevision",
+    "checksums",
+    "coordinateSystem",
+    "rendering",
+    "requirements",
+    "resources",
+    "originals",
+    "files"
+  ],
+  "properties": {
+    "format": {
+      "const": "onyx-editable-project"
+    },
+    "version": {
+      "const": 1
+    },
+    "documentSchema": {
+      "const": 2
+    },
+    "application": {
+      "const": "ONYX Studio Phase 03.2"
+    },
+    "projectId": {
+      "$ref": "#/$defs/id"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+    },
+    "createdAt": {
+      "$ref": "#/$defs/date"
+    },
+    "modifiedAt": {
+      "$ref": "#/$defs/date"
+    },
+    "exportedAt": {
+      "$ref": "#/$defs/date"
+    },
+    "garment": {
+      "type": "object",
+      "required": ["productId", "variantId", "sizeId"],
+      "properties": {
+        "productId": {
+          "const": "onyx-hoodie"
+        },
+        "variantId": {
+          "const": "hoodie-black"
+        },
+        "sizeId": {
+          "description": "Catalog size identifier, or null until a size is selected.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "registration": {
+          "const": "onyx-hoodie-svg-v1"
+        },
+        "material": {
+          "const": "cotton-v1"
+        },
+        "color": {
+          "enum": ["black", "white", "blue"]
+        }
+      },
+      "additionalProperties": false,
+      "dependentRequired": {
+        "material": ["registration", "color"],
+        "color": ["registration"],
+        "registration": ["color"]
+      }
+    },
+    "review": {
+      "description": "Mirror design.json exactly. An absent review means one item.",
+      "type": "object",
+      "required": ["quantity"],
+      "properties": {
+        "quantity": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 }
+      },
+      "additionalProperties": false
+    },
+    "catalogRevision": {
+      "const": "studio-preview-1"
+    },
+    "checksums": {
+      "const": "integrity/checksums.json"
+    },
+    "coordinateSystem": {
+      "const": {
+        "unit": "preview-px",
+        "origin": "top-left",
+        "x": "right",
+        "y": "down",
+        "anchor": "center",
+        "rotation": "clockwise-degrees",
+        "transformOrder": ["local-flip-and-scale", "rotate", "translate"]
+      }
+    },
+    "rendering": {
+      "const": {
+        "width": 1774,
+        "height": 887,
+        "registration": "garment/registration.json",
+        "clip": "registered-fabric",
+        "mapping": "black-hoodie-edges-v4"
+      }
+    },
+    "requirements": {
+      "description": "Ordered feature list. The reader also checks imageEdit v1 against every image layer in design.json.",
+      "enum": [
+        ["ONYX document v2", "studio-preview-1", "ZIP32 STORE", "embedded OFL fonts"],
+        ["ONYX document v2", "studio-preview-1", "ZIP32 STORE", "embedded OFL fonts", "cotton-v1"],
+        [
+          "ONYX document v2",
+          "studio-preview-1",
+          "ZIP32 STORE",
+          "embedded OFL fonts",
+          "cotton-v1",
+          "imageEdit v1"
+        ],
+        [
+          "ONYX document v2",
+          "studio-preview-1",
+          "ZIP32 STORE",
+          "embedded OFL fonts",
+          "imageEdit v1"
+        ]
+      ]
+    },
+    "resources": {
+      "type": "array",
+      "maxItems": 1024,
+      "items": {
+        "type": "object",
+        "required": ["url", "path"],
+        "properties": {
+          "url": {
+            "type": "string",
+            "pattern": "^/(fonts|images)/[a-zA-Z0-9._/-]+$"
+          },
+          "path": {
+            "$ref": "#/$defs/path"
+          }
+        },
+        "additionalProperties": false
+      },
+      "uniqueItems": true
+    },
+    "originals": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "required": ["id", "name", "listed", "path"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^local-[a-f0-9]{64}$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "listed": {
+            "type": "boolean"
+          },
+          "path": {
+            "$ref": "#/$defs/path"
+          }
+        },
+        "additionalProperties": false
+      },
+      "uniqueItems": true
+    },
+    "files": {
+      "type": "array",
+      "maxItems": 1024,
+      "items": {
+        "type": "object",
+        "required": ["path", "bytes", "mime"],
+        "properties": {
+          "path": {
+            "$ref": "#/$defs/path"
+          },
+          "bytes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 50331648
+          },
+          "mime": {
+            "enum": [
+              "application/json",
+              "image/png",
+              "image/jpeg",
+              "image/webp",
+              "font/woff2",
+              "text/plain",
+              "image/svg+xml"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "uniqueItems": true
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "garment": { "required": ["material"] } } },
+      "then": {
+        "properties": {
+          "requirements": { "contains": { "const": "cotton-v1" } },
+          "resources": {
+            "contains": { "$ref": "#/$defs/cottonResource" },
+            "minContains": 6,
+            "maxContains": 6
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "requirements": { "not": { "contains": { "const": "cotton-v1" } } },
+          "resources": { "not": { "contains": { "$ref": "#/$defs/cottonResource" } } }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "requirements": { "contains": { "const": "imageEdit v1" } } } },
+      "then": { "properties": { "originals": { "minItems": 1 } } }
+    }
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "cottonResource": {
+      "type": "object",
+      "required": ["url", "path"],
+      "properties": {
+        "url": {
+          "pattern": "^/images/design-studio/hoodies/cotton-v1/(front|back)-(black|white|blue)\\.webp$"
+        },
+        "path": { "pattern": "^garment/materials/(front|back)-(black|white|blue)\\.webp$" }
+      }
+    },
+    "id": {
+      "type": "string",
+      "maxLength": 256,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+    },
+    "path": {
+      "type": "string",
+      "maxLength": 1024,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._~/-]*$"
+    },
+    "date": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

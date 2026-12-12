@@ -4,6 +4,46 @@
   initial-value: transparent;
 }
 
+.home-scrollbar {
+  display: none;
+}
+
+@media (scripting: enabled) and (forced-colors: none) {
+  /* The native root gutter has no Home content underneath it. For classic
+     scrollbars, paint the browser's own track over the full-width sections.
+     Pre-hydration geometry matches classic and overlay devices alike. */
+  html:has(.home-scrollbar):not([data-scroll-gutter="overlay"]) {
+    scrollbar-width: none;
+    &::-webkit-scrollbar,
+    & > body::-webkit-scrollbar {
+      display: none;
+    }
+  }
+  html[data-scroll-gutter="classic"] .home-scrollbar {
+    display: block;
+    position: fixed;
+    z-index: 60;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    width: var(--onyx-scroll-gutter);
+    overflow: hidden scroll;
+    direction: ltr;
+    touch-action: pan-y;
+    /* Engines with standard scrollbar colors apply their own pressed tint.
+       Supply ink throughout a thumb drag, including pauses between moves. */
+    @supports not selector(::-webkit-scrollbar) {
+      &:active {
+        scrollbar-color: var(--onyx-scroll-ink) transparent;
+      }
+    }
+    & > div {
+      /* A zero-area child contributes no scrollable overflow to Chromium. */
+      width: 1px;
+    }
+  }
+}
+
 :root {
   --onyx-scroll-ink: #718e9f;
 }
@@ -23,30 +63,45 @@
   /* Modern Chromium draws native arrow buttons even at scrollbar-width: thin.
      Use its track parts only for a measured, space-reserving scrollbar. */
   @supports selector(::-webkit-scrollbar) {
-    html[data-scroll-gutter],
-    html[data-scroll-gutter] * {
+    /* With body overflow propagated to the viewport, Chromium takes its
+       scrollbar paint from body while document scroll events belong to html. */
+    html[data-scroll-gutter="classic"] > body {
+      --onyx-scroll-paint: inherit;
+    }
+    html[data-scroll-gutter="classic"],
+    html[data-scroll-gutter="classic"] * {
       scrollbar-width: auto;
       scrollbar-color: auto;
+      &::-webkit-scrollbar {
+        width: var(--onyx-scroll-gutter);
+        height: var(--onyx-scroll-gutter);
+      }
+      &::-webkit-scrollbar-track,
+      &::-webkit-scrollbar-corner {
+        background: transparent;
+      }
+      &::-webkit-scrollbar-thumb {
+        background: var(--onyx-scroll-paint);
+        /* Preserve the platform's full drag target and center a slim ink line. */
+        border: max(0px, calc((var(--onyx-scroll-gutter) - 3px) / 2)) solid transparent;
+        background-clip: padding-box;
+        border-radius: 999px;
+      }
+      @media (any-hover: hover) {
+        &::-webkit-scrollbar-thumb:hover,
+        &::-webkit-scrollbar-thumb:active {
+          background-color: var(--onyx-scroll-ink);
+        }
+      }
+      &::-webkit-scrollbar-button {
+        display: none;
+        width: 0;
+        height: 0;
+      }
     }
-    html[data-scroll-gutter]::-webkit-scrollbar,
-    html[data-scroll-gutter] ::-webkit-scrollbar {
-      width: var(--onyx-scroll-gutter);
-      height: var(--onyx-scroll-gutter);
-    }
-    ::-webkit-scrollbar-track,
-    ::-webkit-scrollbar-corner {
-      background: transparent;
-    }
-    ::-webkit-scrollbar-thumb {
-      background: var(--onyx-scroll-paint);
-      border: 2px solid transparent;
-      background-clip: padding-box;
-      border-radius: 999px;
-    }
-    ::-webkit-scrollbar-button {
-      display: none;
-      width: 0;
-      height: 0;
+    html[data-scroll-gutter="overlay"],
+    html[data-scroll-gutter="overlay"] * {
+      scrollbar-color: auto;
     }
   }
 }

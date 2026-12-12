@@ -9,6 +9,7 @@ import { polygonArea } from "./edge-profile";
 import { migrateProject } from "./migration";
 import { projectContinuousEdges, projectRigidEdges } from "./rigid-edge-profile";
 import { parseEditorProject } from "./validation";
+import { garmentPartPath } from "./vector-hoodie";
 
 const quad = (x: number, y: number, w: number, h: number) =>
   [
@@ -32,6 +33,61 @@ const alpha = (side: Side) =>
     .raw()
     .toBuffer();
 const area = (rings: Point[][]) => rings.reduce((n, p) => n + Math.abs(polygonArea(p)), 0);
+
+it("keeps all three front-only materials local even for a frame covering the entire atlas", () => {
+  const frame = quad(-600, -700, 3200, 2400);
+  for (const part of ["pocket", "hood-lining", "hood-crown"] as const)
+    expect(projectContinuousEdges("front", frame, part).size).toBe(0);
+});
+
+for (const side of ["front", "back"] as const) {
+  it(
+    side +
+      " continues named rims onto the same material with exclusive source and destination ownership",
+    async () => {
+      const target = side === "front" ? "back" : "front";
+      for (const part of ["waistband", "hood-wearer-right", "hood-wearer-left", "hood"] as const) {
+        const whole = quad(-100, -320, 1990, 1600);
+        const groups = projectContinuousEdges(side, whole, part);
+        const rims = groups.get(part === "waistband" ? "bottom" : "top")!;
+        const material = await sharp(
+          Buffer.from(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="1774" height="887"><path d="' +
+              garmentPartPath(target, part) +
+              '"/></svg>',
+          ),
+        )
+          .extractChannel("alpha")
+          .raw()
+          .toBuffer();
+        const patches = [...groups.values()].flat();
+        let probes = 0;
+        for (const piece of rims) {
+          expect(area(piece.target)).toBeCloseTo(area(piece.source), 4);
+          for (let j = 0; j < piece.target.length; j++) {
+            const ring = piece.target[j]!;
+            const c = ring.reduce(
+              (a, p) => ({ x: a.x + p.x / ring.length, y: a.y + p.y / ring.length }),
+              { x: 0, y: 0 },
+            );
+            if (!material[Math.floor(c.y) * 1774 + Math.floor(c.x)]) continue;
+            const native = { x: piece.x - c.x, y: piece.y - piece.skewY * (piece.x - c.x) - c.y };
+            expect(contains(piece.source[j]!, native)).toBe(true);
+            const count = (which: "source" | "target", p: Point) =>
+              patches.reduce(
+                (n, other) => n + other[which].filter((r) => contains(r, p)).length,
+                0,
+              );
+            expect(count("target", c)).toBe(1);
+            expect(count("source", native)).toBe(1);
+            probes++;
+          }
+        }
+        expect(probes, part).toBeGreaterThan(0);
+      }
+    },
+  );
+}
 
 for (const [version, project] of [
   ["v3", projectRigidEdges],

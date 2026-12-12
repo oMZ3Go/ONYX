@@ -1,9 +1,12 @@
-import { setStudioTheme, selectMobileTab, setStudioMode } from "./studio-controls";
+import { setStudioTheme, selectMobileTab, setStudioMode, setStudioView } from "./studio-controls";
 import { mkdir } from "node:fs/promises";
 import { test, expect, type Page } from "./browser-test";
 import { studioImagesReady } from "./studio-images";
 import en from "../messages/en.json";
 import ar from "../messages/ar.json";
+import { fixtureStudioCatalog as catalog } from "../src/modules/design-studio/catalog/fixtures";
+import { migrateProject } from "../src/modules/design-studio/editor/migration";
+import { createProject } from "../src/modules/design-studio/state";
 
 const shots = ".cache/phase-03/advanced";
 async function settle(page: Page) {
@@ -270,8 +273,57 @@ for (const locale of ["en", "ar"] as const) {
     await client.detach();
   });
 }
+test("registered vector views retain native cotton materials across fullscreen and zoom while a notice is open", async ({
+  page,
+}) => {
+  const rasterRequests: string[] = [];
+  page.on("request", (request) => {
+    if (/hoodie-black-(front|back)\.(png|webp)/.test(decodeURIComponent(request.url())))
+      rasterRequests.push(request.url());
+  });
+  await page.goto("/en/design-studio");
+  await setStudioView(page, "both");
+  const original = page.locator(".ds-garment img");
+  await expect(original).toHaveCount(2);
+  for (const color of ["black", "white", "blue"] as const) {
+    await page.locator(`[data-hoodie-color="${color}"]`).click();
+    await studioImagesReady(page);
+    for (const side of ["front", "back"] as const) {
+      const img = page.locator(
+        `.ds-garments [data-side="${side}"] img[data-resolution="original"]`,
+      );
+      await expect(img).toHaveAttribute(
+        "src",
+        `/images/design-studio/hoodies/cotton-v1/${side}-${color}.webp`,
+      );
+      expect(
+        await img.evaluate((el: HTMLImageElement) => [el.naturalWidth, el.naturalHeight]),
+      ).toEqual([1774, 887]);
+    }
+  }
+  const sources = () =>
+    original.evaluateAll((imgs) => imgs.map((el) => (el as HTMLImageElement).currentSrc));
+  const baseline = await sources();
+  await page.locator("#ds-fullscreen").click();
+  await page.getByRole("button", { name: en.designStudio.workspace.zoomIn, exact: true }).click();
+  await studioImagesReady(page);
+  expect(await sources()).toEqual(baseline);
+  await page.evaluate(() =>
+    document.dispatchEvent(
+      new CustomEvent("onyx-studio-notice", {
+        detail: { tone: "error", text: "Review this image" },
+      }),
+    ),
+  );
+  await expect(page.getByRole("alert").filter({ hasText: "Review this image" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".ds-page")).toHaveAttribute("data-focus", "false");
+  expect(await sources()).toEqual(baseline);
+  expect(rasterRequests).toEqual([]);
+});
+
 for (const dpr of [1, 2])
-  test(`fullscreen originals at DPR ${dpr} replace decoded previews without blanking and preserve alpha`, async ({
+  test(`saved photographic hoodie fullscreen originals at DPR ${dpr} replace decoded previews without blanking and preserve alpha`, async ({
     browser,
     baseURL,
     browserErrors,
@@ -295,6 +347,53 @@ for (const dpr of [1, 2])
       await route.continue();
     });
     await page.goto("/en/design-studio");
+    // Install a pre-vector, browser-local design in this isolated profile. Its photos
+    // are installed catalog resources, unlike an imported archive's embedded blobs.
+    const project = migrateProject(
+      createProject(catalog.revision, "onyx-hoodie", "hoodie-black"),
+      catalog,
+      {
+        id: "original-garment",
+        now: "2026-12-01T00:00:00.000Z",
+      },
+    );
+    await page.locator("#ds-tool-saved").click();
+    await expect(page.locator(".ds-project-empty")).toBeVisible();
+    await page.evaluate(
+      (project) =>
+        new Promise<void>((resolve, reject) => {
+          const request = indexedDB.open("onyx-designs");
+          request.onerror = () => reject(request.error);
+          request.onsuccess = () => {
+            const db = request.result;
+            const tx = db.transaction(["documents", "projects"], "readwrite");
+            tx.objectStore("documents").add(
+              { project, originals: [], resources: [], digests: [] },
+              "projects/" + project.id,
+            );
+            tx.objectStore("projects").add({
+              id: project.id,
+              name: "Original hoodie",
+              version: 1,
+              modified: project.updatedAt,
+            });
+            tx.oncomplete = () => {
+              db.close();
+              resolve();
+            };
+            tx.onabort = () => {
+              db.close();
+              reject(tx.error);
+            };
+          };
+        }),
+      project,
+    );
+    await page.reload();
+    if (!(await page.locator(".ds-project-library:visible").count()))
+      await page.locator("#ds-tool-saved").click();
+    await page.locator(".ds-project-open").click();
+    await expect(page.locator(".ds-save-status")).toHaveText("Saved");
     await settle(page);
     const image = page.locator(".ds-garment img");
     await expect(image).toHaveAttribute("data-resolution", "preview");
@@ -356,5 +455,22 @@ for (const dpr of [1, 2])
     await page.setViewportSize({ width: 390, height: 844 });
     await capture(page, `quality-dpr${dpr}-mobile-fit`);
     expect(await image.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(1774);
+    if (dpr === 1) {
+      await page.keyboard.press("Escape");
+      await expect(page.locator(".ds-page")).toHaveAttribute("data-focus", "false");
+      await selectMobileTab(page, "saved");
+      await page.getByRole("button", { name: "New design", exact: true }).click();
+      await expect(page.locator('.ds-garments [data-side="back"] img')).toHaveAttribute(
+        "src",
+        /\/cotton-v1\/back-black\.webp$/,
+      );
+      await expect(page.locator(".ds-page")).toHaveAttribute("data-undo-count", "0");
+      await selectMobileTab(page, "properties");
+      await expect(page.locator('[data-hoodie-color="black"]')).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+      await expect(page.locator("[data-hoodie-color]")).toHaveCount(3);
+    }
     await context.close();
   });
