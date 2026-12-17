@@ -3,13 +3,14 @@ import faces from "../editor/text-faces.json";
 import extras from "./static-resources.json";
 import vectorResources from "./vector-resources.json";
 import cottonResources from "./cotton-resources.json";
-import { cottonMaterial } from "../editor/garment-material";
+import fleeceResources from "./fleece-resources.json";
+import { cottonMaterial, fleeceMaterial } from "../editor/garment-material";
 import { vectorRegistration } from "../editor/garment-parts";
 import type { ProjectContent } from "./project-types";
 
 type Source = { bytes: number; sha256: string };
 const trusted = new Map<string, Source>(
-  Object.entries({ ...extras, ...vectorResources, ...cottonResources }),
+  Object.entries({ ...extras, ...vectorResources, ...cottonResources, ...fleeceResources }),
 );
 for (const { src, byteLength, sha256 } of Object.values(artwork))
   trusted.set(src, { bytes: byteLength, sha256 });
@@ -28,6 +29,8 @@ export function requiredResources(content: ProjectContent) {
   );
   // Embed every available dye, not only the active one. Offline color changes
   // and Undo use the same material resources as the initial import.
+  if (content.project.garment.material === fleeceMaterial)
+    for (const path of Object.keys(fleeceResources)) paths.add(path);
   if (content.project.garment.material === cottonMaterial)
     for (const path of Object.keys(cottonResources)) paths.add(path);
   for (const asset of Object.values(content.project.assets)) {
@@ -51,7 +54,8 @@ export function resourceEntry(path: string) {
   const name = path.slice(path.lastIndexOf("/") + 1);
   if (path.startsWith("/fonts/")) return "assets/fonts/" + name;
   if (path.includes("/hoodies/surfaces/")) return "garment/masks/" + name;
-  if (Object.hasOwn(cottonResources, path)) return "garment/materials/" + name;
+  if (Object.hasOwn(cottonResources, path) || Object.hasOwn(fleeceResources, path))
+    return "garment/materials/" + name;
   if (path.includes("/hoodies/")) return "garment/originals/" + name;
   return "assets/images/" + name;
 }

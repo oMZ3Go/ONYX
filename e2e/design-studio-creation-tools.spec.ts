@@ -31,16 +31,18 @@ for (const locale of ["en", "ar"] as const) {
           if (bytes[i] === 255) return "rgb(" + bytes.slice(i - 3, i).join(", ") + ")";
         return "";
       });
-    const palette = copy.textTools.creationPalette;
-    await library.getByRole("button", { name: `${palette} #000000`, exact: true }).click();
-    await expect.poll(paintedInk).toBe("rgb(0, 0, 0)");
-    await library.getByRole("button", { name: `${palette} #ffffff`, exact: true }).click();
-    await expect.poll(paintedInk).toBe("rgb(255, 255, 255)");
     await expect(library.getByLabel(copy.textTools.customColor, { exact: true })).toBeVisible();
     const hex = library.getByRole("textbox", {
       name: `${copy.textTools.customColor} · HEX`,
       exact: true,
     });
+    await expect(library.locator(".ds-ink-palette")).toHaveCount(0);
+    await hex.fill("#000000");
+    await hex.press("Enter");
+    await expect.poll(paintedInk).toBe("rgb(0, 0, 0)");
+    await hex.fill("#ffffff");
+    await hex.press("Enter");
+    await expect.poll(paintedInk).toBe("rgb(255, 255, 255)");
     await hex.fill("#a245e7");
     await expect.poll(paintedInk).toBe("rgb(162, 69, 231)");
     await hex.press("Escape");

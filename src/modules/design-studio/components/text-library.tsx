@@ -227,7 +227,8 @@ function DraftComposer({
           setInkPreview(null);
         }}
         preview={setInkPreview}
-        creationPalette={labels.creationPalette}
+        textInk
+        creationPalette={labels.ink}
       />
       <details className="ds-type-details ds-draft-effects">
         <summary>{labels.appearance}</summary>

@@ -20,7 +20,7 @@ type PartCopy = {
 };
 export const garmentPartCopy: Record<"en" | "ar", PartCopy> = {
   en: {
-    show: "Show on",
+    show: "Print area",
     entire: "Entire hoodie",
     pick: "Pick on hoodie",
     choose: "Choose a part",
@@ -53,7 +53,7 @@ export const garmentPartCopy: Record<"en" | "ar", PartCopy> = {
     },
   },
   ar: {
-    show: "عرض على",
+    show: "منطقة الطباعة",
     entire: "الهودي بالكامل",
     pick: "اختيار على الهودي",
     choose: "اختر قطعة",

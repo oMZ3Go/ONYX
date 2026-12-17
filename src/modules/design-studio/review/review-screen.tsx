@@ -1,8 +1,10 @@
-import Image from "next/image";
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { ReviewStage } from "./review-stage";
+import { hoodieSwatch } from "../components/garment-presentation";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { formatPrice, type DisplayPrice } from "@/modules/catalog/contracts";
 import { StudioIcon } from "../components/studio-icon";
 import { garmentPartCopy } from "../components/garment-part-copy";
+import type { EditorProject } from "../editor/document";
 import type { Editor } from "../editor/use-editor";
 import type { ProjectWorkspace } from "../projects/use-project-workspace";
 import type { GarmentProduct, LocalizedStudioProps, Side, ViewMode } from "../types";
@@ -19,7 +21,13 @@ interface ReviewProps extends LocalizedStudioProps {
   projects: ProjectWorkspace;
   onEdit: (side?: Side, id?: string) => void;
   // Only a validated quote for this exact configuration may be displayed.
-  quote?: { revision: number; sizeId: string; quantity: number; total: DisplayPrice };
+  quote?: {
+    projectId: string;
+    revision: number;
+    garment: EditorProject["garment"];
+    quantity: number;
+    total: DisplayPrice;
+  };
 }
 
 export function ReviewScreen({
@@ -39,7 +47,7 @@ export function ReviewScreen({
     w = copy.workspace;
   const { proof, retry } = useReviewProof(editor);
   const [view, setView] = useState<ViewMode>(editor.state.view);
-  const [zoom, setZoom] = useState(1);
+
   const [guide, setGuide] = useState(false);
   const [missing, setMissing] = useState(false);
   const [raw, setRaw] = useState<string | null>(null);
@@ -47,27 +55,29 @@ export function ReviewScreen({
   const selected = sizes.find((s) => s.id === project.garment.sizeId && s.available);
   const quantity = reviewQuantity(project);
   const invalid = raw !== null && (!/^\d+$/.test(raw) || !isQuantity(Number(raw)));
+  const counter = useRef<HTMLInputElement>(null);
   const title = useRef<HTMLHeadingElement>(null),
-    preview = useRef<HTMLDivElement>(null),
     options = useRef<HTMLFieldSetElement>(null),
     save = useRef<HTMLButtonElement>(null);
   const color = project.garment.color ?? "black";
   const colorName = garmentPartCopy[locale].colors[color];
   const showPrice =
     quote &&
+    selected &&
+    quote.projectId === project.id &&
     quote.revision === project.revision &&
-    quote.sizeId === selected?.id &&
+    quote.garment.productId === project.garment.productId &&
+    quote.garment.variantId === project.garment.variantId &&
+    quote.garment.color === project.garment.color &&
+    quote.garment.material === project.garment.material &&
+    quote.garment.registration === project.garment.registration &&
+    quote.garment.sizeId === selected.id &&
     quote.quantity === quantity;
   const step = copy.workflow;
   useLayoutEffect(() => {
     title.current?.focus({ preventScroll: true });
   }, []);
-  useLayoutEffect(() => {
-    const el = preview.current;
-    if (!el) return;
-    el.scrollLeft = (el.scrollWidth - el.clientWidth) / 2;
-    el.scrollTop = (el.scrollHeight - el.clientHeight) / 2;
-  }, [zoom, view, proof]);
+
   useEffect(() => {
     const shortcut = (e: KeyboardEvent) => {
       if (
@@ -85,6 +95,14 @@ export function ReviewScreen({
   }, []);
   function setQuantity(next: number) {
     if (!isQuantity(next)) return;
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
+      counter.current?.animate(
+        [
+          { opacity: 0.6, transform: "translateY(" + (next > quantity ? 2 : -2) + "px)" },
+          { opacity: 1, transform: "none" },
+        ],
+        { duration: 145, easing: "ease-out" },
+      );
     controller.setReview(selected?.id ?? null, next);
     setRaw(null);
   }
@@ -112,105 +130,45 @@ export function ReviewScreen({
         </ol>
       </nav>
       <div className="ds-review-scroll">
+        <div className="ds-review-title">
+          <h1 ref={title} tabIndex={-1} id="ds-review-heading">
+            {r.heading}{" "}
+            <span>
+              {r.accent}
+              <svg aria-hidden="true" viewBox="0 0 160 16" preserveAspectRatio="none">
+                <path
+                  fill="currentColor"
+                  d="M1 9Q85-5 159 7l-14 1 11 3Q84 3 6 14l5-3-11 2 7-4ZM11 16Q81 5 148 12Q83 8 11 16Z"
+                />
+              </svg>
+            </span>
+          </h1>
+          <button
+            className="ds-review-edit"
+            type="button"
+            aria-label={r.edit}
+            onClick={() => onEdit()}
+          >
+            <StudioIcon name="pencil" />
+            <span>{r.edit}</span>
+          </button>
+        </div>
         <div className="ds-review-grid">
-          <section className="ds-review-stage" aria-label={w.preview}>
-            <div
-              className="ds-review-preview"
-              dir="ltr"
-              ref={preview}
-              aria-busy={!proof}
-              tabIndex={zoom > 1 ? 0 : undefined}
-              aria-label={w.preview}
-            >
-              {proof?.urls ? (
-                <div
-                  data-both={view === "both"}
-                  className="ds-review-faces"
-                  style={{ "--review-zoom": zoom } as CSSProperties}
-                >
-                  {faces.map(
-                    (side) =>
-                      (view === side || view === "both") && (
-                        <figure key={side}>
-                          <Image
-                            unoptimized
-                            draggable={false}
-                            src={proof.urls![side]}
-                            width={1774}
-                            height={887}
-                            alt={product.name[locale] + " · " + colorName + " · " + w[side]}
-                            loading="eager"
-                          />
-                          {view === "both" && <figcaption>{w[side]}</figcaption>}
-                        </figure>
-                      ),
-                  )}
-                </div>
-              ) : (
-                <div className="ds-review-loading" role="status" dir="auto">
-                  <StudioIcon name="garmentOutline" />
-                  {proof ? (
-                    <button type="button" onClick={retry}>
-                      <StudioIcon name="reset" />
-                      {r.retry}
-                    </button>
-                  ) : (
-                    r.check
-                  )}
-                </div>
-              )}
-            </div>
-            <div className="ds-review-controls">
-              <div role="group" aria-label={w.view}>
-                {([...faces, "both"] as const).map((f) => (
-                  <button
-                    type="button"
-                    key={f}
-                    aria-pressed={view === f}
-                    data-face={f}
-                    onClick={() => {
-                      setView(f);
-                      setZoom(1);
-                    }}
-                  >
-                    {f === "both" ? w.bothShort : w[f]}
-                  </button>
-                ))}
-              </div>
-              <div role="group" dir="ltr" aria-label={w.zoom}>
-                <button
-                  type="button"
-                  aria-label={w.zoomOut}
-                  disabled={zoom === 1}
-                  onClick={() => setZoom(zoom - 0.5)}
-                >
-                  <StudioIcon name="minus" />
-                </button>
-                <button type="button" title={w.fit} aria-label={w.fit} onClick={() => setZoom(1)}>
-                  <StudioIcon name="fit" />
-                  <span>{zoom * 100}%</span>
-                </button>
-                <button
-                  type="button"
-                  aria-label={w.zoomIn}
-                  disabled={zoom === 3}
-                  onClick={() => setZoom(zoom + 0.5)}
-                >
-                  <StudioIcon name="plus" />
-                </button>
-              </div>
-            </div>
-          </section>
-          <section className="ds-review-options ds-surface">
+          <ReviewStage
+            view={view}
+            setView={setView}
+            proof={proof}
+            retry={retry}
+            name={product.name[locale] + " · " + colorName}
+            copy={copy}
+            locale={locale}
+          />
+          <section className="ds-review-options">
             <header>
-              <h2 ref={title} tabIndex={-1} id="ds-review-heading">
-                {step.review}
-              </h2>
-              <p>
-                <strong>{product.name[locale]}</strong>{" "}
-                <span className="ds-review-color" data-color={color}>
-                  {colorName}
-                </span>
+              <h2>{product.name[locale]}</h2>
+              <p className="ds-review-color" data-color={color}>
+                <i style={{ background: hoodieSwatch(color, project.garment) }} />
+                {colorName}
               </p>
             </header>
             <fieldset ref={options} disabled={locked} className="ds-size-field">
@@ -221,9 +179,10 @@ export function ReviewScreen({
                 aria-haspopup="dialog"
                 onClick={() => setGuide(true)}
               >
+                <StudioIcon name="ruler" />
                 {r.guide}
               </button>
-              <div className="ds-size-list">
+              <div dir="ltr" className="ds-size-list">
                 {sizes.map((size) => (
                   <label key={size.id}>
                     <input
@@ -245,7 +204,19 @@ export function ReviewScreen({
               {!selected && (missing || project.garment.sizeId !== null) && (
                 <p role="alert">{project.garment.sizeId ? r.removed : r.choose}</p>
               )}
-              <small>{r.preview}</small>
+              {selected?.measurements ? (
+                <small>
+                  {(["chest", "length"] as const)
+                    .filter((k) => selected.measurements?.[k] !== undefined)
+                    .map(
+                      (k) =>
+                        r[k] + " " + selected.measurements![k] + " " + selected.measurements!.unit,
+                    )
+                    .join(" · ")}
+                </small>
+              ) : (
+                <small>{r.preview}</small>
+              )}
             </fieldset>
             <div className="ds-quantity-row">
               <label htmlFor="ds-quantity">{r.quantity}</label>
@@ -260,6 +231,7 @@ export function ReviewScreen({
                   <StudioIcon name="minus" />
                 </button>
                 <input
+                  ref={counter}
                   id="ds-quantity"
                   className="ds-review-quantity"
                   type="number"
@@ -299,7 +271,7 @@ export function ReviewScreen({
                 {r.invalid}
               </p>
             )}
-            <details className="ds-review-summary">
+            <details className="ds-review-summary" open>
               <summary>
                 {r.overview}
                 <span>
@@ -332,7 +304,7 @@ export function ReviewScreen({
                       aria-label={r.edit + " · " + w[side]}
                       onClick={() => onEdit(side)}
                     >
-                      <StudioIcon name="editText" />
+                      <StudioIcon name="pencil" />
                     </button>
                   </div>
                 );
@@ -357,39 +329,46 @@ export function ReviewScreen({
                 ))}
               </section>
             )}
-            <p className="ds-review-availability">
-              {showPrice
-                ? r.total + " · " + formatPrice(quote.total, locale)
-                : step.priceUnavailable}{" "}
-              · {r.pending}
-            </p>
+            <footer className="ds-review-actions">
+              <button
+                className="ds-review-save"
+                type="button"
+                ref={save}
+                disabled={locked || !proof?.urls || invalid}
+                onClick={() => {
+                  if (!selected) {
+                    setMissing(true);
+                    options.current?.querySelector<HTMLInputElement>("input:enabled")?.focus();
+                    return;
+                  }
+                  projects.save(false, view);
+                }}
+              >
+                {projects.status === "saving" ? copy.saveStates.saving : r.save}
+                <StudioIcon name={projects.status === "saved" ? "check" : "advance"} />
+              </button>
+              <p className="ds-review-availability">
+                {showPrice
+                  ? r.total + " · " + formatPrice(quote.total, locale)
+                  : step.priceUnavailable}{" "}
+                · {r.pending}
+              </p>
+            </footer>
           </section>
         </div>
       </div>
-      <footer className="ds-review-actions">
-        <button className="ds-review-edit" type="button" onClick={() => onEdit()}>
-          <StudioIcon name="editText" />
-          {r.edit}
-        </button>
-        <button
-          className="ds-review-save"
-          type="button"
-          ref={save}
-          disabled={locked || !proof?.urls || invalid}
-          onClick={() => {
-            if (!selected) {
-              setMissing(true);
-              options.current?.querySelector<HTMLInputElement>("input:enabled")?.focus();
-              return;
-            }
-            projects.save(false, view);
+      {guide && (
+        <SizeGuide
+          locale={locale}
+          sizes={sizes}
+          selected={selected?.id}
+          onSelect={(id) => {
+            controller.setReview(id, quantity);
+            setMissing(false);
           }}
-        >
-          <StudioIcon name="bookmark" />
-          {projects.status === "saving" ? copy.saveStates.saving : r.save}
-        </button>
-      </footer>
-      {guide && <SizeGuide locale={locale} sizes={sizes} onClosed={() => setGuide(false)} />}
+          onClosed={() => setGuide(false)}
+        />
+      )}
     </main>
   );
 }

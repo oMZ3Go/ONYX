@@ -52,7 +52,7 @@ test("camera-only saves reuse both current thumbnails while document edits regen
     document.body.dataset.cottonReads = "0";
     window.fetch = (input, init) => {
       const url = input instanceof Request ? input.url : String(input);
-      if (url.includes("/hoodies/cotton-v1/"))
+      if (url.includes("/hoodies/fleece-v2/"))
         document.body.dataset.cottonReads = String(Number(document.body.dataset.cottonReads) + 1);
       return fetchResource(input, init);
     };

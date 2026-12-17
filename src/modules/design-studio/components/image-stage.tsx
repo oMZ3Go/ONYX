@@ -23,7 +23,7 @@ import {
 import { maskPath } from "../editor/image-render";
 import type { StudioCopy } from "../types";
 
-export type ImageTool = "crop" | "mask" | "lasso";
+export type ImageTool = "crop" | "mask" | "lasso" | "polygon";
 export interface EditSource {
   src: string;
   width: number;
@@ -36,12 +36,14 @@ type StageProps = {
   ratio: number | null;
   tool: ImageTool;
   drawing: boolean;
+  corners: readonly Point[];
+  onPoint: (point: Point, close: boolean) => void;
   onChange: (draft: ImageDraft) => void;
   onDraw: (mask: ImageMask | null) => void;
   onGesture: (active: boolean) => void;
 };
 type Gesture = {
-  mode: CropHandle | "pan" | "pinch" | "draw";
+  mode: CropHandle | "pan" | "pinch" | "draw" | "point" | "ignore";
   draft: ImageDraft;
   start: Point;
   distance: number;
@@ -61,6 +63,8 @@ export function ImageStage({
   draft,
   tool,
   drawing,
+  corners,
+  onPoint,
   labels,
   ratio,
   onChange,
@@ -86,7 +90,14 @@ export function ImageStage({
     surface.addEventListener("touchmove", claim, { passive: false });
     return () => surface.removeEventListener("touchmove", claim);
   }, []);
+  const polygon = tool === "polygon";
   const cropping = tool === "crop";
+  useEffect(() => {
+    if (!drawing) {
+      gesture.current = null;
+      pointers.current.clear();
+    }
+  }, [drawing]);
   // Coordinates from authored pixels to CSS pixels. Only backing pixels use DPR.
   const pad = cropping ? 22 : 12;
   const scale = Math.max(
@@ -144,11 +155,15 @@ export function ImageStage({
         imageY = y - src.y * factor;
       ctx.drawImage(image, imageX, imageY, source.width * factor, source.height * factor);
       const mask =
-        stroke.length > 2
-          ? { type: "custom" as const, points: stroke }
-          : drawing && edit.mask.type !== "custom"
-            ? { type: "rectangle" as const }
-            : edit.mask;
+        polygon && drawing
+          ? corners.length > 2
+            ? { type: "custom" as const, points: corners }
+            : { type: "rectangle" as const }
+          : stroke.length > 2
+            ? { type: "custom" as const, points: stroke }
+            : drawing && edit.mask.type !== "custom"
+              ? { type: "rectangle" as const }
+              : edit.mask;
       const edge = new Path2D();
       edge.addPath(
         new Path2D(maskPath(mask)),
@@ -177,7 +192,37 @@ export function ImageStage({
         }
         ctx.globalAlpha = 1;
       }
-      if (cursor && drawing) {
+      if (polygon) {
+        const points = drawing ? corners : edit.mask.type === "custom" ? edit.mask.points : [];
+        if (points.length) {
+          const line = new Path2D();
+          for (const [index, p] of points.entries()) {
+            const px = x + p.x * width,
+              py = y + p.y * height;
+            if (index === 0) line.moveTo(px, py);
+            else line.lineTo(px, py);
+          }
+          if (!drawing) line.closePath();
+          ctx.fillStyle = "rgba(129,207,242,.12)";
+          ctx.fill(line);
+          if (drawing && cursor) line.lineTo(x + cursor.x * width, y + cursor.y * height);
+          ctx.lineWidth = 3.5;
+          ctx.strokeStyle = "#071a25";
+          ctx.stroke(line);
+          ctx.lineWidth = 1.6;
+          ctx.strokeStyle = "#b7e9ff";
+          ctx.stroke(line);
+          points.forEach((p, i) => {
+            ctx.beginPath();
+            ctx.arc(x + p.x * width, y + p.y * height, i === 0 ? 6 : 3.8, 0, Math.PI * 2);
+            ctx.fillStyle = i === 0 ? "#51e0f1" : "white";
+            ctx.fill();
+            ctx.strokeStyle = "#071a25";
+            ctx.stroke();
+          });
+        }
+      }
+      if (cursor && drawing && !polygon) {
         ctx.beginPath();
         ctx.arc(x + cursor.x * width, y + cursor.y * height, 5, 0, 2 * Math.PI);
         ctx.fillStyle = "white";
@@ -190,6 +235,8 @@ export function ImageStage({
     return () => cancelAnimationFrame(frame);
   }, [
     cursor,
+    polygon,
+    corners,
     draft,
     source,
     scale,
@@ -207,7 +254,10 @@ export function ImageStage({
 
   const point = (e: PointerEvent) => {
     const rect = canvas.current!.getBoundingClientRect();
-    return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+    return {
+      x: ((e.clientX - rect.left) * size.width) / rect.width,
+      y: ((e.clientY - rect.top) * size.height) / rect.height,
+    };
   };
   const maskPoint = (p: Point) => ({
     x: clamp((p.x - x) / width, 0, 1),
@@ -236,15 +286,39 @@ export function ImageStage({
     }
     const handle = (e.target as HTMLElement).closest<HTMLElement>("[data-handle]")?.dataset
       .handle as CropHandle | undefined;
-    gesture.current = { mode: handle ?? (drawing ? "draw" : "pan"), draft, start: p, distance: 0 };
-    if (drawing) setStroke([maskPoint(p)]);
+    gesture.current = {
+      mode: handle ?? (drawing ? (polygon ? "point" : "draw") : "pan"),
+      draft,
+      start: p,
+      distance: 0,
+    };
+    if (drawing && !polygon) setStroke([maskPoint(p)]);
   };
   const move = (e: PointerEvent<HTMLDivElement>, finish = false) => {
     const active = gesture.current;
+    if (!active && polygon && drawing && e.pointerType === "mouse" && !e.buttons)
+      setCursor(maskPoint(point(e)));
     if (!active || !pointers.current.has(e.pointerId)) return;
     const p = point(e);
     pointers.current.set(e.pointerId, p);
     const { mode, start, draft: before } = active;
+    if (mode === "ignore") return;
+    if (mode === "point") {
+      if (distance(start, p) > 7) {
+        active.mode = "ignore";
+        return;
+      }
+      if (!finish) return;
+      const first = corners[0];
+      const close =
+        !!first &&
+        corners.length >= 3 &&
+        distance({ x: x + first.x * width, y: y + first.y * height }, p) <
+          (e.pointerType === "touch" ? 18 : 10);
+      if (close || (p.x >= x && p.x <= x + width && p.y >= y && p.y <= y + height))
+        onPoint(maskPoint(p), close);
+      return;
+    }
     if (mode === "draw") {
       const next = maskPoint(p);
       const points = stroke.length > 4096 ? stroke.filter((_, i) => !(i % 2)) : stroke;
@@ -286,7 +360,8 @@ export function ImageStage({
       setStroke([]);
     } else if (
       gesture.current &&
-      (gesture.current.mode === "draw" ||
+      (gesture.current.mode === "point" ||
+        gesture.current.mode === "draw" ||
         gesture.current.mode === "pinch" ||
         distance(gesture.current.start, point(e)) > 0)
     )
@@ -305,10 +380,14 @@ export function ImageStage({
         setCursor({ x: clamp(current.x + delta.x, 0, 1), y: clamp(current.y + delta.y, 0, 1) });
       if (e.key === " ") {
         e.preventDefault();
+        if (polygon) {
+          onPoint(current, false);
+          return;
+        }
         onGesture(true);
         if (stroke.length < 4096) setStroke([...stroke, current]);
       }
-      if (e.key === "Enter") {
+      if (!polygon && e.key === "Enter") {
         e.preventDefault();
         onGesture(false);
         onDraw(finishLasso(stroke));
@@ -333,6 +412,9 @@ export function ImageStage({
       data-drawing={drawing}
       onPointerDown={start}
       onPointerMove={(e) => move(e)}
+      onPointerLeave={() => {
+        if (polygon) setCursor(undefined);
+      }}
       onPointerUp={(e) => end(e)}
       onPointerCancel={(e) => end(e, true)}
       onLostPointerCapture={(e) => end(e, true)}
@@ -341,7 +423,11 @@ export function ImageStage({
         className="ds-image-canvas"
         ref={canvas}
         tabIndex={0}
-        aria-label={(drawing ? labels.draw : labels.pan) + ". " + labels.keyboard}
+        aria-label={
+          (polygon && drawing ? labels.markCorners : drawing ? labels.draw : labels.pan) +
+          ". " +
+          labels.keyboard
+        }
         onKeyDown={keyboard}
       />
       {cropping &&

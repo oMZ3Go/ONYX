@@ -136,26 +136,36 @@ test("oriented off-fabric layers respect stacking, locks, visibility and camera 
   const upper = rows.first(),
     check = upper.getByRole("checkbox");
   await check.uncheck();
-  const hits = back.locator(".ds-logical-hit");
-  await expect(hits).toHaveCount(2);
-  const b = (await hits.last().boundingBox())!;
+  const hits = back.locator(".ds-selection-recovery");
+  await expect(hits).toHaveCount(0);
+  const target = back.locator('.ds-object-hit[data-object-id="' + top + '"]');
+  const b = (await target.boundingBox())!;
   const p = { x: b.x + b.width / 2, y: b.y + b.height / 2 };
   const pointed = () =>
     page.evaluate(
-      ({ x, y }) => document.elementFromPoint(x, y)?.getAttribute("data-logical-object"),
+      ({ x, y }) =>
+        document.elementFromPoint(x, y)?.closest(".ds-object-hit,.ds-move-grip")?.className ?? null,
       p,
     );
-  expect(await pointed()).toBe(top);
+  expect(await pointed()).toBeNull();
   for (const button of [
     upper.locator(".ds-layer-button").first(),
     upper.locator(".ds-layer-button").nth(1),
   ]) {
+    await check.check();
+    await expect(hits).toBeVisible();
     await button.click();
-    await expect(hits).toHaveCount(1);
-    expect(await pointed()).toBe(bottom);
+    await expect(hits).toHaveCount(0);
+    await expect(target).toHaveCount(0);
+    await expect(back.locator('.ds-object-hit[data-object-id="' + bottom + '"]')).toHaveCSS(
+      "pointer-events",
+      "none",
+    );
+    expect(await pointed()).toBeNull();
     await button.click();
-    await expect(hits).toHaveCount(2);
+    await expect(target).toHaveCount(1);
   }
+  await check.check();
   const viewport = page.locator(".ds-viewport");
   const drag = async (x: number, y: number, dx: number, dy: number) => {
     await page.mouse.move(x, y);
@@ -168,7 +178,7 @@ test("oriented off-fabric layers respect stacking, locks, visibility and camera 
   await drag(p.x, p.y, 25, 17);
   await expect(viewport).toHaveAttribute("data-pan-x", "25");
   await setStudioMode(page, "select");
-  await expect(hits).toHaveCount(2);
+  await expect(hits).toBeVisible();
   // The documented camera moved; use current screen coordinates for this native drag.
   const bounds = (await hits.last().boundingBox())!;
   const start = { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 };
@@ -181,7 +191,7 @@ test("oriented off-fabric layers respect stacking, locks, visibility and camera 
     ((442 - 150) * frame.height) / 887,
   );
   await expect(back).toHaveAttribute("data-selected", top!);
-  await expect(hits).toHaveCount(1);
+  await expect(hits).toHaveCount(0);
   await expect(page.locator(".ds-page")).toHaveAttribute("data-undo-count", String(before + 1));
   const canonical = JSON.parse(
     (await back.locator(`.ds-object-hit[data-object-id="${top}"]`).getAttribute("data-transform"))!,
@@ -197,14 +207,18 @@ test("oriented off-fabric layers respect stacking, locks, visibility and camera 
   await number(page, c.editor.centerY, 106);
   await number(page, c.editor.rotationDeg, 23);
   const front = surface(page, "front");
-  await expect(front.locator(".ds-logical-hit")).toHaveCount(1);
+  await expect(front.locator(".ds-selection-recovery")).toHaveCount(1);
   await setStudioView(page, "both");
-  await expect(front.locator(".ds-logical-hit")).toHaveCount(1);
-  await expect(back.locator(".ds-logical-hit")).toHaveCount(1);
+  await expect(front.locator(".ds-selection-recovery")).toHaveCount(1);
+  await expect(back.locator(".ds-selection-recovery")).toHaveCount(0);
   await setStudioView(page, "front");
   await number(page, c.editor.centerX, 771);
+  // The rectangle now touches the fabric, but its centre is still in the opening.
+  await expect(front.locator(".ds-selection-recovery")).toBeVisible();
   await expect(front.locator(".ds-logical-hit")).toHaveCount(0);
-  // A narrow strip straddling fabric and the neckline retains only its original masked target.
+  await number(page, c.editor.centerY, 400);
+  await expect(front.locator(".ds-selection-recovery")).toHaveCount(0);
+  await expect(front.locator(".ds-object-hit")).not.toHaveCSS("pointer-events", "none");
   await expect(front.locator(".ds-object-hit")).toHaveCount(1);
 });
 
@@ -240,11 +254,11 @@ test("a wide clipped strip leaves empty space available for camera gestures in f
   await number(page, c.editor.centerY, -45);
   await layer.uncheck();
   await page.locator("#ds-fullscreen").click();
-  const fallback = canvas.locator(".ds-logical-hit");
+  const fallback = canvas.locator(".ds-object-hit");
   const viewport = page.locator(".ds-viewport");
   for (let n = 0; n < 2; n++) {
     const b = (await fallback.boundingBox())!;
-    expect(b.width).toBeCloseTo(176, 0);
+    await expect(fallback).toHaveCSS("pointer-events", "none");
     const center = { x: b.x + b.width / 2, y: b.y + b.height / 2 };
     const empty = await page.evaluate(({ x, y }) => {
       const hit = document.elementFromPoint(x + 110, y);
@@ -366,18 +380,19 @@ for (const mobile of [false, true])
       await checkbox.uncheck();
       await expect(page.locator(".ds-selection-recovery")).toHaveCount(0);
       if (mobile) await page.getByRole("button", { name: c.closePanel, exact: true }).click();
-      const logical = surface(page, "back").locator(".ds-logical-hit");
+      const logical = surface(page, "back").locator(".ds-object-hit");
+      await expect(logical).toHaveCSS("pointer-events", "none");
       const at = await logical.evaluate((el) => {
         const r = el.getBoundingClientRect();
         const x = r.x + r.width * 0.53,
           y = r.y + r.height * 0.5;
         return { x, y, hit: document.elementFromPoint(x, y) === el };
       });
-      expect(at.hit).toBe(true);
+      expect(at.hit).toBe(false);
       const undo = await page.locator(".ds-page").getAttribute("data-undo-count");
       if (mobile) await page.touchscreen.tap(at.x, at.y);
       else await page.mouse.click(at.x, at.y);
-      await expect(surface(page, "back").locator(".ds-selection-box")).toBeVisible();
+      await expect(surface(page, "back")).toHaveAttribute("data-selected", "");
       await expect(page.locator(".ds-page")).toHaveAttribute("data-undo-count", undo!);
       if (mobile) await selectMobileTab(page, "layers");
       await checkbox.uncheck();
@@ -433,10 +448,11 @@ for (const mobile of [false, true])
         await page.getByRole("button", { name: c.closePanel, exact: true }).click();
         await page.locator("#ds-object-more").tap();
         await page.locator('[data-item="garmentPlacement"]').tap();
+        await page.locator(".ds-place-tabs button").last().tap();
       } else
         await page
           .locator(".ds-transform-controls [aria-haspopup=dialog]")
-          .filter({ hasText: "Hoodie placement" })
+          .filter({ hasText: "Design Placement" })
           .click();
       await page
         .getByRole("button", { name: mobile ? "نقل إلى مركز الهودي" : "Bring to hoodie center" })
@@ -453,6 +469,7 @@ for (const mobile of [false, true])
         await page.getByRole("button", { name: c.closePanel, exact: true }).tap();
         await page.locator("#ds-object-more").tap();
         await page.locator('[data-item="garmentPlacement"]').tap();
+        await page.locator(".ds-place-tabs button").last().tap();
         await page.getByRole("checkbox", { name: "الاحتفاظ باتجاه الرسم" }).tap();
         await page.getByRole("button", { name: "عكس التحديد · يمين ↔ يسار", exact: true }).tap();
         expect(

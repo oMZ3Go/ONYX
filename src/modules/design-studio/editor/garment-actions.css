@@ -1,5 +1,6 @@
 .ds-page dialog.ds-overlay.ds-garment-actions {
-  width: min(28rem, calc(100% - 2 * var(--ds-overlay-inline-gutter)));
+  container: placement-dialog / inline-size;
+  width: min(48rem, calc(100% - 2 * var(--ds-overlay-inline-gutter)));
   text-align: start;
 }
 .ds-garment-actions h2,
@@ -83,66 +84,169 @@
 .ds-garment-actions-body p {
   margin: 0 0 4px;
 }
-.ds-selection-recovery {
+
+.ds-move-grip[hidden] {
+  display: none;
+}
+.ds-page .ds-selection-recovery {
   position: absolute;
-  inset: 50% auto auto 50%;
-  translate: -50% -50%;
   display: grid;
   place-items: center;
+  translate: -50% -50%;
   padding: 0;
-  width: calc(32 * var(--ds-handle-unit));
-  height: calc(32 * var(--ds-handle-unit));
-  border: var(--ds-handle-unit) dashed var(--ds-canvas-selection);
+  width: calc(34 * var(--ds-handle-unit));
+  height: calc(34 * var(--ds-handle-unit));
+  z-index: 4;
+  border: calc(1.5 * var(--ds-handle-unit)) solid var(--ds-canvas-selection);
   border-radius: 50%;
-  background: var(--ds-panel);
-  color: var(--ds-canvas-selection);
+  background: var(--ds-window);
+  color: var(--ds-text);
   cursor: move;
   pointer-events: auto;
+  box-shadow: 0 2px 6px var(--ds-shadow);
   touch-action: none;
 }
-.ds-selection-recovery svg {
-  width: 56%;
-  height: 56%;
+.ds-page .ds-selection-recovery svg:first-child {
+  position: absolute;
+  inset: 23%;
+  width: 54%;
+  height: 54%;
+  pointer-events: none;
 }
-.ds-selection-recovery[data-targeted="true"] {
-  border-style: solid;
-  color: var(--ds-text);
-  border-color: var(--ds-canvas-selection);
-  z-index: 1;
-  box-shadow: 0 2px 6px rgb(0 0 0 / 25%);
+.ds-selection-recovery svg + svg {
+  display: none;
 }
-.ds-selection-recovery[data-targeted="true"] ~ .ds-selection-box {
-  z-index: 2;
+.ds-page .ds-selection-recovery[data-edge="true"] svg + svg {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(var(--bearing)) translateY(-44%) scale(0.36);
+  color: var(--ds-canvas-selection);
+  fill: currentColor;
+}
+.ds-selection-recovery ~ .ds-selection-box {
   outline-style: dashed;
 }
+@media (pointer: fine) {
+  /* Leave room between the hood opening and the chest when both sides share the stage. */
+  .ds-page .ds-selection-recovery[data-compact="true"] {
+    width: calc(28 * var(--ds-handle-unit));
+    height: calc(28 * var(--ds-handle-unit));
+  }
+}
 @media (pointer: coarse) {
-  .ds-selection-recovery[data-targeted="true"] {
+  .ds-page .ds-selection-recovery {
     width: calc(44 * var(--ds-handle-unit));
     height: calc(44 * var(--ds-handle-unit));
   }
 }
-.ds-logical-hits {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
+
+.ds-page dialog.ds-garment-actions[data-picking="true"] > :not(.ds-pick-content) {
+  display: none;
 }
-.ds-logical-hit {
-  position: absolute;
-  pointer-events: auto;
-  touch-action: none;
-  cursor: move;
+.ds-garment-actions-body {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0;
+  padding: 20px;
 }
-/* In Both, protect the adjacent garment's interactive plane. The exterior
-   margins on the other three edges still belong to this side. */
-.ds-garments[data-view="both"][data-stacked="false"] [data-editor-side="front"] .ds-logical-hits {
-  clip-path: inset(-100vmax 0 -100vmax -100vmax);
+.ds-garment-actions-body h3 {
+  margin: 0 0 10px;
+  font-size: 17px;
 }
-.ds-garments[data-view="both"][data-stacked="false"] [data-editor-side="back"] .ds-logical-hits {
-  clip-path: inset(-100vmax -100vmax -100vmax 0);
+.ds-place-area {
+  padding-inline-end: 20px;
+  min-width: 0;
 }
-.ds-garments[data-view="both"][data-stacked="true"] [data-editor-side="front"] .ds-logical-hits {
-  clip-path: inset(-100vmax -100vmax 0 -100vmax);
+.ds-place-position {
+  padding-inline-start: 20px;
+  border-inline-start: 1px solid var(--ds-card-edge);
+  min-width: 0;
 }
-.ds-garments[data-view="both"][data-stacked="true"] [data-editor-side="back"] .ds-logical-hits {
-  clip-path: inset(0 -100vmax -100vmax -100vmax);
+.ds-place-current {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ds-accent);
+  font-weight: 650;
+}
+.ds-page .ds-place-area .ds-region-preview {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 12px auto 16px;
+  padding: 8px;
+  border-radius: 12px;
+  background: var(--ds-window-well);
+}
+.ds-place-area .ds-part-label {
+  display: none;
+}
+.ds-place-commands {
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  border: 0;
+  display: grid;
+  gap: 12px;
+}
+.ds-place-commands:disabled {
+  opacity: 0.55;
+}
+.ds-placement-transfer select {
+  min-height: 44px;
+  background: var(--ds-window-well);
+  color: var(--ds-text);
+  border: 1px solid var(--ds-card-edge);
+  border-radius: 8px;
+  padding: 6px;
+}
+.ds-place-tabs {
+  display: none;
+}
+.ds-garment-actions-body [role="alert"] {
+  color: var(--ds-danger);
+}
+.ds-place-area .ds-part-choice {
+  grid-template-columns: minmax(0, 1fr);
+}
+@container placement-dialog (max-width:640px) {
+  .ds-garment-actions-body {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 0 14px 14px;
+    gap: 12px;
+  }
+  .ds-place-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    position: sticky;
+    top: 0;
+    background: var(--ds-window);
+    gap: 4px;
+    padding-block: 10px;
+    z-index: 1;
+  }
+  .ds-page .ds-place-tabs button {
+    min-height: 44px;
+    padding: 4px;
+    font-size: 13px;
+    border-radius: 9px;
+    transition: background 0.16s;
+  }
+  .ds-page .ds-place-tabs [aria-pressed="true"] {
+    background: var(--ds-chrome-selected);
+    color: var(--ds-text);
+    border-color: var(--ds-chrome-focus);
+  }
+  .ds-garment-actions[data-position="true"] .ds-place-area,
+  .ds-garment-actions[data-position="false"] .ds-place-position,
+  .ds-garment-actions-body h3 {
+    display: none;
+  }
+  .ds-place-area,
+  .ds-place-position {
+    padding: 0;
+    border: 0;
+  }
 }

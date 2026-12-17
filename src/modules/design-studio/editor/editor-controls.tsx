@@ -8,7 +8,7 @@ import { vectorName } from "./vector-catalog";
 import { SeamWrapControl } from "./seam-controls";
 import { GarmentPartControl } from "../components/garment-part-control";
 import { ImageEditor, EditedThumbnail } from "../components/image-editor";
-import { originalDraft } from "./image-model";
+import { rasterLayer } from "./raster-source";
 import { vectorRegistration } from "./garment-parts";
 import type { LocalizedStudioProps } from "../types";
 import type { Editor } from "./use-editor";
@@ -183,10 +183,7 @@ export function TransformControls({
     : (artwork?.name[locale] ?? object?.name ?? labels.selection);
   const uploaded =
     object?.kind === "image" ? editor.controller.uploads.resolve(object.assetId) : undefined;
-  const edited =
-    object?.kind === "image" && object.imageEdit
-      ? { crop: object.crop, imageEdit: object.imageEdit }
-      : undefined;
+  const raster = rasterLayer(editor, object);
   const objectType =
     object?.kind === "text"
       ? copy.tools.text
@@ -214,12 +211,8 @@ export function TransformControls({
         <div className="ds-selection-thumbnail" aria-hidden="true">
           {vector ? (
             <VectorPreview object={vector} className="ds-vector-thumb" title={objectType} />
-          ) : uploaded && edited ? (
-            <EditedThumbnail
-              source={{ ...uploaded.record.pixels, src: uploaded.thumbnail }}
-              draft={edited}
-              title={name}
-            />
+          ) : raster?.edited ? (
+            <EditedThumbnail source={raster.source} draft={raster.draft} title={name} />
           ) : uploaded ? (
             <Image unoptimized src={uploaded.thumbnail} width={50} height={50} alt="" />
           ) : artwork ? (
@@ -258,7 +251,7 @@ export function TransformControls({
           </p>
         </div>
       </header>
-      {object?.kind === "image" && uploaded && (
+      {object && raster && (
         <>
           <button
             type="button"
@@ -274,10 +267,10 @@ export function TransformControls({
             <ImageEditor
               key={object.id}
               copy={copy}
-              source={{ ...uploaded.record.pixels, src: uploaded.url }}
-              initial={edited ?? originalDraft(uploaded.record.pixels, object.crop)}
+              source={raster.source}
+              initial={raster.draft}
               onClose={() => setEditingImage(false)}
-              onApply={(draft) => run(() => controller.editImage(object.id, draft))}
+              onApply={(draft) => controller.editImage(object.id, draft)}
             />
           )}
         </>

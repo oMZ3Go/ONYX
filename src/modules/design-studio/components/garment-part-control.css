@@ -309,3 +309,21 @@
     padding: 14px;
   }
 }
+
+.ds-part-map path {
+  transition: fill 150ms var(--onyx-ease);
+}
+/* A single fill for the disconnected lining and body. Never trace the hood aperture. */
+.ds-part-map path[data-active="true"][data-pick-part="torso-full"] {
+  stroke: none;
+}
+.ds-page .ds-part-pick[aria-expanded="true"],
+.ds-page .ds-part-pick:active {
+  background: var(--ds-primary);
+  color: var(--ds-selected-ink);
+}
+@media (prefers-reduced-motion: reduce) {
+  .ds-part-map path {
+    transition: none;
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "/images/design-studio/hoodies/fleece-v2/front-black.svg": {
+    "bytes": 53885,
+    "sha256": "4d64b41ecbfa4bbfabb726b3e2627a280240893da6ba23916f5b4d33c83055a1"
+  },
+  "/images/design-studio/hoodies/fleece-v2/front-white.svg": {
+    "bytes": 53885,
+    "sha256": "7a9ea907446419093deca3b32c8c19d0a3bda948266ef26904905bde8f6fa401"
+  },
+  "/images/design-studio/hoodies/fleece-v2/front-blue.svg": {
+    "bytes": 53884,
+    "sha256": "62b0b874bd0e38c5f7a37b9f367836c58facc3836a21fc2bb63dee010ab4f487"
+  },
+  "/images/design-studio/hoodies/fleece-v2/back-black.svg": {
+    "bytes": 41801,
+    "sha256": "0bfd31a87db87b045ba9b13b3afee4a3bd4f12bbc08b5d3c6a0912f0216155a3"
+  },
+  "/images/design-studio/hoodies/fleece-v2/back-white.svg": {
+    "bytes": 41801,
+    "sha256": "5bf792c0c13f35e3b1e9ead4b7e3fe36cd571789e78662689731383591fe63ac"
+  },
+  "/images/design-studio/hoodies/fleece-v2/back-blue.svg": {
+    "bytes": 41800,
+    "sha256": "a68284d0c16b2dd6e2220860cb10a25839da4875bc16578657f2793cdda68137"
+  }
+}

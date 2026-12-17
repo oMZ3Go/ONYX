@@ -4,7 +4,7 @@ import type { DesignSpace, EditorProject } from "./document";
 import { parseEditorProject } from "./validation";
 import { createProject } from "../state";
 import { vectorRegistration } from "./garment-parts";
-import { cottonMaterial } from "./garment-material";
+import { fleeceMaterial } from "./garment-material";
 import { hasSeamRegistration } from "./seam-mapping";
 
 /** New sessions use the registered vector garment. Opening an existing document
@@ -34,7 +34,7 @@ export function createEditorProject(
     garment: {
       ...project.garment,
       registration: vectorRegistration,
-      material: cottonMaterial,
+      material: fleeceMaterial,
       color: "black",
     },
     sides: { front: registered("front"), back: registered("back") },

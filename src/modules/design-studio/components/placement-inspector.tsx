@@ -209,7 +209,9 @@ export function PlacementInspector({
           part={placement.value}
           onAdd={(target, garmentPart, edit) =>
             onPlace(
-              draft.kind === "upload" ? { ...draft, garmentPart, edit } : { ...draft, garmentPart },
+              draft.kind === "upload" || draft.kind === "artwork"
+                ? { ...draft, garmentPart, edit }
+                : { ...draft, garmentPart },
               target,
             )
           }

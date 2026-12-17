@@ -1,4 +1,5 @@
 "use client";
+import { StudioIcon } from "../components/studio-icon";
 import { useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import type { LocalizedStudioProps } from "../types";
@@ -215,9 +216,11 @@ export function NativeTextEditor({
         />
         <div className="ds-native-text-actions">
           <button type="button" onClick={() => controller.cancelTextEdit()}>
+            <StudioIcon name="closePreview" />
             {labels.cancel}
           </button>
           <button type="button" disabled={busy || !draft.trim()} onClick={() => void apply()}>
+            <StudioIcon name="check" />
             {busy ? labels.loading : labels.apply}
           </button>
         </div>

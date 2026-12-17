@@ -14,6 +14,7 @@ import { drawEditedImage } from "../editor/image-render";
 import type { Side } from "../types";
 import { getProjectResource } from "./project-resources";
 import type { ProjectContent } from "./project-types";
+import fleeceResources from "./fleece-resources.json";
 import cottonResources from "./cotton-resources.json";
 
 type Context = CanvasRenderingContext2D;
@@ -22,14 +23,37 @@ const maximumDecodedPixels = 12_000_000;
 export const registeredWidth = 1774,
   registeredHeight = 887;
 
-// Only the six immutable, installed cotton faces can enter this cache. Shared
-// thumbnails occupy at most 6 × 384 × 192 × 4 bytes, no project artwork or blobs.
+// Only the twelve immutable, installed cotton faces can enter this cache. Shared
+// thumbnails occupy at most 12 × 384 × 192 × 4 bytes, no project artwork or blobs.
 const installedThumbs = new Map<string, Promise<ImageBitmap>>();
 function cottonThumbnail(content: ProjectContent, path: string) {
   const cached = installedThumbs.get(path);
   if (cached) return cached;
   const pending = getProjectResource(content, path)
     .then(async (file) => {
+      if (file.type === "image/svg+xml") {
+        const url = URL.createObjectURL(file);
+        try {
+          const img = new Image();
+          img.src = url;
+          await img.decode();
+          if (img.naturalWidth !== registeredWidth || img.naturalHeight !== registeredHeight)
+            throw new Error("Unregistered garment");
+          const canvas = document.createElement("canvas");
+          canvas.width = 384;
+          canvas.height = 192;
+          try {
+            const ctx = canvas.getContext("2d");
+            if (!ctx) throw new Error("Canvas unavailable");
+            ctx.drawImage(img, 0, 0, 384, 192);
+            return await createImageBitmap(canvas);
+          } finally {
+            canvas.width = canvas.height = 0;
+          }
+        } finally {
+          URL.revokeObjectURL(url);
+        }
+      }
       const source = await createImageBitmap(file);
       const canvas = document.createElement("canvas");
       try {
@@ -132,7 +156,7 @@ export class ProjectPaint {
         width === 384 &&
         height === 192 &&
         !this.content.resources.size &&
-        Object.hasOwn(cottonResources, path)
+        (Object.hasOwn(cottonResources, path) || Object.hasOwn(fleeceResources, path))
       ) {
         this.signal?.throwIfAborted();
         // A cancelled save must not abort another snapshot waiting on the same dye.
@@ -191,17 +215,14 @@ export class ProjectPaint {
         throw new Error("Missing uploaded original");
       return original.blob;
     });
-    if (object.kind === "image" && object.imageEdit) {
+    if (object.crop && object.imageEdit) {
       const draft = { crop: object.crop, imageEdit: object.imageEdit };
       return (ctx) => {
         ctx.translate(-t.width / 2, -t.height / 2);
         drawEditedImage(ctx, image, draft, t.width, t.height);
       };
     }
-    const crop =
-      object.kind === "image"
-        ? object.crop
-        : { x: 0, y: 0, width: image.width, height: image.height };
+    const crop = object.crop ?? { x: 0, y: 0, width: image.width, height: image.height };
     return (ctx) =>
       ctx.drawImage(
         image,

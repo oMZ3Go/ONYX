@@ -2,6 +2,8 @@ import { useId, useState } from "react";
 import type { StudioCopy } from "../types";
 import {
   fitRatio,
+  finishPolygon,
+  maxPoints,
   imageMasks,
   maxImageZoom,
   originalDraft,
@@ -11,6 +13,7 @@ import {
   type ImageMask,
   type MaskType,
 } from "../editor/image-model";
+import type { Point } from "../editor/coordinates";
 import { maskPath } from "../editor/image-render";
 import { clickedBackdrop, useStudioDialog } from "./use-studio-dialog";
 import { StudioOverlayHeading } from "./studio-overlay-heading";
@@ -20,7 +23,7 @@ import "./image-editor.css";
 
 const ratios = ["free", "original", "1:1", "4:3", "3:4", "16:9", "9:16"] as const;
 type Ratio = (typeof ratios)[number];
-const tools = { crop: "cropImage", mask: "shapes", lasso: "lasso" } as const;
+const tools = { crop: "cropImage", mask: "shapes", lasso: "lasso", polygon: "polygon" } as const;
 
 export function EditedThumbnail({
   source,
@@ -68,26 +71,30 @@ export function ImageEditor({
   source: EditSource;
   initial?: ImageDraft;
   copy: StudioCopy;
-  onApply: (draft: ImageDraft) => void;
+  onApply: (draft: ImageDraft) => boolean | void;
   onClose: () => void;
 }) {
   const t = copy.imageEditing;
   const [open, setOpen] = useState(true);
-  const [apply, setApply] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [draft, setDraft] = useState(() => initial ?? originalDraft(source));
   const mask = draft.imageEdit.mask;
   const [tool, setTool] = useState<ImageTool>(() =>
-    mask.type === "custom" ? "lasso" : mask.type === "rectangle" ? "crop" : "mask",
+    mask.type === "custom"
+      ? mask.polygon
+        ? "polygon"
+        : "lasso"
+      : mask.type === "rectangle"
+        ? "crop"
+        : "mask",
   );
   const [ratio, setRatio] = useState<Ratio>(() => (mask.type === "circle" ? "1:1" : "free"));
+  const [corners, setCorners] = useState<readonly Point[]>([]);
   const [drawing, setDrawing] = useState(false);
   const [previous, setPrevious] = useState<ImageMask>();
   const [invalid, setInvalid] = useState(false);
   const [dirtyStroke, setDirtyStroke] = useState(false);
-  const ref = useStudioDialog(open, () => {
-    if (apply) onApply(draft);
-    onClose();
-  });
+  const ref = useStudioDialog(open, onClose);
   const dismiss = () => setOpen(false);
   const lock =
     ratio === "free"
@@ -97,9 +104,14 @@ export function ImageEditor({
         : Number(ratio.split(":")[0]) / Number(ratio.split(":")[1]);
   const changeTool = (next: ImageTool) => {
     setTool(next);
+    setCorners([]);
     setInvalid(false);
     setDirtyStroke(false);
-    setDrawing(next === "lasso" && mask.type !== "custom");
+    setDrawing(
+      next === "polygon"
+        ? !(mask.type === "custom" && mask.polygon)
+        : next === "lasso" && mask.type !== "custom",
+    );
   };
   const changeRatio = (next: Ratio) => {
     setRatio(next);
@@ -155,7 +167,31 @@ export function ImageEditor({
     setRatio(keepCircle ? "1:1" : "free");
     changeTool("crop");
   };
-  const hint = invalid ? t.invalid : drawing ? t.draw : tool === "crop" ? t.hint : t.move;
+  const polygon = tool === "polygon";
+  const pending = polygon && drawing;
+  const closeShape = () => {
+    const next = finishPolygon(corners);
+    if (next) {
+      draw(next);
+      setCorners([]);
+    } else setInvalid(true);
+  };
+  const cancelStroke = () => {
+    if (!drawing && !dirtyStroke && !invalid) return dismiss();
+    setDrawing(false);
+    setCorners([]);
+    setDirtyStroke(false);
+    setInvalid(false);
+  };
+  const hint = invalid
+    ? t.invalid
+    : pending
+      ? t.markCorners
+      : drawing
+        ? t.draw
+        : tool === "crop"
+          ? t.hint
+          : t.move;
   return (
     <dialog
       ref={ref}
@@ -166,13 +202,22 @@ export function ImageEditor({
       onCancel={(e) => {
         e.preventDefault();
         e.stopPropagation();
-        dismiss();
+        cancelStroke();
       }}
       onKeyDown={(e) => {
         e.stopPropagation();
+        if (
+          e.key === "Enter" &&
+          pending &&
+          corners.length >= 3 &&
+          !(e.target instanceof HTMLButtonElement)
+        ) {
+          e.preventDefault();
+          closeShape();
+        }
         if (e.key === "Escape") {
           e.preventDefault();
-          dismiss();
+          cancelStroke();
         }
       }}
       onClick={(e) => {
@@ -193,6 +238,22 @@ export function ImageEditor({
           ratio={lock}
           tool={tool}
           drawing={drawing}
+          corners={corners}
+          onPoint={(point, close) => {
+            if (close) {
+              closeShape();
+              return;
+            }
+            if (
+              corners.length >= maxPoints ||
+              corners.some((p) => p.x === point.x && p.y === point.y)
+            ) {
+              setInvalid(true);
+              return;
+            }
+            setInvalid(false);
+            setCorners([...corners, point]);
+          }}
           onChange={(next) => {
             if (
               tool === "crop" &&
@@ -206,8 +267,8 @@ export function ImageEditor({
           onGesture={setDirtyStroke}
         />
         <div className="ds-edit-tools">
-          <p role="status" data-invalid={invalid}>
-            {hint}
+          <p role="status" data-invalid={invalid || failed}>
+            {failed ? copy.editor.invalid : hint}
           </p>
           <div className="ds-edit-tabs">
             {(Object.keys(tools) as ImageTool[]).map((id) => (
@@ -270,6 +331,58 @@ export function ImageEditor({
                   </svg>
                 </button>
               ))}
+            </div>
+          )}
+          {polygon && (
+            <div className="ds-edit-polygon">
+              {pending ? (
+                <button
+                  type="button"
+                  className="ds-close-shape"
+                  disabled={corners.length < 3}
+                  onClick={closeShape}
+                >
+                  <StudioIcon name="check" />
+                  {t.closeShape}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCorners(mask.type === "custom" ? mask.points : []);
+                    setDrawing(true);
+                    setInvalid(false);
+                  }}
+                >
+                  <StudioIcon name="polygon" />
+                  {t.editPoints}
+                </button>
+              )}
+              <button
+                type="button"
+                disabled={!pending || !corners.length}
+                aria-label={t.undoPoint}
+                title={t.undoPoint}
+                onClick={() => {
+                  setCorners(corners.slice(0, -1));
+                  setInvalid(false);
+                }}
+              >
+                <StudioIcon name="undo" />
+              </button>
+              <button
+                type="button"
+                disabled={!corners.length && mask.type !== "custom"}
+                aria-label={t.clearSelection}
+                title={t.clearSelection}
+                onClick={() => {
+                  setCorners([]);
+                  draw({ type: "rectangle" });
+                  setDrawing(true);
+                }}
+              >
+                <StudioIcon name="reset" />
+              </button>
             </div>
           )}
           {tool === "lasso" && (
@@ -349,10 +462,18 @@ export function ImageEditor({
         <button
           type="button"
           className="ds-edit-apply ds-overlay-primary ds-placement-apply"
-          disabled={dirtyStroke || invalid}
+          disabled={dirtyStroke || invalid || pending}
           onClick={() => {
-            setApply(true);
-            dismiss();
+            if (!open) return;
+            try {
+              if (onApply(draft) === false) {
+                setFailed(true);
+                return;
+              }
+              dismiss();
+            } catch {
+              setFailed(true);
+            }
           }}
         >
           <StudioIcon name="check" />

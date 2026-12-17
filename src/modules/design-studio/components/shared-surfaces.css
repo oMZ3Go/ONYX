@@ -1,6 +1,11 @@
 .ds-page {
   --ds-surface-radius: 14px;
   --ds-card-radius: 9px;
+  --ds-popup-blur: 14px;
+  --ds-popup-radius: 12px;
+  --ds-popup-pad: 6px;
+  --ds-popup-shadow: 0 6px 20px var(--ds-shadow);
+  --ds-popup-fill: color-mix(in srgb, var(--ds-window) 94%, transparent);
   --ds-control-radius: 8px;
   --ds-surface-edge: color-mix(in srgb, var(--ds-line) 82%, var(--ds-panel));
   --ds-card-edge: color-mix(in srgb, var(--ds-line) 60%, var(--ds-panel));
@@ -239,6 +244,12 @@
       padding-inline: 10px;
       min-width: 0;
     }
+    @media (prefers-reduced-transparency: no-preference) {
+      .ds-page select:not([multiple])::picker(select) {
+        background: var(--ds-popup-fill);
+        backdrop-filter: blur(var(--ds-popup-blur, 14px));
+      }
+    }
     .ds-page select::picker-icon {
       color: var(--ds-icon-accent);
       transition: rotate 160ms var(--ds-ease);
@@ -257,7 +268,7 @@
       border-radius: 10px;
       background: var(--ds-window);
       color: var(--ds-text);
-      box-shadow: 0 6px 20px var(--ds-shadow);
+      box-shadow: var(--ds-popup-shadow);
       font: inherit;
     }
     .ds-page select option {
@@ -290,5 +301,65 @@
   from {
     opacity: 0;
     translate: 0 -4px;
+  }
+}
+
+.ds-language-name {
+  display: none;
+}
+
+.ds-page
+  :is(
+    .ds-overlay-primary,
+    .ds-native-text-actions button,
+    .ds-add-reference,
+    .ds-placement-cancel,
+    .ds-preview-back
+  ) {
+  font-weight: 650;
+  border-radius: var(--ds-control-radius);
+}
+.ds-page :is(.ds-overlay-primary, .ds-native-text-actions button, .ds-add-reference):disabled {
+  cursor: not-allowed;
+  opacity: 0.54;
+}
+.ds-page
+  :is(.ds-overlay-primary, .ds-native-text-actions button, .ds-add-reference)[aria-busy="true"] {
+  cursor: progress;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ds-page
+    :is(
+      .ds-overlay-primary,
+      .ds-native-text-actions button,
+      .ds-add-reference,
+      .ds-placement-cancel,
+      .ds-preview-back
+    ) {
+    transition:
+      scale 145ms var(--ds-ease),
+      filter 145ms var(--ds-ease),
+      border-color 145ms var(--ds-ease);
+  }
+  .ds-page
+    :is(
+      .ds-overlay-primary,
+      .ds-native-text-actions button,
+      .ds-add-reference,
+      .ds-placement-cancel,
+      .ds-preview-back
+    ):enabled:active {
+    scale: 0.982;
+  }
+  .ds-page .ds-overlay[data-open="false"] .ds-overlay-primary:focus svg {
+    animation: ds-confirm 155ms var(--ds-ease);
+  }
+}
+@keyframes ds-confirm {
+  from {
+    scale: 0.86;
+  }
+  to {
+    scale: 1;
   }
 }

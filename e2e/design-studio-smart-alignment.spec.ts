@@ -32,7 +32,7 @@ test.describe("one-finger camera ownership", () => {
         if (
           hit instanceof HTMLImageElement &&
           hit.closest(".ds-garments") &&
-          hit.currentSrc.endsWith("/cotton-v1/back-black.webp")
+          hit.currentSrc.endsWith("/fleece-v2/back-black.svg")
         )
           return { x, y };
       }

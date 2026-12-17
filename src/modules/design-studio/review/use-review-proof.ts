@@ -5,7 +5,7 @@ import type { Editor } from "../editor/use-editor";
 import type { Side } from "../types";
 import type { ReviewIssue } from "./validation";
 
-interface Proof {
+export interface Proof {
   urls?: Record<Side, string>;
   issues: ReviewIssue[];
   ink?: Record<Side, { layers: number; incoming: boolean }>;

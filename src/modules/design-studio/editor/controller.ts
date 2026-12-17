@@ -241,14 +241,16 @@ export class EditorController {
     });
     return true;
   }
-  setGarmentPart(part: GarmentPart | undefined) {
+  setGarmentPart(part: GarmentPart | undefined, wrap = false) {
     const { activeSide: side, project, selection } = this.state;
     const object = this.editable()[0];
     if (
       project.garment.registration !== vectorRegistration ||
       selection[side].length !== 1 ||
       !object ||
-      object.garmentPart === part ||
+      (object.garmentPart === part && !!object.seamWrap === wrap) ||
+      (wrap &&
+        (!hasSeamRegistration(project) || (part && !hasPartOnSide(part, otherSide(side))))) ||
       (part !== undefined && !hasPartOnSide(part, side))
     )
       return false;
@@ -256,7 +258,8 @@ export class EditorController {
     const updated = { ...object };
     if (part) updated.garmentPart = part;
     else delete updated.garmentPart;
-    delete updated.seamWrap;
+    if (wrap) updated.seamWrap = { mapping: currentWrapMapping, sourceSide: side };
+    else delete updated.seamWrap;
     this.commit(side, { ...doc, objectsById: { ...doc.objectsById, [object.id]: updated } });
     return true;
   }
@@ -460,7 +463,7 @@ export class EditorController {
     const { x, y } = garmentPartAnchor(side, part);
     return { centerX: x, centerY: y };
   }
-  add(side: Side, artworkId: string, part?: GarmentPart) {
+  add(side: Side, artworkId: string, part?: GarmentPart, draft?: ImageDraft) {
     const { artwork, asset } = catalogAsset(this.state.project, this.catalog, artworkId);
     return this.place(
       side,
@@ -470,6 +473,7 @@ export class EditorController {
         kind: "artwork",
         artwork: { id: artwork.id, revision: this.catalog.revision },
         rights: { ...artwork.rights },
+        ...(draft && { crop: draft.crop, imageEdit: draft.imageEdit }),
       },
       part,
     );
@@ -495,21 +499,35 @@ export class EditorController {
     const side = this.state.activeSide,
       doc = this.state.project.sides[side];
     const object = this.editable()[0];
-    if (this.state.selection[side].length !== 1 || object?.kind !== "image" || object.id !== id)
+    if (
+      this.state.selection[side].length !== 1 ||
+      (object?.kind !== "image" && object?.kind !== "artwork") ||
+      object.id !== id
+    )
       return false;
     const size = this.state.project.assets[object.assetId]!.pixels!;
     // Reset to the legacy representation. Applying an unchanged session is a no-op.
     const unedited = originalDraft(size, draft.crop).imageEdit;
-    const updated = { ...object, crop: draft.crop };
+    const updated = { ...object };
+    updated.crop = draft.crop;
+    const prior = object.crop ?? size;
     if (JSON.stringify(unedited) === JSON.stringify(draft.imageEdit)) delete updated.imageEdit;
     else updated.imageEdit = draft.imageEdit;
+    if (
+      updated.kind === "artwork" &&
+      updated.crop?.width === size.width &&
+      updated.crop.height === size.height &&
+      !updated.imageEdit
+    )
+      delete updated.crop;
+    if (JSON.stringify(object) === JSON.stringify(updated)) return true;
     // Cropping changes the local frame. Keep the garment anchor, rotation, flips
     // and longest side. A pan, zoom or mask edit preserves the exact transform.
     const t = object.transform,
       { width, height } = draft.crop;
     const scale = Math.max(t.width, t.height) / Math.max(width, height);
     const transform =
-      width * object.crop.height === height * object.crop.width
+      width * prior.height === height * prior.width
         ? t
         : { ...t, width: width * scale, height: height * scale };
     this.commit(this.state.activeSide, {
@@ -803,10 +821,13 @@ export class EditorController {
     name: string,
     source:
       | Pick<Extract<DesignObject, { kind: "image" }>, "kind" | "crop" | "imageEdit">
-      | Pick<Extract<DesignObject, { kind: "artwork" }>, "kind" | "artwork" | "rights">,
+      | Pick<
+          Extract<DesignObject, { kind: "artwork" }>,
+          "kind" | "artwork" | "rights" | "crop" | "imageEdit"
+        >,
     part?: GarmentPart,
   ) {
-    const pixels = source.kind === "image" ? source.crop : asset.pixels!;
+    const pixels = source.crop ?? asset.pixels!;
     const doc = this.state.project.sides[side],
       width = Math.min(
         doc.space.width * 0.15,

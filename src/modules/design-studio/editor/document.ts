@@ -1,7 +1,7 @@
 import type { Side } from "../types";
 import type { ImageEdit } from "./image-model";
 import type { GarmentPart, HoodieColor, vectorRegistration } from "./garment-parts";
-import type { cottonMaterial } from "./garment-material";
+import type { cottonMaterial, fleeceMaterial } from "./garment-material";
 import type { ShapeSpec, StickerSpec } from "./vector-model";
 export type { ShapeObject, StickerObject } from "./vector-model";
 
@@ -87,6 +87,8 @@ export type DesignObject = ObjectBase &
     | ((ShapeSpec | StickerSpec) & { readonly seamWrap?: WrapSetting })
     | {
         readonly kind: "artwork";
+        readonly crop?: import("./image-model").Crop;
+        readonly imageEdit?: ImageEdit;
         readonly artwork: RevisionRef;
         readonly assetId: string;
         readonly rights: RightsSnapshot;
@@ -157,7 +159,7 @@ export interface EditorProject {
     readonly variantId: string;
     readonly sizeId: string | null;
     readonly registration?: typeof vectorRegistration;
-    readonly material?: typeof cottonMaterial;
+    readonly material?: typeof cottonMaterial | typeof fleeceMaterial;
     readonly color?: HoodieColor;
   };
   /** Independent of artwork history. Earlier documents imply one item. */

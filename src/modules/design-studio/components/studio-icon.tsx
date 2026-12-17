@@ -41,6 +41,12 @@ const paths = {
   copyToBack: `${hoodie}M8 5.7c.2 3.6 1.6 5.4 4 6.5 2.4-1.1 3.8-2.9 4-6.5M17 16H9m3-3-3 3 3 3`,
   grip: "M9 5h.1M15 5h.1M9 12h.1M15 12h.1M9 19h.1M15 19h.1",
   cropImage: "M6 2v16h16M2 6h16v16M11 13l9-10",
+  polygon: "M5 6 16 3 21 15 9 21 3 14ZM3 4h4v4H3zM14 2h3v3h-3zM19 13h3v3h-3zM8 19h3v3H8z",
+  bearing: "M12 3 5 20l7-4 7 4Z",
+  pencil: "M3 21l5-1 13-13a2 2 0 0 0 0-3l-1-1a2 2 0 0 0-3 0L4 16ZM14 6l4 4",
+  advance: "M3 12h17M13 5l7 7-7 7",
+  ruler: "m3 16 13-13 5 5-13 13zM7 12l3 3m0-6 2 2m1-5 3 3",
+  inspect: "M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Zm-2 5 6 6M7 10h6m-3-3v6",
   lasso: "M5 15C-1 6 8 2 15 4c9 2 8 11 1 13-4 1-9 0-10-2m0 0c-4-1-3 6 1 4s0-6-1-4Zm2 3q4 5 10 2",
   check: "m5 12 4.5 4.5L19 7",
   eyeOff:

@@ -184,6 +184,7 @@ export function PartPickerContent({
               <path
                 data-active="true"
                 className="ds-original-cut"
+                data-pick-part={logicalRegion(current)}
                 vectorEffect="non-scaling-stroke"
                 d={garmentPartPath(side, current)}
               />
@@ -260,7 +261,7 @@ function PartPicker({ onClosed, ...props }: PickerProps & { onClosed: () => void
   );
 }
 
-function PartField({
+export function PartField({
   onPick,
   draft,
   ...props

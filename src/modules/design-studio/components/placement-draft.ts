@@ -12,7 +12,7 @@ export type VectorInspection =
 
 export type PlacementDraft = (
   | VectorInspection
-  | { kind: "artwork"; id: string }
+  | { kind: "artwork"; id: string; edit?: ImageDraft }
   | { kind: "upload"; id: string; edit?: ImageDraft }
   | { kind: "text"; settings: TextSettings }
 ) & { garmentPart?: GarmentPart };
@@ -26,7 +26,7 @@ export type PlaceDraft = (
 export function insertDraft(controller: EditorController, draft: PlacementDraft, side: Side) {
   switch (draft.kind) {
     case "artwork":
-      return controller.add(side, draft.id, draft.garmentPart);
+      return controller.add(side, draft.id, draft.garmentPart, draft.edit);
     case "upload":
       return controller.addUpload(side, draft.id, draft.garmentPart, draft.edit);
     case "shape":

@@ -38,9 +38,8 @@
   background: var(--ds-window-well);
 }
 .ds-page dialog.ds-arrange-dialog {
-  --ds-arrange-top: clamp(58px, 7.8dvh, 85px);
-  margin-block-start: var(--ds-arrange-top);
-  max-height: calc(100dvh - var(--ds-arrange-top) - var(--ds-overlay-block-gutter));
+  inset: 0;
+  margin: auto;
 }
 .ds-page dialog.ds-overlay[open] {
   display: grid;
@@ -217,7 +216,7 @@
 }
 .ds-preview-image {
   --ds-check-base: #1a2934;
-  --ds-check-tile: #2c3d48;
+  --ds-check-tile: #233642;
   box-sizing: border-box;
   display: grid;
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
@@ -230,7 +229,7 @@
   border-radius: 9px;
   background-color: var(--ds-check-base);
   background-image: repeating-conic-gradient(var(--ds-check-tile) 0 25%, transparent 0 50%);
-  background-size: 24px 24px;
+  background-size: 20px 20px;
 }
 .ds-page[data-theme="light"] .ds-preview-image {
   --ds-check-base: #647681;
@@ -263,6 +262,11 @@
   overflow-wrap: anywhere;
 }
 .ds-preview-metadata strong {
+  max-inline-size: min(100%, 34ch);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
   color: var(--ds-text);
 }
 .ds-preview-back svg {
@@ -558,9 +562,6 @@
   }
   .ds-preview-image {
     width: min(100%, max(110px, calc(100dvh - 155px)));
-  }
-  .ds-page dialog.ds-arrange-dialog {
-    --ds-arrange-top: var(--ds-overlay-block-gutter);
   }
 }
 @media (min-width: 520px) and (max-width: 999px) and (max-height: 520px) and (orientation: landscape) {

@@ -74,7 +74,18 @@
   justify-content: flex-end;
   gap: 8px;
 }
+.ds-native-text-actions button svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
 .ds-native-text-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  font: inherit;
+  font-weight: 600;
   color: var(--ds-text);
   background: var(--ds-control);
   border: 1px solid var(--ds-line);

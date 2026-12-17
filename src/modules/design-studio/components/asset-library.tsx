@@ -376,7 +376,7 @@ export function AssetLibrary({
             onPlace(
               preview.file
                 ? { kind: "upload", id: preview.id, garmentPart, edit }
-                : { kind: "artwork", id: preview.id, garmentPart },
+                : { kind: "artwork", id: preview.id, garmentPart, edit },
               target,
             )
           }

@@ -18,10 +18,10 @@ test("cotton color changes wait for both faces, handle late decodes and move foc
       .evaluateAll((images) =>
         images.map((img) => (img as HTMLImageElement).currentSrc.split("/").pop()),
       );
-  await expect.poll(displayed).toEqual(["front-black.webp", "back-black.webp"]);
+  await expect.poll(displayed).toEqual(["front-black.svg", "back-black.svg"]);
   const slow = Promise.withResolvers<void>();
   const arrived = Promise.withResolvers<void>();
-  await page.route("**/cotton-v1/back-white.webp", async (route) => {
+  await page.route("**/fleece-v2/back-white.svg", async (route) => {
     arrived.resolve();
     await slow.promise;
     await route.continue();
@@ -30,23 +30,23 @@ test("cotton color changes wait for both faces, handle late decodes and move foc
     await black.press("ArrowRight");
     await expect(white).toBeFocused();
     await arrived.promise;
-    expect(await displayed()).toEqual(["front-black.webp", "back-black.webp"]);
+    expect(await displayed()).toEqual(["front-black.svg", "back-black.svg"]);
     await white.press("End");
     await expect(blue).toBeFocused();
-    await expect.poll(displayed).toEqual(["front-blue.webp", "back-blue.webp"]);
+    await expect.poll(displayed).toEqual(["front-blue.svg", "back-blue.svg"]);
   } finally {
     slow.resolve();
   }
   await page.unrouteAll({ behavior: "wait" });
   await expect(blue).toHaveAttribute("aria-pressed", "true");
-  await expect.poll(displayed).toEqual(["front-blue.webp", "back-blue.webp"]);
+  await expect.poll(displayed).toEqual(["front-blue.svg", "back-blue.svg"]);
   await blue.press("Home");
   await expect(black).toBeFocused();
-  await expect.poll(displayed).toEqual(["front-black.webp", "back-black.webp"]);
+  await expect.poll(displayed).toEqual(["front-black.svg", "back-black.svg"]);
   await page.keyboard.press("Control+z");
-  await expect.poll(displayed).toEqual(["front-blue.webp", "back-blue.webp"]);
+  await expect.poll(displayed).toEqual(["front-blue.svg", "back-blue.svg"]);
   await page.keyboard.press("Control+Shift+z");
-  await expect.poll(displayed).toEqual(["front-black.webp", "back-black.webp"]);
+  await expect.poll(displayed).toEqual(["front-black.svg", "back-black.svg"]);
 });
 
 test("Arabic cotton swatches keep touch targets and physical sides with reduced motion", async ({
@@ -74,11 +74,11 @@ test("Arabic cotton swatches keep touch targets and physical sides with reduced 
     const white = group.locator("[data-hoodie-color=white]");
     await white.tap();
     const garment = page.locator(".ds-garments img");
-    await expect(garment).toHaveAttribute("src", /front-white\.webp$/);
+    await expect(garment).toHaveAttribute("src", /front-white\.svg$/);
     expect(await garment.evaluate((img) => img.getAnimations().length)).toBe(0);
     await white.press("ArrowLeft");
     await expect(group.locator("[data-hoodie-color=blue]")).toBeFocused();
-    await expect(garment).toHaveAttribute("src", /front-blue\.webp$/);
+    await expect(garment).toHaveAttribute("src", /front-blue\.svg$/);
   } finally {
     await context.close();
   }

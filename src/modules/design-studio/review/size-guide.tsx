@@ -1,3 +1,5 @@
+import { garmentOutlinePath, garmentPartPath } from "../editor/vector-hoodie";
+import { StudioIcon } from "../components/studio-icon";
 import { useId, useState } from "react";
 import type { Locale } from "@/i18n/config";
 import { useStudioDialog, clickedBackdrop } from "../components/use-studio-dialog";
@@ -9,12 +11,17 @@ export function SizeGuide({
   sizes,
   locale,
   onClosed,
+  selected,
+  onSelect,
 }: {
   sizes: readonly ReviewSize[];
   locale: Locale;
   onClosed: () => void;
+  selected?: string;
+  onSelect: (id: string) => void;
 }) {
   const labels = reviewCopy[locale];
+  const [choice, setChoice] = useState(selected);
   const title = useId();
   const [open, setOpen] = useState(true);
   const ref = useStudioDialog(open, onClosed);
@@ -52,17 +59,47 @@ export function SizeGuide({
           strokeLinejoin="round"
           strokeWidth="1.5"
         >
-          <path
-            d="M127 25 Q130 5 155 5Q180 5 183 25L216 43 295 102 278 125 213 87 213 155 97 155 97 87 32 125 15 102 94 43Z"
-            fill="var(--ds-section-heading)"
-          />
-          <path d="M127 25Q152 40 183 25L155 58ZM97 87 94 43M213 87 216 43M97 142H213M32 89 49 115M278 89 261 115" />
-          <path
-            d="M105 81H205M105 77V85M205 77V85M110 42V137M106 42H114M106 137H114M223 37L300 94M220 41 226 33M297 98 303 90"
-            stroke="var(--ds-icon-accent)"
-            strokeWidth="2"
-          />
+          <defs>
+            <marker
+              id={title + "-arrow"}
+              markerWidth="5"
+              markerHeight="5"
+              refX="4"
+              refY="2.5"
+              orient="auto-start-reverse"
+            >
+              <path d="M0 0L5 2.5 0 5Z" fill="currentColor" stroke="none" />
+            </marker>
+          </defs>
+          <g transform="translate(0 5) scale(.17475)" strokeWidth="7">
+            <path d={garmentOutlinePath("front")} fill="var(--ds-selection-fill)" />
+            <path
+              d={
+                garmentPartPath("front", "hood") +
+                " " +
+                garmentPartPath("front", "pocket") +
+                " " +
+                garmentPartPath("front", "waistband")
+              }
+              opacity=".6"
+            />
+          </g>
+          {[
+            "M106 91H204",
+            "M218 43V157",
+            ...(fields.includes("sleeve") ? ["M217 32 300 90"] : []),
+          ].map((d) => (
+            <path
+              key={d}
+              d={d}
+              markerStart={"url(#" + title + "-arrow)"}
+              markerEnd={"url(#" + title + "-arrow)"}
+            />
+          ))}
         </svg>
+        <p>
+          {labels.chest} ↔ · {labels.length} ↕
+        </p>
         {fields.length ? (
           <table>
             <caption>{labels.measure}</caption>
@@ -78,7 +115,7 @@ export function SizeGuide({
             </thead>
             <tbody>
               {sizes.map(({ id, label, measurements: m }) => (
-                <tr key={id}>
+                <tr key={id} data-selected={choice === id}>
                   <th scope="row">{label}</th>
                   {fields.map((key) => (
                     <td key={key}>
@@ -98,7 +135,39 @@ export function SizeGuide({
         ) : (
           <p className="ds-measurements-unavailable">{labels.missing}</p>
         )}
+        <div className="ds-size-list" dir="ltr">
+          {sizes.map((s) => (
+            <label key={s.id}>
+              <input
+                type="radio"
+                name="guide-size"
+                value={s.id}
+                disabled={!s.available}
+                checked={choice === s.id}
+                onChange={() => setChoice(s.id)}
+              />
+              <bdi>{s.label}</bdi>
+            </label>
+          ))}
+        </div>
       </div>
+      <footer className="ds-overlay-footer">
+        <button
+          type="button"
+          className="ds-overlay-primary"
+          disabled={!choice}
+          onClick={() => {
+            if (choice) {
+              onSelect(choice);
+              close();
+            }
+          }}
+        >
+          <StudioIcon name="check" />
+          {labels.size}
+          {choice && " · " + choice}
+        </button>
+      </footer>
     </dialog>
   );
 }

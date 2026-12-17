@@ -14,7 +14,7 @@ export function decorationMask(side: Side, original: string) {
   return original === path + name ? path + "surfaces/" + name : original;
 }
 
-const hitOutline = (side: Side) =>
+export const hitOutline = (side: Side) =>
   silhouetteOutline(side) + (side === "front" ? " " + profile.frontOpening : "");
 const outlines: Partial<Record<Side, Path2D>> = {};
 let opening: Path2D | undefined;

@@ -50,7 +50,8 @@ async function cropWhitePixels(
   const screenshot = await page.screenshot({
     clip,
     scale: "css",
-    style: ".ds-selection-box,.ds-object-hit,.ds-context-toolbar{visibility:hidden!important}",
+    style:
+      ".ds-selection-box,.ds-move-grip,.ds-object-hit,.ds-context-toolbar{visibility:hidden!important}",
   });
   await test.info().attach(name, { body: screenshot, contentType: "image/png" });
   const { data, info } = await sharp(screenshot).raw().toBuffer({ resolveWithObject: true });
@@ -194,7 +195,7 @@ for (const dpr of [1, 2])
         const white = async () => {
           const png = await image.screenshot({
             style:
-              ".ds-selection-box,.ds-object-hit,.ds-context-toolbar{visibility:hidden !important}",
+              ".ds-selection-box,.ds-move-grip,.ds-object-hit,.ds-context-toolbar{visibility:hidden !important}",
           });
           const { data, info } = await sharp(png).raw().toBuffer({ resolveWithObject: true });
           let count = 0;
@@ -205,6 +206,8 @@ for (const dpr of [1, 2])
             }
           return count;
         };
+        // Recovery is separate editor chrome, outside the selection frame and the print plane.
+        await expect(image.locator(".ds-selection-recovery")).toBeVisible();
         const clipped = await white();
         await clip.focus();
         await page.keyboard.press("Space");

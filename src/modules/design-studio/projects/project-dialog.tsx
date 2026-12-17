@@ -140,6 +140,7 @@ export function ProjectDialog({
         </div>
         <footer className="ds-project-dialog-actions">
           <button type="button" onClick={close}>
+            <StudioIcon name="closePreview" />
             {copy.cancel}
           </button>
           {question.secondary && (
@@ -148,6 +149,9 @@ export function ProjectDialog({
             </button>
           )}
           <button type="submit" className="ds-overlay-primary">
+            <StudioIcon
+              name={question.destructive ? "delete" : question.storage ? "bookmark" : "check"}
+            />
             {question.confirm}
           </button>
         </footer>

@@ -294,7 +294,7 @@ test("registered vector views retain native cotton materials across fullscreen a
       );
       await expect(img).toHaveAttribute(
         "src",
-        `/images/design-studio/hoodies/cotton-v1/${side}-${color}.webp`,
+        `/images/design-studio/hoodies/fleece-v2/${side}-${color}.svg`,
       );
       expect(
         await img.evaluate((el: HTMLImageElement) => [el.naturalWidth, el.naturalHeight]),
@@ -462,7 +462,7 @@ for (const dpr of [1, 2])
       await page.getByRole("button", { name: "New design", exact: true }).click();
       await expect(page.locator('.ds-garments [data-side="back"] img')).toHaveAttribute(
         "src",
-        /\/cotton-v1\/back-black\.webp$/,
+        /\/fleece-v2\/back-black\.svg$/,
       );
       await expect(page.locator(".ds-page")).toHaveAttribute("data-undo-count", "0");
       await selectMobileTab(page, "properties");

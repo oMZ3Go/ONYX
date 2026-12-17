@@ -136,8 +136,10 @@ export function StudioToast({
       let anchorY = y;
       if (target instanceof HTMLDialogElement) {
         const modal = target.getBoundingClientRect();
-        const height = host.getBoundingClientRect().height + 5;
-        if (modal.top - top >= height) anchorY = Math.min(anchorY, modal.top - height);
+        const height = host.getBoundingClientRect().height;
+        // Prefer even a tight fit above the dialog to covering its artwork.
+        if (modal.top - top >= height)
+          anchorY = Math.max(top, Math.min(anchorY, modal.top - height - 5));
         else if (top + (vv?.height ?? innerHeight) - modal.bottom >= height) anchorY = modal.bottom;
         else
           anchorY =

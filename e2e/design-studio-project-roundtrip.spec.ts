@@ -201,15 +201,22 @@ test("a bilingual two-sided design keeps its editable sources and registered ren
     };
     expect(
       await clean.evaluate(
-        ({ x, y }) => document.elementFromPoint(x, y)?.getAttribute("data-logical-object"),
+        ({ x, y }) =>
+          document
+            .elementFromPoint(x, y)
+            ?.closest(".ds-object-hit")
+            ?.getAttribute("data-object-id"),
         point,
       ),
-    ).toBe(clipped.id);
+    ).toBeFalsy();
     await clean.mouse.click(point.x, point.y);
+    await expect(backSurface).toHaveAttribute("data-selected", "");
+    await clean.locator('.ds-editor-layer[data-layer-id="' + clipped.id + '"] input').check();
+    await expect(backSurface.locator(".ds-selection-recovery")).toBeVisible();
     await expect(backSurface).toHaveAttribute("data-selected", clipped.id);
     await clean
       .locator(".ds-properties")
-      .getByRole("button", { name: "Hoodie placement", exact: true })
+      .getByRole("button", { name: "Design Placement", exact: true })
       .click();
     await clean
       .getByRole("button", { name: "Mirror selection · Top ↔ bottom", exact: true })

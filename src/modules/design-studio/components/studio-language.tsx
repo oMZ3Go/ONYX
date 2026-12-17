@@ -49,6 +49,7 @@ export function useStudioLanguage(dictionaries: StudioDictionaries) {
           }}
         >
           <Icon name="globe" />
+          <bdi className="ds-language-name">{target === "ar" ? "العربية" : "English"}</bdi>
           <span lang={locale} aria-hidden="true">
             {action}
           </span>

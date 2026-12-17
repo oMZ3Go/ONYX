@@ -112,7 +112,7 @@ export function TextInspector({
           <Ink
             label={labels.ink}
             value={s.fill}
-            swatches
+            textInk
             copy={copy}
             preview={(fill) => controller.previewTextAppearance(object.id, { fill })}
             change={(fill) => {

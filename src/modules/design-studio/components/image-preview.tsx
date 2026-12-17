@@ -1,3 +1,4 @@
+import { embeddedURL } from "../projects/active-resources";
 import Image from "next/image";
 import { Icon } from "@/components/icon";
 import { useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
@@ -50,7 +51,10 @@ export function ImagePreview({
   const [target, setTarget] = useState(side);
   const [editing, setEditing] = useState(false);
   const [edit, setEdit] = useState<ImageDraft>();
-  const source = image.file && image.src ? { ...image, src: image.src } : undefined;
+  const source =
+    !graphic && image.src && image.unit !== "viewBox"
+      ? { ...image, src: embeddedURL(image.src) ?? image.src }
+      : undefined;
   const placement = usePartDraft(editor, target, part);
   const [picking, setPicking] = useState(false);
   const opener = useRef<HTMLButtonElement | null>(null);
@@ -148,7 +152,7 @@ export function ImagePreview({
                   unoptimized
                   loading="eager"
                   alt={image.name}
-                  src={image.src}
+                  src={source?.src ?? image.src}
                   width={image.width}
                   height={image.height}
                 />

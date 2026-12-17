@@ -1,6 +1,6 @@
 import { currentWrapMapping, documentNumberLimit, type EditorProject } from "./document";
 import { hasSeamRegistration } from "./seam-mapping";
-import { cottonMaterial } from "./garment-material";
+import { cottonMaterial, fleeceMaterial } from "./garment-material";
 import { validImageEdit } from "./image-model";
 import { hasPartOnSide, hoodieColors, vectorRegistration } from "./garment-parts";
 import { textLimits } from "./text-model";
@@ -127,7 +127,8 @@ export function parseEditorProject(input: unknown): EditorProject {
   );
   if (vector) {
     if (garment.registration !== vectorRegistration) fail("garment.registration");
-    if (material && garment.material !== cottonMaterial) fail("garment.material");
+    if (material && garment.material !== cottonMaterial && garment.material !== fleeceMaterial)
+      fail("garment.material");
     enumeration(garment.color, hoodieColors, "garment.color");
   }
   id(garment.productId, "garment.productId");
@@ -233,8 +234,9 @@ export function parseEditorProject(input: unknown): EditorProject {
       }
       if (o.kind === "artwork" || o.kind === "image") {
         if (o.kind === "artwork") fields.push("artwork", "assetId", "rights");
-        else {
-          fields.push("assetId", "crop");
+        else fields.push("assetId");
+        if (o.kind === "image" || Object.hasOwn(o, "crop") || Object.hasOwn(o, "imageEdit")) {
+          fields.push("crop");
           if (Object.hasOwn(o, "imageEdit")) fields.push("imageEdit");
         }
       } else if (o.kind === "text") {
@@ -378,7 +380,8 @@ export function parseEditorProject(input: unknown): EditorProject {
           enumeration(r.status, ["unverified", "provisional", "approved"], "rights.status");
           boolean(r.commercialUse, "rights.commercialUse");
           if (r.attribution !== null) string(r.attribution, "rights.attribution", 2000);
-        } else {
+        }
+        if (o.kind === "image" || Object.hasOwn(o, "crop")) {
           const c = exact(o.crop, ["x", "y", "width", "height"], "crop"),
             pixels = record(asset.pixels, "pixels");
           number(c.x, "crop.x", 0);

@@ -29,7 +29,7 @@ async function makeDesign(page: Page, source: Buffer) {
     buffer: source,
   });
   await page.locator(".ds-image-preview:modal .ds-preview-add").click();
-  const part = page.getByRole("combobox", { name: "Show on", exact: true });
+  const part = page.getByRole("combobox", { name: "Print area", exact: true });
   await part.selectOption("pocket");
   await setNumber(page, labels.editor.width, 600);
   await setNumber(page, labels.editor.centerX, 887);
@@ -72,6 +72,8 @@ test("blue pocket upload, Arabic torso text and matching wrap survive a browser 
   })
     .png()
     .toBuffer();
+  const referencePage = await browser.newPage();
+  await referencePage.goto(baseURL + "/en/design-studio");
   const file = info.outputPath("blue-atelier.ox");
   try {
     const first = await browser.browserType().launchPersistentContext(profile, options);
@@ -97,7 +99,7 @@ test("blue pocket upload, Arabic torso text and matching wrap survive a browser 
         await expect(page.locator(".ds-editor-layer")).toHaveCount(3);
         await expect(page.locator(".ds-garment img")).toHaveAttribute(
           "src",
-          /cotton-v1\/front-blue\.webp$/,
+          /fleece-v2\/front-blue\.svg$/,
         );
         return await exportFile(page, file);
       } finally {
@@ -108,7 +110,7 @@ test("blue pocket upload, Arabic torso text and matching wrap survive a browser 
     expect(doc.garment).toMatchObject({
       color: "blue",
       registration: "onyx-hoodie-svg-v1",
-      material: "cotton-v1",
+      material: "fleece-v2",
     });
     const face = doc.sides.front;
     const objects = face.layerOrder.map((id) => face.objectsById[id]!);
@@ -127,21 +129,36 @@ test("blue pocket upload, Arabic torso text and matching wrap survive a browser 
       await verifyPreview(files, side);
       const label = side === "front" ? "Front" : "Back";
       for (const dye of ["black", "white", "blue"]) {
-        const material = `${side}-${dye}.webp`;
+        const material = `${side}-${dye}.svg`;
         const expected = await readFile(
-          "public/images/design-studio/hoodies/cotton-v1/" + material,
+          "public/images/design-studio/hoodies/fleece-v2/" + material,
         );
         expect(files.get("garment/materials/" + material)?.equals(expected)).toBe(true);
         if (dye === "blue") {
           const base = await raster(files.get(`garment/base/${side}.png`)!);
-          const reference = await raster(expected);
+          // Use this engine's own SVG path antialiasing, independently of ProjectPaint.
+          const reference = Buffer.from(
+            await referencePage.evaluate(async (src) => {
+              const image = new Image();
+              image.src = src;
+              await image.decode();
+              const canvas = document.createElement("canvas");
+              canvas.width = 1774;
+              canvas.height = 887;
+              const ctx = canvas.getContext("2d")!;
+              ctx.drawImage(image, 0, 0);
+              return canvas.toDataURL().split(",")[1]!;
+            }, "/images/design-studio/hoodies/fleece-v2/" + material),
+            "base64",
+          );
+          const rgba = await raster(reference);
           // Ignore RGB on partially antialiased edge pixels (Canvas unpremultiplication).
           let wrong = 0;
-          for (let offset = 0; offset < reference.length; offset += 4) {
+          for (let offset = 0; offset < rgba.length; offset += 4) {
             if (
-              reference[offset + 3] !== base[offset + 3] ||
-              (reference[offset + 3] === 255 &&
-                [0, 1, 2].some((c) => reference[offset + c] !== base[offset + c]))
+              rgba[offset + 3] !== base[offset + 3] ||
+              (rgba[offset + 3] === 255 &&
+                [0, 1, 2].some((c) => rgba[offset + c] !== base[offset + c]))
             )
               wrong++;
           }
@@ -242,6 +259,7 @@ test("blue pocket upload, Arabic torso text and matching wrap survive a browser 
     }
     await info.attach("blue-atelier", { path: file, contentType: "application/zip" });
   } finally {
+    await referencePage.close();
     await rm(profile, { recursive: true, force: true, maxRetries: 3 });
   }
 });

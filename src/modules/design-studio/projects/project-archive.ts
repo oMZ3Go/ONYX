@@ -155,7 +155,11 @@ function manifest(
 ) {
   const p = content.project;
   const editedImages = Object.values(p.sides).some((side) =>
-    Object.values(side.objectsById).some((layer) => layer.kind === "image" && layer.imageEdit),
+    Object.values(side.objectsById).some(
+      (layer) =>
+        (layer.kind === "image" || layer.kind === "artwork") &&
+        (layer.imageEdit || (layer.kind === "artwork" && layer.crop)),
+    ),
   );
   return {
     format: "onyx-editable-project",

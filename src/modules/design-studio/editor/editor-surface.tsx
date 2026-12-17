@@ -54,6 +54,7 @@ import {
   onDecorationSurface,
   SurfaceHits,
 } from "./decoration-surface";
+import { MoveGrip, useHiddenLayers } from "./selection-recovery";
 import { garmentLabels } from "./garment-actions";
 import { FragmentHits } from "./seam-controls";
 import { ProjectedFragment, SourceRemainder } from "./seam-paint";
@@ -112,7 +113,7 @@ function Artwork({
       active = false;
     };
   }, [src, sourceWidth, sourceHeight, onError, assetId]);
-  if (object.kind === "image" && object.imageEdit) {
+  if (object.crop && object.imageEdit) {
     const draft = { crop: object.crop, imageEdit: object.imageEdit };
     return (
       <Shape
@@ -136,7 +137,7 @@ function Artwork({
   return (
     <KonvaImage
       image={image}
-      crop={object.kind === "image" ? object.crop : undefined}
+      crop={object.crop}
       x={transform.centerX}
       y={transform.centerY}
       width={transform.width}
@@ -381,16 +382,26 @@ export default function EditorSurface({
     state.activeSide === side &&
     box &&
     selected.length === state.selection[side].length;
-  const targeted = selected.some((item) => item.garmentPart);
+  const hidden = useHiddenLayers(editor, side, vector, registered && state.clipGarment);
   const showGrip =
-    canRecover &&
-    (targeted
-      ? selected.every(
-          (item) =>
-            (state.clipGarment || item.garmentPart) &&
-            fullyClippedFrame(side, item.transform, vector, item.garmentPart),
-        )
-      : state.clipGarment && !onDecorationSurface(side, box.centerX, box.centerY, vector));
+    !!box &&
+    (selected.every(
+      (item) =>
+        hidden.has(item) ||
+        ((state.clipGarment || !!item.garmentPart) &&
+          fullyClippedFrame(side, item.transform, vector, item.garmentPart)),
+    ) ||
+      (state.clipGarment &&
+        !selected.some((item) => item.garmentPart) &&
+        !onDecorationSurface(side, box.centerX, box.centerY, vector)) ||
+      selected.some(
+        (item) =>
+          "imageEdit" in item &&
+          item.imageEdit?.mask &&
+          item.imageEdit.mask.type !== "rectangle" &&
+          item.garmentPart &&
+          !onDecorationSurface(side, box.centerX, box.centerY, vector, item.garmentPart),
+      ));
   const scaleX = size.width / doc.space.width,
     scaleY = size.height / doc.space.height;
   const selectedShape =
@@ -679,57 +690,18 @@ export default function EditorSurface({
           </Stage>
         )}
       </div>
-      {interactive && registered && state.clipGarment && (
-        <div className="ds-logical-hits" aria-hidden="true">
-          {doc.layerOrder.map((id) => {
-            const object = doc.objectsById[id]!;
-            if (
-              !object.visible ||
-              object.locked ||
-              object.garmentPart ||
-              !fullyClippedFrame(side, object.transform, vector)
-            )
-              return null;
-            const t = transforms(object);
-            // Huge invisible objects leave their surrounding empty space available for camera gestures.
-            const maxHit = (176 * 100) / zoom;
-            return (
-              <span
-                key={id}
-                className="ds-logical-hit"
-                data-logical-object={id}
-                style={{
-                  left: t.centerX * scaleX,
-                  top: t.centerY * scaleY,
-                  width: Math.min(t.width * scaleX, maxHit),
-                  height: Math.min(t.height * scaleY, maxHit),
-                  transform: `translate(-50%, -50%) rotate(${t.rotationDeg}deg)`,
-                }}
-                onPointerDown={(event) => start(event, id)}
-              />
-            );
-          })}
-        </div>
-      )}
-      {showGrip && box && (
-        <button
-          type="button"
-          className="ds-selection-recovery"
-          data-targeted={targeted}
-          title={garmentLabels[locale].move}
-          aria-label={garmentLabels[locale].move}
-          tabIndex={-1}
-          style={
-            {
-              left: box.centerX * scaleX,
-              top: box.centerY * scaleY,
-              "--ds-handle-unit": `${100 / zoom}px`,
-            } as CSSProperties
-          }
-          onPointerDown={(event) => start(event, undefined, "move")}
-        >
-          <StudioIcon name="move" />
-        </button>
+      {canRecover && box && !editing && (
+        <MoveGrip
+          originX={viewportFrame?.originX}
+          originY={viewportFrame?.originY}
+          x={box.centerX * scaleX}
+          y={box.centerY * scaleY}
+          zoom={zoom}
+          clipped={showGrip}
+          label={garmentLabels[locale].move}
+          onStart={(event) => start(event, undefined, "move")}
+          onRecover={() => controller.recoverSelection()}
+        />
       )}
       <SurfaceHits side={side} clipped={registered && state.clipGarment} vector={vector}>
         {interactive && (
@@ -749,7 +721,10 @@ export default function EditorSurface({
                 : object.kind === "shape" || object.kind === "sticker"
                   ? vectorName(object, locale)
                   : object.name);
-            const mask = object.kind === "image" ? object.imageEdit?.mask : undefined;
+            const mask =
+              object.kind === "image" || object.kind === "artwork"
+                ? object.imageEdit?.mask
+                : undefined;
             const clipId = maskNamespace + "-" + id;
             const hit = (
               <button
@@ -767,6 +742,7 @@ export default function EditorSurface({
                   width: t.width * scaleX,
                   height: t.height * scaleY,
                   clipPath: mask ? "url(#" + clipId + ")" : undefined,
+                  pointerEvents: hidden.has(object) || !object.opacity ? "none" : undefined,
                   transform:
                     `translate(-50%, -50%) rotate(${t.rotationDeg}deg)` +
                     (mask ? ` scale(${t.flipX ? -1 : 1},${t.flipY ? -1 : 1})` : ""),

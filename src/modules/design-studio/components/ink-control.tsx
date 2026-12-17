@@ -97,6 +97,7 @@ export function Ink({
   change,
   preview,
   swatches = false,
+  textInk = false,
   creationPalette,
 }: {
   label: string;
@@ -105,6 +106,7 @@ export function Ink({
   change: (s: string) => void;
   preview?: (s: string) => void;
   swatches?: boolean;
+  textInk?: boolean;
   creationPalette?: string;
 }) {
   const [draft, setDraft] = useState<{ value: string; source: "hex" | "picker" } | null>(null);
@@ -131,7 +133,7 @@ export function Ink({
   return (
     <fieldset className="ds-ink-fields" data-creation={!!creationPalette}>
       <legend>{creationPalette ?? label}</legend>
-      {creationPalette && (
+      {creationPalette && !textInk && (
         <SwatchRow
           colors={creationInks}
           label={creationPalette}
@@ -188,7 +190,7 @@ export function Ink({
         />
       </div>
       {!valid && <small role="status">{copy.textTools.invalidColor}</small>}
-      {creationPalette && (
+      {(creationPalette || textInk) && (
         <RecentSwatches
           pending={draft?.source === "hex" && valid ? input : null}
           value={valid ? input : value}

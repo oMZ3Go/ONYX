@@ -64,6 +64,7 @@ test("successive native overlays keep their own focus and leave the garment canv
   // Placement is editable before insertion. Check the entire native focus
   // sequence, including both selects and the on-garment picker.
   for (const control of [
+    ".ds-image-edit",
     ".ds-preview-target select",
     ".ds-part-field select",
     ".ds-part-pick",

@@ -113,7 +113,7 @@ async function create(page: Page, originals: Buffer[]) {
   await setStudioView(page, "front");
   const garment = page.locator(".ds-garments img");
   await page.locator("[data-hoodie-color=blue]").click();
-  await expect(garment).toHaveAttribute("src", /front-blue\.webp$/);
+  await expect(garment).toHaveAttribute("src", /front-blue\.svg$/);
   await applyImage(page, originals[0]!, true);
   await position(page, 177, 887, 679);
   await setNumber(page, copy.editor.centerY, 342);
@@ -152,7 +152,7 @@ async function create(page: Page, originals: Buffer[]) {
   await expect(page.locator(".ds-editor-layer[data-selected=true]")).toHaveCount(2);
   await page
     .locator(".ds-transform-controls")
-    .getByRole("button", { name: "Hoodie placement" })
+    .getByRole("button", { name: "Design Placement" })
     .click();
   await page
     .locator(".ds-garment-actions:modal")
@@ -163,9 +163,9 @@ async function create(page: Page, originals: Buffer[]) {
   );
   await page.getByRole("button", { name: copy.properties.garment, exact: true }).click();
   await page.locator("[data-hoodie-color=black]").click();
-  await expect(garment).toHaveAttribute("src", /front-black\.webp$/);
+  await expect(garment).toHaveAttribute("src", /front-black\.svg$/);
   await page.getByRole("button", { name: copy.workspace.undo, exact: true }).click();
-  await expect(garment).toHaveAttribute("src", /front-blue\.webp$/);
+  await expect(garment).toHaveAttribute("src", /front-blue\.svg$/);
   await page.locator(".ds-continue").click();
   await page.locator(".ds-review [data-size=L]").click();
   await page.locator(".ds-review [data-quantity=plus]").click();
@@ -244,7 +244,7 @@ test("Dawn: circular pocket print, mirrored lasso sleeves, Arabic text and a wra
       }
     })();
     const doc = documentOf(files);
-    expect(doc.garment).toMatchObject({ color: "blue", material: "cotton-v1", sizeId: "L" });
+    expect(doc.garment).toMatchObject({ color: "blue", material: "fleece-v2", sizeId: "L" });
     expect(doc.review).toEqual({ quantity: 2 });
     expect(JSON.parse(files.get("manifest.json")!.toString())).toMatchObject({
       garment: doc.garment,

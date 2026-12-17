@@ -19,8 +19,15 @@ for (const kind of ["text", "shape"] as const) {
     await expect(page.locator(".ds-page")).toHaveAttribute("data-undo-count", "1");
     await expect(page.locator(".ds-object-hit")).toHaveCount(1);
     await expect(
-      page.getByRole("group", { name: "Recent colors", exact: true }).getByTitle("#3976aa"),
+      library.getByRole("group", { name: "Recent colors", exact: true }).getByTitle("#3976aa"),
     ).toBeVisible();
+    if (text)
+      await expect(
+        page
+          .locator(".ds-text-inspector")
+          .getByRole("group", { name: "Recent colors", exact: true })
+          .getByTitle("#3976aa"),
+      ).toBeVisible();
     if (text)
       await expect(page.locator(".ds-text-inspector .ds-type-details")).toHaveJSProperty(
         "open",

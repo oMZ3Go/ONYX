@@ -70,6 +70,13 @@ function layerIssue(
       const { asset } = catalogAsset(project, catalog, object.artwork.id);
       const actual = project.assets[object.assetId];
       if (
+        object.imageEdit &&
+        (!object.crop ||
+          !asset.pixels ||
+          !validImageEdit(object.imageEdit, object.crop, asset.pixels))
+      )
+        return "mask";
+      if (
         object.artwork.revision !== project.catalogRevision ||
         object.assetId !== asset.id ||
         actual?.source.kind !== "catalog" ||

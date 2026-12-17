@@ -45,7 +45,7 @@ test("registered pocket and torso cuts paint and hit the same overlapping layers
   const low = await addRectangle(page, "#186dd2");
   const upper = await addRectangle(page, "#f35c41");
   const surface = page.locator(front);
-  const select = page.getByRole("combobox", { name: "Show on", exact: true });
+  const select = page.getByRole("combobox", { name: "Print area", exact: true });
   const geometry = await surface
     .locator('[data-object-id="' + upper + '"]')
     .getAttribute("data-transform");
@@ -119,7 +119,7 @@ test("one waistband layer continues on the opposing waistband for all garment co
   await setNumber(page, copy.editor.width, 180);
   await setNumber(page, copy.editor.height, 180);
   await setNumber(page, copy.editor.centerY, 878);
-  await page.getByRole("combobox", { name: "Show on", exact: true }).selectOption("waistband");
+  await page.getByRole("combobox", { name: "Print area", exact: true }).selectOption("waistband");
   await page.getByRole("checkbox", { name: garmentPartCopy.en.continuePart, exact: true }).check();
   await page.locator(".ds-view-control button").nth(2).click();
   const opposite = page.locator('.ds-garments [data-editor-side="back"]');

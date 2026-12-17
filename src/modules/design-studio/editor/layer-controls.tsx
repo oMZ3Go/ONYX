@@ -1,3 +1,4 @@
+import { rasterLayer } from "./raster-source";
 import Image from "next/image";
 import { useEffect, useId, useRef, useState, type PointerEvent } from "react";
 import { Icon } from "@/components/icon";
@@ -273,6 +274,7 @@ export function LayerControls({ editor, locale, copy }: { editor: Editor } & Loc
               const name = vector
                 ? vectorName(vector, locale)
                 : (artwork?.name[locale] ?? object.name);
+              const raster = rasterLayer(editor, object);
               const upload =
                 object.kind === "image" ? controller.uploads.resolve(object.assetId) : undefined;
               const selected = state.selection[side].includes(id);
@@ -307,10 +309,10 @@ export function LayerControls({ editor, locale, copy }: { editor: Editor } & Loc
                           className="ds-vector-thumb"
                           title={copy.vectors[vector.kind]}
                         />
-                      ) : upload && object.kind === "image" && object.imageEdit ? (
+                      ) : raster?.edited ? (
                         <EditedThumbnail
-                          source={{ ...upload.record.pixels, src: upload.thumbnail }}
-                          draft={{ crop: object.crop, imageEdit: object.imageEdit }}
+                          source={raster.source}
+                          draft={raster.draft}
                           title={copy.uploads.type}
                         />
                       ) : upload ? (

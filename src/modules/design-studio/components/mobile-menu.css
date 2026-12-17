@@ -5,19 +5,19 @@
   box-sizing: border-box;
   width: min(15rem, calc(100vw - 16px));
   margin: 0;
-  padding: 6px;
+  padding: var(--ds-popup-pad);
   overflow: auto;
   overscroll-behavior: contain;
   touch-action: pan-y;
   border: 1px solid var(--ds-chrome-edge);
-  border-radius: 12px;
+  border-radius: var(--ds-popup-radius);
   color: var(--ds-text);
   background: linear-gradient(
     150deg,
     color-mix(in srgb, var(--ds-chrome-surface) var(--ds-menu-opacity), transparent),
     color-mix(in srgb, var(--ds-panel-inset) var(--ds-menu-opacity), transparent)
   );
-  box-shadow: 0 6px 20px var(--ds-shadow);
+  box-shadow: var(--ds-popup-shadow);
   opacity: 0;
   pointer-events: none;
   transform-origin: center top;
@@ -33,9 +33,9 @@
 @supports (backdrop-filter: blur(3px)) {
   @media (forced-colors: none) and (prefers-reduced-transparency: no-preference) {
     .ds-page .ds-mobile-menu:popover-open {
-      --ds-menu-opacity: 93%;
+      --ds-menu-opacity: 90%;
       /* Sample the background only when the menu reaches its final position. */
-      backdrop-filter: blur(3px);
+      backdrop-filter: blur(var(--ds-popup-blur, 14px));
       transition-delay: 0s, 0s, 0s, 0s, 140ms;
       @starting-style {
         backdrop-filter: none;

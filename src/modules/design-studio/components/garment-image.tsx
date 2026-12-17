@@ -89,7 +89,7 @@ export function GarmentImage({
       height={original ? (asset.originalHeight ?? asset.height) : asset.height}
       unoptimized={original}
       data-resolution={original ? "original" : "preview"}
-      data-light-dye={asset.originalSrc.endsWith("-white.webp") || undefined}
+      data-light-dye={/-white\.(svg|webp)$/.test(asset.originalSrc) || undefined}
       alt={alt}
       sizes={original ? undefined : `${Math.ceil(previewWidth)}px`}
       loading="eager"

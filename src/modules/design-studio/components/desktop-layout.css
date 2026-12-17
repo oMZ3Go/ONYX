@@ -67,9 +67,8 @@
   min-width: 0;
   padding: 2px;
   gap: 2px;
-  border: 1px solid var(--ds-line);
-  border-radius: 11px;
-  background: var(--ds-control);
+  border: 0;
+  background: transparent;
 }
 /* A wide, shallow dock has room for the draft and its action on the same row. */
 @container studio-compact-panel (min-width: 520px) {

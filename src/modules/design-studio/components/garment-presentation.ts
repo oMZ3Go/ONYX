@@ -15,6 +15,7 @@ const legacySwatches: Record<HoodieColor, string> = {
 };
 
 export function hoodieSwatch(color: HoodieColor, garment: EditorProject["garment"]) {
+  if (garment.material === "fleece-v2" && color === "white") return "#f5f4f1";
   return garment.material ? profiles[color].swatch : legacySwatches[color];
 }
 

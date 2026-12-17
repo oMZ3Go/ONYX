@@ -275,12 +275,12 @@ for (const locale of ["ar", "en"] as const) {
     await ready(page);
     await expect(page.locator("html")).toHaveAttribute("dir", locale === "ar" ? "rtl" : "ltr");
     const garment = page.locator(".ds-garment img");
-    await expect(garment).toHaveAttribute("src", /cotton-v1\/back-black\.webp$/);
+    await expect(garment).toHaveAttribute("src", /fleece-v2\/back-black\.svg$/);
     const grid = page.getByRole("button", { name: copy.workspace.grid, exact: true });
     await expect(grid).toHaveAttribute("aria-pressed", "false");
     await setStudioView(page, "front");
     await ready(page);
-    await expect(garment).toHaveAttribute("src", /cotton-v1\/front-black\.webp$/);
+    await expect(garment).toHaveAttribute("src", /fleece-v2\/front-black\.svg$/);
     await setStudioView(page, "both");
     await expect(garment).toHaveCount(2);
     const sources = await garment.evaluateAll((images) =>
@@ -668,7 +668,7 @@ for (const locale of ["en", "ar"] as const) {
       if (final !== "both")
         await expect(page.locator(".ds-garment img")).toHaveAttribute(
           "src",
-          new RegExp(`cotton-v1/${final}-black\\.webp$`),
+          new RegExp(`fleece-v2/${final}-black\\.svg$`),
         );
       await expect(page.locator(".ds-zoom output")).toHaveText(zoom!);
       const active = page.locator('.ds-view-control button[aria-pressed="true"]');
@@ -712,7 +712,7 @@ for (const locale of ["en", "ar"] as const) {
     await ready(page);
     await expect(page.locator(".ds-garment img")).toHaveAttribute(
       "src",
-      /cotton-v1\/front-black\.webp$/,
+      /fleece-v2\/front-black\.svg$/,
     );
     await selectMobileTab(page, "layers");
     await expect(page.locator(".ds-layers")).toBeVisible();
@@ -793,7 +793,7 @@ test("reduced-motion entry and back/forward navigation remain usable", async ({ 
   await page.getByRole("button", { name: "Front", exact: true }).click();
   await expect(page.locator(".ds-garment img")).toHaveAttribute(
     "src",
-    /cotton-v1\/front-black\.webp$/,
+    /fleece-v2\/front-black\.svg$/,
   );
   await contained(page);
 });

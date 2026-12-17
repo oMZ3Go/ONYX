@@ -281,3 +281,35 @@
     transition: none;
   }
 }
+
+.ds-edit-tabs {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.ds-page .ds-image-editor .ds-edit-tabs button {
+  line-height: 1.28;
+  text-wrap: balance;
+}
+.ds-edit-polygon {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px 44px;
+  gap: 6px;
+}
+.ds-edit-polygon .ds-close-shape:not(:disabled) {
+  background: var(--ds-chrome-selected);
+}
+.ds-image-preview:has(+ .ds-image-editor[open])::backdrop {
+  background: transparent;
+  backdrop-filter: none;
+}
+.ds-image-preview:has(+ .ds-image-editor[open]) {
+  opacity: 0;
+  pointer-events: none;
+}
+.ds-image-preview {
+  transition: opacity 160ms var(--onyx-ease);
+}
+@media (prefers-reduced-motion: reduce) {
+  .ds-image-preview {
+    transition: none;
+  }
+}

@@ -14,7 +14,8 @@ export const imageMasks = [
 ] as const;
 export type MaskType = (typeof imageMasks)[number];
 export type ImageMask =
-  { readonly type: MaskType } | { readonly type: "custom"; readonly points: readonly Point[] };
+  | { readonly type: MaskType }
+  | { readonly type: "custom"; readonly polygon?: true; readonly points: readonly Point[] };
 
 /** crop is the editing window in upright original pixels at 1×. The focal
  * point is relative to the original. Mask vertices are relative to the crop.
@@ -28,7 +29,7 @@ export interface ImageEdit {
 }
 export type ImageDraft = { readonly crop: Crop; readonly imageEdit: ImageEdit };
 export const maxImageZoom = 8;
-const maxPoints = 512;
+export const maxPoints = 512;
 export const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(n, max));
 const unit = (n: number) => typeof n === "number" && n >= 0 && n <= 1;
 export function originalDraft(
@@ -143,6 +144,16 @@ function usable(points: readonly Point[]) {
   return Math.abs(twiceArea) >= 0.0004;
 }
 
+/** Preserve the exact tap order. The closing edge is implicit (SVG Z). */
+export function finishPolygon(points: readonly Point[]): ImageMask | null {
+  if (
+    points.length > maxPoints ||
+    !usable(points) ||
+    new Set(points.map((p) => p.x + "," + p.y)).size !== points.length
+  )
+    return null;
+  return { type: "custom", polygon: true, points };
+}
 /** Iterative Ramer-Douglas-Peucker. Tight normalized tolerance for normal
  * strokes and a strict bound for pathological input, without recursive calls. */
 export function finishLasso(points: readonly Point[]): ImageMask | null {
@@ -204,6 +215,13 @@ export function validImageEdit(value: unknown, crop: Pixels, size: Pixels) {
     Math.abs(e.centerY - 0.5) + halfY > 0.5 + Number.EPSILON
   )
     return false;
+  if (e.mask.type === "custom" && Object.hasOwn(e.mask, "polygon"))
+    return (
+      Object.keys(e.mask).length === 3 &&
+      e.mask.polygon === true &&
+      Array.isArray(e.mask.points) &&
+      !!finishPolygon(e.mask.points)
+    );
   if (e.mask.type === "custom")
     return (
       Object.keys(e.mask).length === 2 &&
