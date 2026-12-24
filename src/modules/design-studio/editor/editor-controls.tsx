@@ -1,5 +1,7 @@
 import Image from "next/image";
+import { createPortal } from "react-dom";
 import { useState, type ComponentProps, type MouseEventHandler } from "react";
+import { MobileMenu, type MobileMenuItem } from "../components/mobile-menu";
 import { StudioIcon } from "../components/studio-icon";
 import { TextInspector } from "../components/text-inspector";
 import { VectorInspector } from "../components/vector-inspector";
@@ -121,7 +123,8 @@ export function TransformControls({
   editor,
   copy,
   locale,
-}: { editor: Editor } & LocalizedStudioProps) {
+  actionDock,
+}: { editor: Editor; actionDock: HTMLDivElement | null } & LocalizedStudioProps) {
   const { state, controller, catalog } = editor;
   const side = state.activeSide;
   const doc = state.project.sides[side];
@@ -137,7 +140,7 @@ export function TransformControls({
   const locked = selected.every((o) => o.locked);
   const [error, setError] = useState(false);
   const [editingImage, setEditingImage] = useState(false);
-  const [placementOpen, setPlacementOpen] = useState(false);
+  const [placementOpen, setPlacementOpen] = useState<false | "area" | "position">(false);
   const linkedSize = state.linkDimensions;
   const labels = copy.elementPanel;
   const run = (fn: () => void) => {
@@ -193,13 +196,44 @@ export function TransformControls({
           ? copy.vectors[vector.kind]
           : copy.tools.artwork;
   const count = new Intl.NumberFormat(locale).format(selected.length);
-  const placementAction = hasSeamRegistration(state.project) && (
+  const canPlace = hasSeamRegistration(state.project);
+  const more: MobileMenuItem[] = [
+    ...(canPlace
+      ? [
+          {
+            id: "placement",
+            label: garmentLabels[locale].position,
+            icon: <StudioIcon name="hoodieMirrorX" />,
+            disabled: !editable,
+            onSelect: () => setPlacementOpen("position"),
+          },
+        ]
+      : []),
+    ...(["forward", "backward", "bringFront", "sendBack"] as const).map((cmd) => ({
+      id: cmd,
+      label: copy.editor[cmd],
+      icon: (
+        <StudioIcon name={cmd === "bringFront" ? "toFront" : cmd === "sendBack" ? "toBack" : cmd} />
+      ),
+      disabled: !controller.canStepOrder(
+        cmd === "forward" || cmd === "bringFront" ? "forward" : "backward",
+      ),
+      separatorBefore: canPlace && cmd === "forward",
+      onSelect: () =>
+        run(() =>
+          cmd === "forward" || cmd === "backward"
+            ? controller.stepOrder(cmd)
+            : controller.order(cmd === "bringFront" ? "front" : "back"),
+        ),
+    })),
+  ];
+  const placementAction = canPlace && (
     <button
       type="button"
       className="ds-element-action"
       aria-haspopup="dialog"
       disabled={!editable}
-      onClick={() => setPlacementOpen(true)}
+      onClick={() => setPlacementOpen("area")}
     >
       <StudioIcon name="garmentOutline" />
       {garmentLabels[locale].title}
@@ -214,9 +248,17 @@ export function TransformControls({
           ) : raster?.edited ? (
             <EditedThumbnail source={raster.source} draft={raster.draft} title={name} />
           ) : uploaded ? (
-            <Image unoptimized src={uploaded.thumbnail} width={50} height={50} alt="" />
+            <Image
+              draggable={false}
+              unoptimized
+              src={uploaded.thumbnail}
+              width={50}
+              height={50}
+              alt=""
+            />
           ) : artwork ? (
             <Image
+              draggable={false}
               src={artwork.thumbnail.src}
               width={artwork.thumbnail.width}
               height={artwork.thumbnail.height}
@@ -238,7 +280,7 @@ export function TransformControls({
               {uploaded.record.pixels.width} × {uploaded.record.pixels.height} px
             </small>
           )}
-          <p role="status">
+          <p role="status" className={editable && object ? "ds-accessible-help" : undefined}>
             {copy.editor.selected}
             {object && (
               <>
@@ -275,19 +317,6 @@ export function TransformControls({
           )}
         </>
       )}
-      {object && editor.state.project.garment.registration === vectorRegistration ? (
-        <GarmentPartControl
-          key={"part-" + object.id}
-          editor={editor}
-          object={object}
-          locale={locale}
-          copy={copy}
-        >
-          {placementAction}
-        </GarmentPartControl>
-      ) : (
-        placementAction
-      )}
       {object?.kind === "text" && (
         <TextInspector
           key={object.id}
@@ -305,6 +334,19 @@ export function TransformControls({
           copy={copy}
           locale={locale}
         />
+      )}
+      {object && editor.state.project.garment.registration === vectorRegistration ? (
+        <GarmentPartControl
+          key={"part-" + object.id}
+          editor={editor}
+          object={object}
+          locale={locale}
+          copy={copy}
+        >
+          {placementAction}
+        </GarmentPartControl>
+      ) : (
+        placementAction
       )}
       {!object && !editable && <p className="ds-subtle">{labels.mixedHint}</p>}
       {selected.length > 1 &&
@@ -345,6 +387,7 @@ export function TransformControls({
       </fieldset>
       {placementOpen && (
         <GarmentActions
+          startPosition={placementOpen === "position"}
           editor={editor}
           copy={copy}
           locale={locale}
@@ -397,27 +440,6 @@ export function TransformControls({
               />
             </div>
           </fieldset>
-          <fieldset className="ds-element-group">
-            <legend>
-              <StudioIcon name="flipX" />
-              {labels.mirror}
-            </legend>
-            <div className="ds-element-switches">
-              {(["x", "y"] as const).map((axis) => {
-                const key = axis === "x" ? "flipX" : "flipY";
-                return (
-                  <Action
-                    key={key}
-                    label={labels[key]}
-                    icon={key}
-                    disabled={!editable}
-                    pressed={object.transform[key]}
-                    onClick={() => run(() => controller.flip(axis))}
-                  />
-                );
-              })}
-            </div>
-          </fieldset>
         </>
       )}
       {object && (
@@ -437,66 +459,76 @@ export function TransformControls({
           </div>
         </fieldset>
       )}
-      <fieldset className="ds-element-group">
-        <legend>
-          <StudioIcon name="layers" />
-          {copy.layers.order}
-        </legend>
-        <div className="ds-element-actions">
-          <Action
-            label={copy.editor.bringFront}
-            icon="toFront"
-            disabled={!controller.canStepOrder("forward")}
-            onClick={() => run(() => controller.order("front"))}
-          />
-          <Action
-            label={copy.editor.sendBack}
-            icon="toBack"
-            disabled={!controller.canStepOrder("backward")}
-            onClick={() => run(() => controller.order("back"))}
-          />
-        </div>
-      </fieldset>
-      <fieldset className="ds-element-group">
-        <legend>
-          <StudioIcon name="duplicate" />
-          {labels.actions}
-        </legend>
-        <div className="ds-element-actions">
-          <Action
-            label={locked ? copy.editor.unlock : copy.editor.lock}
-            icon={locked ? "unlock" : "lock"}
-            disabled={!visible}
-            pressed={locked}
-            onClick={() => run(() => controller.lockSelection())}
-          />
-          <Action
-            label={copy.editor.duplicate}
-            icon="duplicate"
-            disabled={!editable}
-            onClick={() => run(() => controller.duplicate())}
-          />
-          <Action
-            label={copy.editor.delete}
-            icon="delete"
-            disabled={!editable}
-            danger
-            onClick={(event) => {
-              event.currentTarget
-                .closest(".ds-properties")
-                ?.querySelector<HTMLButtonElement>(".ds-property-tabs button")
-                ?.focus({ preventScroll: true });
-              run(() => controller.remove());
-            }}
-          />
-        </div>
-      </fieldset>
       <SeamWrapControl editor={editor} copy={copy} locale={locale} object={object} />
       {error && (
         <p role="alert" className="ds-subtle">
           {copy.editor.invalid}
         </p>
       )}
+      {actionDock &&
+        createPortal(
+          <div className="ds-element-actions" role="group" aria-label={labels.actions}>
+            <Action
+              iconOnly
+              label={copy.editor.duplicate}
+              icon="duplicate"
+              disabled={!editable}
+              onClick={() => run(() => controller.duplicate())}
+            />
+            {object &&
+              (["x", "y"] as const).map((axis) => {
+                const key = axis === "x" ? "flipX" : "flipY";
+                return (
+                  <Action
+                    key={key}
+                    iconOnly
+                    label={labels[key]}
+                    icon={key}
+                    disabled={!editable}
+                    pressed={object.transform[key]}
+                    onClick={() => run(() => controller.flip(axis))}
+                  />
+                );
+              })}
+            <Action
+              iconOnly
+              label={locked ? copy.editor.unlock : copy.editor.lock}
+              icon={locked ? "unlock" : "lock"}
+              disabled={!visible}
+              pressed={locked}
+              onClick={() => run(() => controller.lockSelection())}
+            />
+            <MobileMenu
+              id="ds-element-more"
+              label={labels.actions}
+              trigger={<StudioIcon name="more" />}
+              className="ds-element-action"
+              align="end"
+              items={more}
+            />
+            <Action
+              iconOnly
+              label={copy.editor.delete}
+              icon="delete"
+              danger
+              disabled={!editable}
+              onClick={(event) => {
+                const owner = event.currentTarget.closest<HTMLElement>(
+                  ".ds-panel-host,.ds-panel-dialog",
+                );
+                run(() => controller.remove());
+                requestAnimationFrame(() =>
+                  owner
+                    ?.querySelector<HTMLElement>(
+                      ".ds-layer-name,.ds-editor-side button[aria-pressed=true],[data-hoodie-color][aria-pressed=true]",
+                    )
+                    ?.focus({ preventScroll: true }),
+                );
+              }}
+            />
+          </div>,
+          actionDock,
+        )}
     </section>
   );
 }

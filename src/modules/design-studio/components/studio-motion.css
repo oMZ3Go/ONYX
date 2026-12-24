@@ -1,0 +1,425 @@
+/* The painted backdrop is independent of UI tint and customer paint. */
+.ds-page[data-theme] {
+  --ds-surface-blur: 6px;
+  --ds-depth: var(--ds-rim), 0 6px 18px var(--ds-shadow);
+  --ds-popup-blur: 6px;
+  --ds-panel-field: color-mix(in srgb, var(--ds-control) 72%, var(--ds-panel));
+  --ds-section: transparent;
+  --ds-section-heading: transparent;
+  --ds-pulse-period: 5.4s;
+  --ds-rail-fill: color-mix(in srgb, var(--ds-panel) 84%, transparent);
+  --ds-window-heading: color-mix(in srgb, var(--ds-chrome-surface) 72%, transparent);
+  --ds-window-well: color-mix(in srgb, var(--ds-panel) 96%, var(--ds-bg));
+  --ds-popup-fill: var(--ds-window);
+}
+.ds-page[data-performance="high"] {
+  --ds-overlay-scrim: rgb(2 12 20 / 54%);
+  --ds-overlay-enter: 400ms;
+  --ds-overlay-exit: 300ms;
+  --ds-surface-blur: 18px;
+  --ds-popup-blur: 16px;
+  --ds-menu-tint: 82%;
+  --ds-glass: color-mix(in srgb, var(--ds-panel) 69%, transparent);
+  --ds-rail-fill: color-mix(in srgb, var(--ds-panel) 74%, transparent);
+  --ds-window: color-mix(in srgb, var(--ds-panel) 86%, transparent);
+  --ds-window-well: var(--ds-window);
+  --ds-bar: color-mix(in srgb, var(--ds-bg) 82%, transparent);
+  --ds-depth: var(--ds-rim), 0 10px 26px rgb(0 9 16 / 21%);
+}
+.ds-page[data-performance="low"] {
+  --ds-surface-blur: 0px;
+  --ds-popup-blur: 0px;
+  --ds-depth: none;
+  --ds-glass: var(--ds-panel);
+  --ds-rail-fill: var(--ds-panel);
+  --ds-bar: var(--ds-panel);
+  --ds-window: var(--ds-panel);
+  --ds-select: 0ms;
+  --ds-layout-time: 0ms;
+}
+.ds-page[data-performance="high"][data-theme="light"] {
+  --ds-glass: rgb(250 252 253 / 79%);
+  --ds-overlay-scrim: rgb(24 43 53 / 32%);
+}
+.ds-page[data-theme="light"] {
+  --ds-surface-edge: rgb(26 54 81 / 24%);
+  --ds-shadow: rgb(14 32 43 / 10%);
+  --ds-panel-field: white;
+}
+.ds-page .ds-environment {
+  transition: none;
+}
+.ds-environment[data-incoming] {
+  opacity: 0;
+}
+.ds-page[data-palette-change],
+.ds-page[data-palette-change]
+  :where(
+    .ds-workflow,
+    .ds-header,
+    button,
+    a,
+    input,
+    select,
+    textarea,
+    .ds-panel-host,
+    .ds-workspace-actions,
+    .ds-command-bank,
+    .ds-canvas,
+    .ds-review
+  ) {
+  transition-duration: 0s !important;
+}
+.ds-page[data-theme] .ds-header {
+  background: transparent;
+  border: 0;
+}
+.ds-page[data-theme] .ds-header::before {
+  display: block;
+  inset: 0 0 -25px;
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--ds-bg) 90%, transparent),
+    color-mix(in srgb, var(--ds-bg) 68%, transparent) 54%,
+    transparent
+  );
+}
+.ds-page[data-theme="light"] .ds-header::before {
+  background: linear-gradient(to bottom, #ffffffed, #ffffffb3 55%, transparent);
+}
+.ds-page .ds-header-workspace {
+  position: relative;
+  gap: 14px;
+}
+.ds-page .ds-arrange-trigger {
+  position: relative;
+}
+.ds-page .ds-arrange-trigger::before {
+  position: absolute;
+  content: "";
+  inset-inline-start: -7px;
+  height: 18px;
+  width: 1px;
+  background: var(--ds-surface-edge);
+}
+.ds-page[data-focus] .ds-canvas :is(.ds-command-bank, .ds-workspace-actions, .ds-context-toolbar),
+.ds-page .ds-mobile-sheet,
+.ds-page .ds-project-notice {
+  background: var(--ds-rail-fill);
+  border-color: var(--ds-surface-edge);
+  box-shadow: var(--ds-depth);
+}
+.ds-page .ds-project-notice {
+  background: var(--ds-window);
+}
+.ds-page .ds-mobile-sheet {
+  background: var(--ds-glass);
+}
+.ds-page .ds-panel-heading {
+  background: linear-gradient(
+    125deg,
+    color-mix(in srgb, var(--ds-surface-edge) 21%, transparent),
+    transparent
+  );
+  border-start-start-radius: inherit;
+  border-start-end-radius: inherit;
+}
+.ds-page .ds-panel-host[data-collapsed="true"] .ds-panel-heading {
+  border-radius: inherit;
+}
+.ds-page .ds-workflow {
+  background: var(--ds-bar);
+  border-block-start: 1px solid var(--ds-card-edge);
+}
+@supports (backdrop-filter: blur(2px)) {
+  @media (forced-colors: none) {
+    .ds-page[data-performance]:not([data-performance="low"])
+      :is(
+        .ds-mobile-sheet,
+        .ds-workflow,
+        .ds-project-notice,
+        dialog.ds-overlay,
+        .ds-project-dialog
+      ),
+    .ds-page[data-focus]:not([data-performance="low"])
+      .ds-canvas
+      :is(.ds-command-bank, .ds-workspace-actions, .ds-context-toolbar) {
+      backdrop-filter: blur(var(--ds-surface-blur));
+    }
+  }
+}
+/* Firefox and WebKit can support blur without knowing this media feature. */
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  .ds-page[data-theme]
+    :is(
+      .ds-panel-host,
+      .ds-mobile-sheet,
+      .ds-workflow,
+      .ds-project-notice,
+      dialog.ds-overlay,
+      .ds-project-dialog,
+      .ds-command-bank,
+      .ds-workspace-actions,
+      .ds-context-toolbar
+    ) {
+    backdrop-filter: none !important;
+  }
+  .ds-page[data-theme] {
+    --ds-glass: var(--ds-panel);
+    --ds-rail-fill: var(--ds-panel);
+    --ds-window: var(--ds-panel);
+    --ds-bar: var(--ds-panel);
+  }
+}
+.ds-page
+  .ds-panel-body
+  :is(
+    .ds-element-summary,
+    .ds-tool-content,
+    .ds-project-current,
+    .ds-placement,
+    .ds-type-details,
+    .ds-element-group,
+    .ds-transform-controls,
+    .ds-sticker-settings,
+    .ds-shape-options
+  ) {
+  background: transparent;
+  box-shadow: none;
+  border-inline: 0;
+  border-radius: 0;
+}
+.ds-page .ds-panel-body .ds-element-summary {
+  padding-inline: 0;
+}
+.ds-page .ds-panel-body :is(.ds-type-details, .ds-element-group) {
+  border-top: 1px solid var(--ds-card-edge);
+  border-bottom: 0;
+  padding-inline: 0;
+}
+.ds-page .ds-panel-body :is(.ds-type-details, .ds-font-browser) > summary:hover {
+  background: var(--ds-selection-fill);
+}
+.ds-page .ds-panel-body .ds-element-group legend {
+  color: var(--ds-muted);
+}
+.ds-page .ds-steps li[aria-current],
+.ds-page .ds-review-progress li[aria-current] {
+  font-weight: 650;
+}
+.ds-page .ds-steps li[aria-current] span:first-child,
+.ds-page .ds-review-progress li[aria-current] > span {
+  position: relative;
+}
+.ds-page .ds-workflow .ds-steps li[aria-disabled] {
+  color: color-mix(in srgb, var(--ds-muted) 82%, var(--ds-panel));
+}
+.ds-page .ds-workflow .ds-steps li + li::before {
+  height: 1px;
+  background: linear-gradient(90deg, var(--ds-surface-edge), var(--ds-line));
+}
+@media (min-width: 1200px) {
+  .ds-page[data-focus="false"] .ds-workflow .ds-steps li + li::before {
+    width: clamp(22px, 2.1vw, 46px);
+    margin-inline: 3px 7px;
+  }
+}
+@keyframes ds-invite {
+  0%,
+  25% {
+    transform: translateX(0);
+    opacity: 0;
+  }
+  33%,
+  42% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    transform: translateX(212%);
+    opacity: 0;
+  }
+}
+@keyframes ds-stage-pulse {
+  0%,
+  8% {
+    opacity: 0;
+    transform: scale(1);
+  }
+  14% {
+    opacity: 0.74;
+    transform: scale(1);
+  }
+  38%,
+  100% {
+    opacity: 0;
+    transform: scale(1.55);
+  }
+}
+@keyframes ds-side-in {
+  from {
+    opacity: 0.6;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ds-page:not([data-performance="low"])
+    :is(.ds-steps, .ds-review-progress)
+    li[aria-current]
+    > span:first-child::after {
+    position: absolute;
+    content: "";
+    pointer-events: none;
+    inset: -1px;
+    border-radius: 50%;
+    border: 1px solid var(--ds-selected);
+    animation: ds-stage-pulse var(--ds-pulse-period) ease-out infinite;
+  }
+  .ds-page .ds-continue {
+    position: relative;
+    overflow: hidden;
+  }
+  .ds-page:not([data-performance="low"]) .ds-continue:enabled::after {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    left: 0;
+    width: 32%;
+    pointer-events: none;
+    background: linear-gradient(105deg, transparent, rgb(255 255 255 / 34%), transparent);
+    animation: ds-invite var(--ds-pulse-period) ease-in-out infinite;
+  }
+  .ds-page:not([data-performance="low"])
+    .ds-continue:enabled:is(:hover, :active, :focus-visible)::after {
+    visibility: hidden;
+  }
+  .ds-page[data-inactive] .ds-continue:enabled::after,
+  .ds-page[data-inactive]
+    :is(.ds-steps, .ds-review-progress)
+    li[aria-current]
+    > span:first-child::after {
+    animation-play-state: paused;
+  }
+  .ds-page:not([data-performance="low"])
+    :is(
+      .ds-header-workspace,
+      .ds-header-utilities,
+      .ds-workflow-actions,
+      .ds-review-progress,
+      .ds-review-actions,
+      .ds-project-dialog-actions,
+      .ds-overlay-actions,
+      .ds-panel-heading,
+      .ds-command-bank,
+      .ds-context-toolbar,
+      .ds-workspace-actions,
+      .ds-element-actions,
+      .ds-mobile-menu
+    )
+    :is(button, a) {
+    transition-property: background-color, border-color, color, box-shadow;
+    transition-timing-function: var(--ds-ease);
+    transition-duration: var(--ds-micro);
+  }
+  .ds-page:not([data-performance="low"])
+    :is(
+      .ds-continue,
+      .ds-overlay-primary,
+      .ds-save,
+      .ds-home-link,
+      .ds-arrange-trigger,
+      .ds-review-progress button,
+      .ds-panel-back,
+      .ds-command-bank button,
+      .ds-workspace-actions button,
+      .ds-element-actions button
+    )
+    > svg {
+    transition:
+      translate var(--ds-micro) var(--ds-ease),
+      scale var(--ds-press) var(--ds-ease);
+  }
+  .ds-page
+    :is(
+      .ds-command-bank,
+      .ds-workspace-actions,
+      .ds-element-actions,
+      .ds-header-workspace,
+      .ds-review-progress,
+      .ds-workflow-actions,
+      .ds-panel-heading
+    )
+    :is(button:enabled, a):active
+    > svg {
+    scale: 0.92;
+  }
+  .ds-page:not([data-performance="low"]) .ds-garments[data-view] .ds-garment {
+    animation: ds-side-in var(--ds-select) var(--ds-ease);
+  }
+  .ds-page[data-performance="high"] {
+    --ds-select: 210ms;
+  }
+  @media (hover: hover) {
+    .ds-page :is(.ds-header-workspace, .ds-review-progress) :is(button:enabled, a):hover > svg {
+      translate: 0 -1px;
+    }
+    .ds-page :is(.ds-continue, .ds-overlay-primary):hover:enabled > .directional {
+      translate: 2px 0;
+    }
+    .ds-page:dir(rtl) :is(.ds-continue, .ds-overlay-primary):hover:enabled > .directional {
+      translate: -2px 0;
+    }
+    .ds-page :is(.ds-continue, .ds-overlay-primary):hover:enabled {
+      box-shadow:
+        var(--ds-rim),
+        0 0 0 2px var(--ds-light);
+    }
+    .ds-page .ds-element-actions :is([data-action="delete"], .ds-delete):hover:enabled {
+      background: color-mix(in srgb, var(--ds-danger) 17%, transparent);
+    }
+  }
+}
+
+.ds-page .ds-layout .ds-center {
+  padding-block-start: var(--ds-notice-space, 0px);
+}
+.ds-page .ds-project-notice {
+  padding: 4px 6px 4px 10px;
+  max-width: min(485px, 100%);
+  overflow: clip;
+  border-radius: var(--ds-surface-radius);
+}
+.ds-page .ds-project-notice[data-tone="success"] > svg {
+  color: var(--ds-success);
+}
+.ds-page .ds-project-notice[data-tone="warning"] > svg {
+  color: var(--ds-warning);
+}
+.ds-notice-timer {
+  position: absolute;
+  bottom: 0;
+  inset-inline: 0;
+  height: 2px;
+  background: var(--ds-accent);
+  transform-origin: left;
+  animation: ds-notice-time linear both;
+  pointer-events: none;
+}
+.ds-notice-timer:dir(rtl) {
+  transform-origin: right;
+}
+@keyframes ds-notice-time {
+  to {
+    transform: scaleX(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ds-notice-timer {
+    display: none;
+  }
+}
+.ds-page[data-performance="low"] .ds-project-notice {
+  animation: none;
+}

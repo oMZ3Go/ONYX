@@ -1,4 +1,5 @@
-import { selectMobileTab } from "./studio-controls";
+import { showLayers, openTool } from "./studio-panels";
+import { setStudioView, selectMobileTab } from "./studio-controls";
 import { expect, test } from "./browser-test";
 import ar from "../messages/ar.json";
 import en from "../messages/en.json";
@@ -16,15 +17,14 @@ for (const mobile of [false, true]) {
           await page.setViewportSize({ width: 1180, height: 740 });
           await page.emulateMedia({ reducedMotion: "reduce" });
           await page.goto("/" + locale + "/design-studio");
-          await page
-            .locator(".ds-view-control")
-            .getByRole("button", { name: copy.workspace.both, exact: true })
-            .click();
+          await setStudioView(page, "both");
+          await openTool(page, "artwork");
           for (let i = 0; i < 7; i++) await page.locator(".ds-library-add:visible").first().click();
           if (mobile) {
             await page.setViewportSize({ width: 375, height: 812 });
             await selectMobileTab(page, "layers");
           }
+          if (!mobile) await showLayers(page);
           const panel = page.locator(".ds-layers:visible");
           const rows = panel
             .getByRole("list", { name: copy.layers.topFirst })
@@ -35,12 +35,11 @@ for (const mobile of [false, true]) {
           await expect(rows.nth(1)).toBeInViewport({ ratio: 0.99 });
           if (mobile) {
             const order = panel.getByRole("button", { name: copy.layers.order, exact: true });
-            await order.tap();
+            await expect(order).toHaveCount(0);
             await expect(
               panel.getByRole("button", { name: copy.layers.down, exact: true }),
             ).toBeEnabled();
-            await order.tap();
-            await expect(order).toHaveAttribute("aria-expanded", "false");
+            await expect(panel.locator(".ds-layer-edit")).toBeInViewport({ ratio: 0.99 });
             for (const view of [
               { width: 390, height: 844 },
               { width: 768, height: 1024 },

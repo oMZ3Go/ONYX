@@ -1,3 +1,4 @@
+import { editSelection, openTool, showLayers } from "./studio-panels";
 import { mkdir } from "node:fs/promises";
 import sharp from "sharp";
 import en from "../messages/en.json";
@@ -22,11 +23,12 @@ test("numbered sleeve and torso pixels follow both hoodie mirror axes through Un
   const c = en.designStudio;
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/en/design-studio");
-  await page.locator("#ds-tool-upload").click();
+  await openTool(page, "upload");
   await page
     .locator(".ds-upload-library input")
     .setInputFiles("e2e/fixtures/wrap-registration.png");
   await page.locator(".ds-image-preview:modal .ds-preview-add").click();
+  await editSelection(page);
   await page.getByRole("button", { name: c.elementPanel.proportional, exact: true }).click();
   const width = 158,
     height = 98,
@@ -124,12 +126,15 @@ test("oriented off-fabric layers respect stacking, locks, visibility and camera 
   const back = surface(page, "back"),
     rows = page.locator(".ds-layer-list>li");
   for (let n = 0; n < 2; n++) {
+    await openTool(page, "artwork");
     await page.locator(".ds-library-add").nth(n).click();
+    await editSelection(page);
     await number(page, c.editor.width, 185);
     await number(page, c.editor.centerX, 430);
     await number(page, c.editor.centerY, 150);
     await number(page, c.editor.rotationDeg, 32);
   }
+  await showLayers(page);
   const [top, bottom] = await rows.evaluateAll((nodes) =>
     nodes.map((n) => (n as HTMLElement).dataset.layerId!),
   );
@@ -201,7 +206,9 @@ test("oriented off-fabric layers respect stacking, locks, visibility and camera 
   expect(canonical.rotationDeg).toBe(32);
   // A front hood aperture is inside the exterior silhouette. Both view must use that side's hole.
   await setStudioView(page, "front");
+  await openTool(page, "artwork");
   await page.locator(".ds-library-add").first().click();
+  await editSelection(page);
   await number(page, c.editor.width, 42);
   await number(page, c.editor.centerX, 887);
   await number(page, c.editor.centerY, 106);
@@ -228,13 +235,16 @@ test("a wide clipped strip leaves empty space available for camera gestures in f
   const c = en.designStudio;
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/en/design-studio");
+  await openTool(page, "artwork");
   await page.locator(".ds-library-add").first().click();
+  await editSelection(page);
   await expect(page.locator(".ds-project-notice")).toHaveCount(0);
   await page.getByRole("button", { name: c.elementPanel.proportional, exact: true }).click();
   await number(page, c.editor.width, 2800);
   await number(page, c.editor.height, 45);
   await number(page, c.editor.centerX, 887);
   await number(page, c.editor.centerY, 80);
+  await showLayers(page);
   const layer = page.locator(".ds-editor-layer input");
   await layer.uncheck();
   const canvas = surface(page, "back");
@@ -251,7 +261,9 @@ test("a wide clipped strip leaves empty space available for camera gestures in f
   });
   expect(acrossHood).toEqual([false, true]);
   await layer.check();
+  await page.locator(".ds-layer-edit").click();
   await number(page, c.editor.centerY, -45);
+  await showLayers(page);
   await layer.uncheck();
   await page.locator("#ds-fullscreen").click();
   const fallback = canvas.locator(".ds-object-hit");
@@ -288,7 +300,9 @@ test("sleeve artwork reflects its painted pixels and copies across registered ga
   await mkdir(directory, { recursive: true });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/en/design-studio");
+  await openTool(page, "artwork");
   await page.locator(".ds-library-add").first().click();
+  await editSelection(page);
   await number(page, c.editor.width, 195);
   await number(page, c.editor.rotationDeg, 23);
   await number(page, c.editor.centerX, 320);
@@ -367,15 +381,17 @@ for (const mobile of [false, true])
       await page.emulateMedia({ reducedMotion: "reduce" });
       await page.goto("/" + locale + "/design-studio");
       if (mobile) await selectMobileTab(page, "artwork");
+      await openTool(page, "artwork");
       await page.locator(".ds-library-add").first().click();
       if (mobile) await selectMobileTab(page, "properties");
+      else await editSelection(page);
       await number(page, c.editor.width, 110);
       await number(page, c.editor.centerX, 600);
       await number(page, c.editor.centerY, 200);
       // Move into open space just outside the cloth, then deselect and reselect in Layers.
       await number(page, c.editor.centerX, 480);
       await number(page, c.editor.centerY, 130);
-      if (mobile) await selectMobileTab(page, "layers");
+      await showLayers(page);
       const checkbox = page.locator(".ds-editor-layer input");
       await checkbox.uncheck();
       await expect(page.locator(".ds-selection-recovery")).toHaveCount(0);
@@ -443,6 +459,7 @@ for (const mobile of [false, true])
       expect(Math.abs(moved.centerX - 887)).toBeLessThan(12);
       expect(Math.abs(moved.centerY - 442)).toBeLessThan(12);
       if (mobile) await selectMobileTab(page, "properties");
+      if (!mobile) await page.locator(".ds-layer-edit").click();
       await number(page, c.editor.centerX, -4000);
       if (mobile) {
         await page.getByRole("button", { name: c.closePanel, exact: true }).click();

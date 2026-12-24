@@ -34,6 +34,7 @@
   --onyx-ease: cubic-bezier(0.22, 1, 0.36, 1);
   --onyx-duration: 280ms;
   --motion-fast: 200ms;
+  --motion-press: 90ms;
   --motion-hover: 320ms;
   --motion-reveal: 720ms;
   --motion-stagger: 100ms;

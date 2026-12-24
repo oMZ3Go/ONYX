@@ -1,3 +1,4 @@
+import { openTool } from "./studio-panels";
 import sharp from "sharp";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./browser-test";
@@ -47,17 +48,22 @@ for (const locale of ["en", "ar"] as const) {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto(`/${locale}/design-studio`);
     await setStudioTheme(page, locale === "ar" ? "dark" : "light");
+    await openTool(page, "artwork");
     await page.locator(".ds-library-add").first().click();
+    await page.locator("[data-panel=library] .ds-panel-back").click();
     const before = await editorState(page);
     expect(before.undo).toBe("1");
     const library = page.locator(".ds-library");
     for (const section of sections) {
       const trigger = library.locator(`#ds-tool-${section}`);
-      if ((await trigger.getAttribute("aria-expanded")) === "false") await trigger.press("Enter");
-      await expect(trigger).toHaveAttribute("aria-expanded", "true");
-      await trigger.press("Space");
+
+      await trigger.press("Enter");
+      await expect(library.locator("#ds-tool-content-" + section)).toBeVisible();
+      const back = page.locator("[data-panel=library] .ds-panel-back");
+      await expect(back).toBeFocused();
+      await back.press("Space");
       await expect(trigger).toBeFocused();
-      await expect(library.locator(".ds-tool-trigger[aria-expanded=true]")).toHaveCount(0);
+      await expect(library.locator(".ds-tool-trigger:visible")).toHaveCount(6);
       await expect(library.locator(".ds-tool-content[inert][aria-hidden=true]")).toHaveCount(5);
     }
     expect(await editorState(page)).toEqual(before);
@@ -66,11 +72,32 @@ for (const locale of ["en", "ar"] as const) {
     const metrics = [];
     for (const key of ["Home", "End"] as const) {
       await resizer.press(key);
-      const rows = key === "Home" ? 3 : 1;
+      // A narrow column offers one keyboard menu. The wide row keeps the same labels and icons.
+      const trigger = library.locator("#ds-category-picker");
+      if (key === "Home") {
+        await expect(trigger).toBeVisible();
+        await expect(trigger.locator("svg")).toHaveCount(2);
+        await trigger.press("ArrowDown");
+        const choices = library.locator("#ds-category-picker-menu [role=menuitemradio]");
+        await expect(choices).toHaveCount(3);
+        await expect(choices.first()).toBeFocused();
+        await choices.first().press("End");
+        await expect(choices.last()).toBeFocused();
+        await choices.last().press("Enter");
+        await expect(trigger).toBeFocused();
+        await expect(trigger).toHaveText(locale === "ar" ? "خطوط" : "Typography");
+        await trigger.press("Enter");
+        await expect(choices.last()).toHaveAttribute("aria-checked", "true");
+        await choices.first().press("Enter");
+        await expect(trigger).toHaveText(locale === "ar" ? "رسومات ONYX" : "ONYX artwork");
+        continue;
+      }
+      await expect(library.locator(".ds-category-tabs")).toBeVisible();
       await expect
         .poll(async () => new Set((await optionGeometry(page)).map((item) => item.y)).size)
-        .toBe(rows);
+        .toBe(1);
       const options = await optionGeometry(page);
+      expect(options).toHaveLength(3);
       expect(options.every((o) => o.icon > 0 && o.complete)).toBe(true);
       metrics.push({ column: await resizer.getAttribute("aria-valuenow"), options });
     }
@@ -92,6 +119,8 @@ for (const locale of ["en", "ar"] as const) {
     page,
   }, info) => {
     await page.setViewportSize({ width: 1440, height: 900 });
+    // Inspect the full motion track independently of Auto adapting under test load.
+    await page.addInitScript(() => localStorage.setItem("onyx-studio-performance-v1", "high"));
     await page.goto(`/${locale}/design-studio`);
     await setStudioTheme(page, locale === "ar" ? "light" : "dark");
     const trigger = page.getByRole("button", {
@@ -134,7 +163,7 @@ for (const locale of ["en", "ar"] as const) {
     expect(motion.fullWindow).toBe(true);
     expect(motion.mask).toContain("image/svg+xml");
     expect(motion.duration).toBeGreaterThan(0);
-    expect(motion.duration).toBeLessThanOrEqual(300);
+    expect([165, 300, 400]).toContain(motion.duration);
     expect(motion.positions[0]!).toBeGreaterThan(motion.positions[1]!);
     expect(motion.positions[1]!).toBeGreaterThan(motion.positions[2]!);
     expect(motion.positions[1]!).toBeGreaterThan(0);

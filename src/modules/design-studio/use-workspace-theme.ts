@@ -20,9 +20,9 @@ function snapshot() {
       .split("; ")
       .find((item) => item.startsWith(`${workspaceThemeKey}=`))
       ?.split("=")[1];
-    return value ? parseWorkspaceTheme(value) : (memory ?? "dark");
+    return value ? parseWorkspaceTheme(value) : (memory ?? "main");
   } catch {
-    return memory ?? "dark";
+    return memory ?? "main";
   }
 }
 export function useWorkspaceTheme(
@@ -34,15 +34,18 @@ export function useWorkspaceTheme(
   useLayoutEffect(() => {
     if (previous.current === theme) return;
     previous.current = theme;
-    // Interpolating opposite foreground and background palettes crosses equal
-    // luminance. Apply both before paint while preserving unrelated motion.
-    for (const animation of root.current?.getAnimations({ subtree: true }) ?? []) {
-      if (!(animation instanceof CSSTransition)) continue;
-      const target = animation.effect instanceof KeyframeEffect ? animation.effect.target : null;
-      if (animation.transitionProperty.endsWith("color") || target?.matches(".ds-environment")) {
-        animation.finish();
-      }
-    }
+    // Change foreground and surface together. Enumerating every transition in
+    // the tree here used to force a style flush on the critical input path.
+    const page = root.current;
+    if (!page) return;
+    page.setAttribute("data-palette-change", "");
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => page.removeAttribute("data-palette-change"));
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      page.removeAttribute("data-palette-change");
+    };
   }, [root, theme]);
   const setTheme = (next: WorkspaceTheme) => {
     memory = next;

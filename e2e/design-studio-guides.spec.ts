@@ -1,6 +1,15 @@
+import { editSelection, openTool, showLayers } from "./studio-panels";
 import { mkdir, writeFile } from "node:fs/promises";
 import { expect, test, type Locator, type Page } from "./browser-test";
-import { selectMobileTab, setStudioTheme, showEditingTools } from "./studio-controls";
+import {
+  openStudioSettings,
+  confirmStudioSettings,
+  setStudioView,
+  toggleStudioSetting,
+  selectMobileTab,
+  setStudioTheme,
+  showEditingTools,
+} from "./studio-controls";
 import en from "../messages/en.json";
 import ar from "../messages/ar.json";
 import type { Transform } from "../src/modules/design-studio/editor/document";
@@ -29,8 +38,10 @@ for (const locale of ["en", "ar"] as const) {
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await page.goto(`/${locale}/design-studio`);
     await setStudioTheme(page, locale === "en" ? "dark" : "light");
+    await openTool(page, "artwork");
     await page.locator(".ds-library-add").first().click();
     await page.locator(".ds-library-add").nth(1).click();
+    await editSelection(page);
     const xInput = page.getByRole("spinbutton", {
       name: { en, ar }[locale].designStudio.editor.centerX,
       exact: true,
@@ -95,6 +106,7 @@ for (const locale of ["en", "ar"] as const) {
     await expect(surface).toHaveAttribute("data-selected", last);
     await expect(frame).toHaveCount(1);
     await expect(toolbar).toHaveCount(1);
+    await showLayers(page);
     await page.locator(`.ds-editor-layer[data-layer-id="${last}"] input`).uncheck();
     await expect(handle).toHaveCount(0);
     await expect(toolbar).toHaveCount(0);
@@ -105,9 +117,13 @@ test("magnetic movement of a wrapped source updates the same linked artwork on t
   page,
 }) => {
   const copy = en.designStudio;
+  // Keep the wrapped torso large enough to hit its visible artwork directly, outside recovery grips.
+  await page.setViewportSize({ width: 1920, height: 1080 });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/en/design-studio");
+  await openTool(page, "artwork");
   await page.locator(".ds-library-add").first().click();
+  await editSelection(page);
   const number = async (label: string, value: number) => {
     const input = page.getByRole("spinbutton", { name: label, exact: true });
     await input.fill(String(value));
@@ -115,12 +131,8 @@ test("magnetic movement of a wrapped source updates the same linked artwork on t
   };
   await number(copy.editor.width, 300);
   await number(copy.editor.centerX, 588);
-  await page
-    .locator(".ds-view-control")
-    .getByRole("button", { name: copy.workspace.both, exact: true })
-    .click();
-  await page.locator(".ds-grid-toggle").click();
-  await page.locator(".ds-snap-toggle").click();
+  await setStudioView(page, "both");
+  await toggleStudioSetting(page, "grid", "snap");
   const source = page.locator('.ds-garments [data-editor-side="back"]'),
     target = page.locator('.ds-garments [data-editor-side="front"]');
   const rect = (await source.boundingBox())!,
@@ -270,8 +282,9 @@ test("unmasked pan keeps the painted pixels registered and flushes pointerup wit
 }, info) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/en/design-studio");
+  await openTool(page, "artwork");
   await page.locator(".ds-library-add").first().click();
-  await page.locator(".ds-clip-toggle").click();
+  await toggleStudioSetting(page, "clip");
   await page.locator(".ds-hand").click();
   await frames(page);
   const track = await page.evaluateHandle(() => {
@@ -371,29 +384,27 @@ for (const locale of ["en", "ar"] as const) {
     await page.goto(`/${locale}/design-studio`);
     await setStudioTheme(page, locale === "ar" ? "light" : "dark");
     const view = viewport(page),
-      grid = page.locator(".ds-grid-toggle"),
-      magnet = page.getByRole("button", { name: copy.workspace.snap, exact: true });
-    await expect(magnet).toHaveCount(0);
+      grid = page.locator("#ds-arrange-dialog [data-setting=grid]"),
+      magnet = page.locator("#ds-arrange-dialog [data-setting=snap]");
+    await openStudioSettings(page);
+    await expect(magnet).toBeDisabled();
     await grid.click();
     await expect(magnet).toHaveAttribute("aria-pressed", "false");
     await magnet.click();
     await grid.click();
-    await expect(magnet).toHaveCount(0);
+    await expect(magnet).toBeDisabled();
     await grid.click();
     await expect(magnet).toHaveAttribute("aria-pressed", "true");
+    await confirmStudioSettings(page);
     await page.reload();
+    await openStudioSettings(page);
     await expect(magnet).toHaveAttribute("aria-pressed", "true");
     await expect(page.locator(".ds-page")).toHaveAttribute("data-undo-count", "0");
+    await confirmStudioSettings(page);
     const side = locale === "en" ? "front" : "back";
-    await page
-      .locator(".ds-view-control")
-      .getByRole("button", { name: copy.workspace[side], exact: true })
-      .click();
-    if (locale === "ar")
-      await page
-        .locator(".ds-view-control")
-        .getByRole("button", { name: copy.workspace.both, exact: true })
-        .click();
+    await setStudioView(page, side);
+    if (locale === "ar") await setStudioView(page, "both");
+    await openTool(page, "artwork");
     await page.locator(".ds-library-add").first().click();
     await page.getByRole("button", { name: copy.workspace.zoomIn, exact: true }).click();
     const surface = page.locator(`.ds-garments [data-editor-side="${side}"]`),
@@ -448,11 +459,11 @@ for (const locale of ["en", "ar"] as const) {
     await page.keyboard.up("Alt");
     expect(residual((await center(hit)).x, v.x, spacing)).toBeGreaterThan(1.5);
     await undo.click();
-    await magnet.click();
+    await toggleStudioSetting(page, "snap");
     await drag();
     await page.mouse.up();
     expect(residual((await center(hit)).x, v.x, spacing)).toBeGreaterThan(1.5);
-    await magnet.click();
+    await toggleStudioSetting(page, "snap");
     const art = await t(hit),
       revision = await page.locator(".ds-page").getAttribute("data-document-revision");
     await page.locator(".ds-hand").click();
@@ -463,7 +474,7 @@ for (const locale of ["en", "ar"] as const) {
     expect(Number(await view.getAttribute("data-pan-x"))).toBeCloseTo(spacing + 3, 0);
     await page.mouse.up();
     await expect(view).toHaveAttribute("data-pan-x", String(spacing));
-    await grid.click();
+    await toggleStudioSetting(page, "grid");
     await page.mouse.move(v.x, v.y);
     await page.mouse.down();
     await page.mouse.move(v.x + 3, v.y + 3);
@@ -472,7 +483,7 @@ for (const locale of ["en", "ar"] as const) {
     await page.locator(".ds-hand").click();
     expect(await t(hit)).toEqual(art);
     await expect(page.locator(".ds-page")).toHaveAttribute("data-document-revision", revision!);
-    await grid.click();
+    await toggleStudioSetting(page, "grid");
     await mkdir(output, { recursive: true });
     await page.screenshot({ path: `${output}/${locale}-grid.png` });
     await info.attach("grid", { path: `${output}/${locale}-grid.png`, contentType: "image/png" });

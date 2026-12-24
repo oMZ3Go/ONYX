@@ -31,8 +31,8 @@ export const fixtureStudioCatalog: StudioCatalog = {
   ],
   categories: [
     { id: "collection", name: { en: "ONYX artwork", ar: "رسومات ONYX" } },
-    { id: "abstract", name: { en: "Abstract", ar: "مجردة" } },
-    { id: "typography", name: { en: "Typography", ar: "خطوط" } },
+    { id: "abstract", icon: "shapes", name: { en: "Abstract", ar: "مجردة" } },
+    { id: "typography", icon: "text", name: { en: "Typography", ar: "خطوط" } },
   ],
   artworks: [
     {

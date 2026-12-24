@@ -10,6 +10,7 @@ export const textLimits = {
   lineHeight: { min: 0.7, max: 3 },
   letterSpacing: { min: -4, max: 24 },
   layoutWidth: { min: 24, max: 4096 },
+  scale: { min: 10, max: 500 },
   strokeWidth: { min: 0, max: 24 },
   shadowBlur: { min: 0, max: 48 },
   shadowOffset: { min: -96, max: 96 },
@@ -26,7 +27,7 @@ export type TextSettings = Pick<
   | "align"
   | "direction"
 > &
-  TextTypography;
+  Required<TextTypography>;
 export function defaultTextSettings(locale: "en" | "ar"): TextSettings {
   return {
     text: "",
@@ -39,6 +40,8 @@ export function defaultTextSettings(locale: "en" | "ar"): TextSettings {
     align: "center",
     direction: "auto",
     layoutWidth: 540,
+    scaleX: 100,
+    scaleY: 100,
     letterSpacing: 0,
     underline: false,
     strike: false,
@@ -57,6 +60,8 @@ export function textSettings(o: TextObject): TextSettings {
     lineHeight: o.lineHeight,
     align: o.align,
     direction: o.direction,
+    scaleX: 100,
+    scaleY: 100,
     ...(o.typography ?? {
       layoutWidth: o.transform.width,
       letterSpacing: 0,
@@ -95,6 +100,8 @@ export function checkedText(s: TextSettings): TextSettings {
     !inRange(s.fontSize, textLimits.fontSize) ||
     !inRange(s.lineHeight, textLimits.lineHeight) ||
     !inRange(s.layoutWidth, textLimits.layoutWidth) ||
+    !inRange(s.scaleX, textLimits.scale) ||
+    !inRange(s.scaleY, textLimits.scale) ||
     !inRange(s.letterSpacing, textLimits.letterSpacing) ||
     !font.weights.includes(s.weight) ||
     !(s.style === "normal" || (s.style === "italic" && font.italic)) ||
@@ -123,11 +130,21 @@ export function checkedText(s: TextSettings): TextSettings {
   };
 }
 export function textFields(settings: TextSettings) {
-  const { layoutWidth, letterSpacing, underline, strike, stroke, shadow, ...base } = settings;
+  const { layoutWidth, scaleX, scaleY, letterSpacing, underline, strike, stroke, shadow, ...base } =
+    settings;
   return {
     ...base,
     name: textName(base.text),
     language: /\p{Script=Arabic}/u.test(base.text) ? "ar" : "en",
-    typography: { layoutWidth, letterSpacing, underline, strike, stroke, shadow },
+    typography: {
+      layoutWidth,
+      ...(scaleX !== 100 && { scaleX }),
+      ...(scaleY !== 100 && { scaleY }),
+      letterSpacing,
+      underline,
+      strike,
+      stroke,
+      shadow,
+    },
   };
 }

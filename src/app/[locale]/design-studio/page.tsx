@@ -1,7 +1,12 @@
 import type { Metadata, Viewport } from "next";
 import { cookies } from "next/headers";
 import { ViewTransition } from "react";
-import { parseWorkspaceTheme, workspaceThemeKey } from "@/modules/design-studio/preferences";
+import {
+  parseWorkspaceTheme,
+  workspaceThemeKey,
+  parseWorkspaceView,
+  workspaceViewKey,
+} from "@/modules/design-studio/preferences";
 import { notFound } from "next/navigation";
 import { setRequestLocale } from "next-intl/server";
 import { isLocale } from "@/i18n/config";
@@ -19,6 +24,8 @@ import "@/modules/design-studio/components/workspace-chrome.css";
 import "@/modules/design-studio/components/studio-overlays.css";
 import "@/modules/design-studio/components/shared-surfaces.css";
 import "@/modules/design-studio/components/mobile-workspace.css";
+import "@/modules/design-studio/components/studio-system.css";
+import "@/modules/design-studio/components/studio-motion.css";
 
 type Props = { params: Promise<{ locale: string }> };
 export const viewport: Viewport = {
@@ -68,6 +75,7 @@ export default async function DesignStudioPage({ params }: Props) {
         }}
         catalog={catalog}
         product={product}
+        initialView={parseWorkspaceView((await cookies()).get(workspaceViewKey)?.value)}
         initialTheme={parseWorkspaceTheme((await cookies()).get(workspaceThemeKey)?.value)}
       />
     </ViewTransition>

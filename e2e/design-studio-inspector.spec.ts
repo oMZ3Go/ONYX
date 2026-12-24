@@ -1,3 +1,4 @@
+import { editSelection, showLayers, openTool } from "./studio-panels";
 import { mkdir } from "node:fs/promises";
 import { test, expect } from "./browser-test";
 import { selectMobileTab, setStudioTheme } from "./studio-controls";
@@ -14,25 +15,27 @@ for (const locale of ["en", "ar"] as const) {
     await page.goto(`/${locale}/design-studio`);
     await setStudioTheme(page, locale === "en" ? "dark" : "light");
     const properties = page.locator(".ds-properties");
-    const tab = properties.locator(".ds-property-tabs button").first();
+    const tab = page.locator('[data-panel="layers"] .ds-panel-heading h2');
     expect(
       await tab.evaluate((button) => {
         const label = button.querySelector("span")!;
         const range = document.createRange();
         range.selectNodeContents(label.lastChild!);
         const text = range.getBoundingClientRect();
-        const icon = label.querySelector("svg")!.getBoundingClientRect();
+        const icon = button.querySelector("svg")!.getBoundingClientRect();
         return Math.min(icon.bottom, text.bottom) > Math.max(icon.top, text.top);
       }),
     ).toBe(true);
     const controls = properties.locator(".ds-transform-controls");
     const layers = page.locator(".ds-editor-layer");
     const revision = () => page.locator(".ds-page").getAttribute("data-document-revision");
+    await openTool(page, "artwork");
     await page.locator(".ds-artwork").first().click();
     const name = await properties.locator(".ds-artwork-summary h3").innerText();
     const add = properties.getByRole("button", { name: copy.properties.add, exact: true });
     await add.focus();
     await page.keyboard.press("Enter");
+    await editSelection(page);
     await expect(controls.locator(".ds-element-summary")).toBeFocused();
     await expect(controls.locator("h3")).toHaveText(name);
     await expect(controls.locator(".ds-selection-thumbnail img")).toHaveCount(1);
@@ -40,9 +43,11 @@ for (const locale of ["en", "ar"] as const) {
     const transform = async () => JSON.parse((await hit.getAttribute("data-transform"))!);
     const original = await transform();
     const placedRevision = await revision();
+    await openTool(page, "artwork");
     await page.locator(".ds-artwork").nth(1).click();
     await expect(properties.locator(".ds-artwork-summary h3")).not.toHaveText(name);
     await expect(controls).toHaveCount(0);
+    await showLayers(page);
     await expect(layers).toHaveCount(1);
     await hit.click();
     await expect(controls.locator("h3")).toHaveText(name);
@@ -71,8 +76,12 @@ for (const locale of ["en", "ar"] as const) {
     expect(await transform()).toEqual(resized);
     await page.getByRole("button", { name: copy.workspace.undo, exact: true }).click();
     await expect(rotation).toHaveValue("25.5");
-    const x = controls.getByRole("button", { name: copy.elementPanel.flipX, exact: true });
-    const y = controls.getByRole("button", { name: copy.elementPanel.flipY, exact: true });
+    const x = page
+      .locator(".ds-element-actions")
+      .getByRole("button", { name: copy.elementPanel.flipX, exact: true });
+    const y = page
+      .locator(".ds-element-actions")
+      .getByRole("button", { name: copy.elementPanel.flipY, exact: true });
     const undo = page.getByRole("button", { name: copy.workspace.undo, exact: true });
     await x.focus();
     await page.keyboard.press("Space");
@@ -110,14 +119,22 @@ for (const locale of ["en", "ar"] as const) {
     await undo.click();
     await expect(opacity).toHaveValue("100");
     await expect.poll(maxAlpha).toBe(opaque);
-    await controls.getByRole("button", { name: copy.editor.lock, exact: true }).click();
+    await page
+      .locator(".ds-element-actions")
+      .getByRole("button", { name: copy.editor.lock, exact: true })
+      .click();
     await expect(width).toBeDisabled();
     await expect(opacity).toBeDisabled();
     await expect(x).toBeDisabled();
     await expect(
-      controls.getByRole("button", { name: copy.editor.delete, exact: true }),
+      page
+        .locator(".ds-element-actions")
+        .getByRole("button", { name: copy.editor.delete, exact: true }),
     ).toBeDisabled();
-    await controls.getByRole("button", { name: copy.editor.unlock, exact: true }).click();
+    await page
+      .locator(".ds-element-actions")
+      .getByRole("button", { name: copy.editor.unlock, exact: true })
+      .click();
     await controls.getByRole("button", { name: copy.editor.hide, exact: true }).click();
     await expect(hit).toHaveCount(0);
     await expect(controls.locator("[role=status]")).toContainText(copy.elementPanel.hidden);

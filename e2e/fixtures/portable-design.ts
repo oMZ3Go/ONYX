@@ -1,3 +1,4 @@
+import { editSelection, openTool, showLayers } from "../studio-panels";
 import sharp from "sharp";
 import { expect, type Page } from "../browser-test";
 import { setStudioView } from "../studio-controls";
@@ -16,7 +17,7 @@ export async function composePortableDesign(page: Page) {
   };
   await page.goto("/en/design-studio");
   await setStudioView(page, "front");
-  await page.locator("#ds-tool-upload").click();
+  await openTool(page, "upload");
   const original = await sharp(
     Buffer.from(
       '<svg xmlns="http://www.w3.org/2000/svg" width="408" height="174"><path fill="#f75469" d="M0 12h192v150H0z"/><path fill="#12c3db" d="m154 87 98-87 98 87-98 87z"/><path fill="#e5cd80" fill-opacity=".6" d="M300 35h108v102H300z"/></svg>',
@@ -30,6 +31,7 @@ export async function composePortableDesign(page: Page) {
     buffer: original,
   });
   await page.locator(".ds-image-preview:modal .ds-preview-add").click();
+  await editSelection(page);
   await spin(copy.editor.width, 480);
   await spin(copy.editor.centerX, 535);
   await spin(copy.editor.centerY, 620);
@@ -44,11 +46,12 @@ export async function composePortableDesign(page: Page) {
     .click();
   await expect(page.locator(".ds-garment-actions")).toHaveCount(0);
 
-  await page.locator("#ds-tool-text").click();
+  await openTool(page, "text");
   const draft = page.locator(".ds-text-library:visible");
   async function addText(text: string) {
     await draft.locator("textarea").fill(text);
     await draft.locator(".ds-text-add").click();
+    await editSelection(page);
     await expect(page.locator(".ds-text-inspector")).toBeVisible();
   }
   await addText("دار أونيكس");
@@ -64,37 +67,48 @@ export async function composePortableDesign(page: Page) {
   await spin(copy.editor.centerY, 505);
   await spin(copy.elementPanel.opacity, 76);
 
-  await page.locator("#ds-tool-shapes").click();
+  await openTool(page, "shapes");
   const vectors = page.locator(".ds-vector-library:visible");
   await vectors.locator('[data-vector-id="star"]').click();
   await vectors.locator(".ds-vector-add").click();
+  await editSelection(page);
   await spin(copy.editor.width, 85);
   await spin(copy.editor.centerY, 413);
   await spin(copy.editor.rotationDeg, 31);
   await page.getByRole("button", { name: copy.elementPanel.flipX, exact: true }).click();
-  await page.locator(".ds-editor-layer[data-selected=true] button[aria-pressed]").first().click();
+  await showLayers(page);
+  await page
+    .locator(".ds-editor-layer[data-selected=true] .ds-layer-button[aria-pressed]")
+    .first()
+    .click();
   await setStudioView(page, "back");
   await vectors.getByRole("button", { name: copy.vectors.stickers, exact: true }).click();
   await vectors.getByRole("combobox", { name: copy.vectors.category }).selectOption("energy");
   await vectors.getByRole("button", { name: "Afterburn", exact: true }).click();
   await vectors.locator(".ds-vector-add").click();
+  await editSelection(page);
   const color = page.locator(".ds-vector-inspector input[type=color]").first();
   await color.fill("#3dcebd");
   await spin(copy.editor.width, 140);
   await spin(copy.editor.centerY, 402);
   await page.getByRole("button", { name: copy.workspace.undo, exact: true }).focus();
-  await page.locator("#ds-tool-text").click();
+  await openTool(page, "text");
   await addText("ATELIER 032");
   await type.locator("select[data-font]").selectOption("oswald");
   await spin(copy.editor.centerY, 510);
   await addText("Hidden proof");
-  await page.locator(".ds-editor-layer[data-selected=true] button[aria-pressed]").nth(1).click();
-  await page.locator("#ds-tool-artwork").click();
+  await showLayers(page);
+  await page
+    .locator(".ds-editor-layer[data-selected=true] .ds-layer-button[aria-pressed]")
+    .nth(1)
+    .click();
+  await openTool(page, "artwork");
   await page.locator(".ds-library-add:visible").first().click();
+  await editSelection(page);
   await spin(copy.editor.width, 125);
   await spin(copy.editor.centerX, 887);
   await spin(copy.editor.centerY, 260);
-  await page.locator("#ds-tool-shapes").click();
+  await openTool(page, "shapes");
   await vectors.getByRole("button", { name: copy.vectors.shapes, exact: true }).click();
   await vectors.locator('[data-vector-id="rectangle"]').click();
   // Two solid test swatches share no other back-side paint at their locations.
@@ -104,6 +118,7 @@ export async function composePortableDesign(page: Page) {
     [480, 130, "#c465ee"],
   ] as const) {
     await vectors.locator(".ds-vector-add").click();
+    await editSelection(page);
     await color.fill(ink);
     await spin(copy.editor.width, 72);
     await spin(copy.editor.centerX, x);

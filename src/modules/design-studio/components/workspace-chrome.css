@@ -1,14 +1,14 @@
 .ds-page[data-focus] {
   --ds-command-size: 44px;
   --ds-command-icon: 20px;
-  --ds-tool-inset: 5px;
-  --ds-tool-gap: 5px;
+  --ds-tool-inset: 3px;
+  --ds-tool-gap: 3px;
   --ds-tool-radius: 7px;
   --ds-toolbar-radius: 12px;
-  --ds-tool-surface: color-mix(in srgb, var(--ds-bg) 72%, var(--ds-chrome-surface));
+  --ds-tool-surface: var(--ds-chrome-surface);
   --ds-tool-separator: color-mix(in srgb, var(--ds-chrome-edge) 80%, transparent);
   --ds-tool-selected-ink: color-mix(in srgb, var(--ds-icon-accent) 75%, var(--ds-text));
-  --ds-tool-duration: 210ms;
+  --ds-tool-duration: 140ms;
   --ds-tool-indicator-duration: 210ms;
 }
 /* Desktop rail slots stay reserved as selections and guide preferences change.
@@ -28,6 +28,13 @@
   &:dir(rtl) {
     grid-template-areas: "views stage edit" "bottom bottom bottom";
     grid-template-columns: var(--ds-rail-width) minmax(0, 1fr) var(--ds-edit-width);
+  }
+  &[data-context-edge="top"] {
+    grid-template-areas: "views views views" "edit stage ." "bottom bottom bottom";
+    grid-template-rows: var(--ds-rail-width) minmax(0, 1fr) auto;
+    &:dir(rtl) {
+      grid-template-areas: "views views views" ". stage edit" "bottom bottom bottom";
+    }
   }
   &[data-mobile="true"] {
     --ds-tool-inset: 2px;
@@ -54,7 +61,6 @@
   min-width: 0;
   min-height: 0;
 }
-.ds-page[data-focus] .ds-canvas .ds-canvas-controls,
 .ds-page .ds-canvas .ds-context-toolbar[data-mobile="true"] {
   grid-area: views;
   position: relative;
@@ -75,30 +81,22 @@
 }
 .ds-page[data-focus] .ds-canvas .ds-canvas-bottom {
   grid-area: bottom;
+  flex-direction: column;
+  gap: 4px;
   min-width: 0;
   align-items: center;
 }
 .ds-page[data-focus] .ds-canvas .ds-workspace-note {
   grid-column: 1/-1;
 }
-.ds-page[data-focus]
-  .ds-canvas
-  :is(
-    .ds-command-bank,
-    .ds-magnet-bank,
-    .ds-view-control,
-    .ds-workspace-actions,
-    .ds-context-toolbar[data-mobile="true"]
-  ) {
+.ds-page[data-focus] .ds-canvas :is(.ds-command-bank, .ds-workspace-actions, .ds-context-toolbar) {
   border: 1px solid var(--ds-chrome-edge);
   border-radius: var(--ds-toolbar-radius);
   background: var(--ds-tool-surface);
   color: var(--ds-text);
   box-shadow: inset 0 1px 0 color-mix(in srgb, var(--ds-text) 5%, transparent);
 }
-.ds-page[data-focus]
-  .ds-canvas
-  :is(.ds-command-bank, .ds-view-control, .ds-context-toolbar[data-mobile="true"]) {
+.ds-page[data-focus] .ds-canvas :is(.ds-command-bank, .ds-context-toolbar) {
   display: grid;
   grid-auto-rows: var(--ds-command-size);
   grid-template-columns: var(--ds-command-size);
@@ -114,25 +112,40 @@
 .ds-page[data-focus] .ds-canvas #ds-command-bank {
   width: var(--ds-edit-width);
   grid-template-columns: repeat(var(--ds-tool-cols), var(--ds-command-size));
-  direction: ltr;
 }
 .ds-page[data-focus] .ds-command-bank :is(.ds-canvas-tools, .ds-guidance-tools, .ds-garment-tools) {
   display: contents;
 }
-.ds-page[data-focus] .ds-canvas .ds-magnet-bank {
-  position: absolute;
-  top: calc(100% + var(--ds-tool-gap) + 2px);
-  left: 0;
-  padding: var(--ds-tool-inset);
+.ds-page[data-focus] .ds-canvas .ds-context-toolbar[data-mobile="false"] {
+  grid-area: views;
+  position: relative;
+  place-self: center;
+  inset: auto;
+  backdrop-filter: none;
+  width: max-content;
 }
+.ds-page[data-focus] .ds-canvas[data-context-edge="top"] .ds-context-toolbar {
+  grid-auto-flow: column;
+  grid-template-columns: none;
+  grid-auto-columns: var(--ds-command-size);
+}
+.ds-page .ds-editing-rail #ds-view-menu::before {
+  content: "";
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  border: 3px solid transparent;
+  border-right-color: currentColor;
+  border-bottom-color: currentColor;
+  opacity: 0.8;
+}
+.ds-page .ds-editing-rail #ds-view-menu-menu {
+  width: 12.5rem;
+}
+
 .ds-page[data-focus]
   .ds-canvas
-  :is(
-    .ds-editing-rail,
-    .ds-view-control,
-    .ds-workspace-actions,
-    .ds-context-toolbar[data-mobile="true"]
-  )
+  :is(.ds-editing-rail, .ds-workspace-actions, .ds-context-toolbar)
   button:not([data-item]) {
   position: relative;
   display: inline-grid;
@@ -191,7 +204,7 @@
 }
 .ds-page[data-focus]
   .ds-canvas
-  :is(.ds-editing-rail, .ds-view-control, .ds-workspace-actions)
+  :is(.ds-editing-rail, .ds-workspace-actions, .ds-context-toolbar)
   button[aria-pressed]::after {
   content: "";
   position: absolute;
@@ -210,14 +223,14 @@
 }
 .ds-page[data-focus]
   .ds-canvas
-  :is(.ds-editing-rail, .ds-view-control, .ds-workspace-actions)
+  :is(.ds-editing-rail, .ds-workspace-actions, .ds-context-toolbar)
   button[aria-pressed="true"]::after {
   opacity: 1;
   transform: scaleX(1);
 }
 .ds-page .ds-canvas :is(.ds-editing-rail, .ds-workspace-actions) button:not([data-item]) > span,
 .ds-page .ds-workspace-actions .ds-history > span,
-.ds-page .ds-context-toolbar[data-mobile="true"]::before {
+.ds-page .ds-context-toolbar::before {
   display: none;
 }
 /* Selection changes never resize the stage or its document-to-client mapping. */
@@ -226,6 +239,8 @@
   justify-self: right;
   grid-template-columns: repeat(var(--ds-tool-cols), var(--ds-command-size));
   width: var(--ds-edit-width);
+}
+.ds-page[data-focus] .ds-canvas .ds-context-toolbar {
   [data-action="delete"]:not(:disabled) {
     color: var(--ds-danger, #c87873);
   }
@@ -239,13 +254,11 @@
   min-height: 48px;
   flex: 0 0 auto;
   gap: var(--ds-tool-gap);
-  padding: 1px 3px;
+  padding: var(--ds-tool-inset);
   margin: 0;
   overflow: visible;
 }
-.ds-canvas .ds-navigation-bank:not([popover]) {
-  display: contents;
-}
+
 .ds-page[data-focus] .ds-workspace-actions :is(.ds-history, .ds-camera-controls, .ds-zoom) {
   display: flex;
   align-items: center;
@@ -267,31 +280,14 @@
   border-inline-start: 1px solid var(--ds-tool-separator);
   padding-inline-start: var(--ds-tool-gap);
 }
-.ds-page[data-focus] .ds-workspace-actions .ds-navigation-bank:not([popover]) .ds-history {
-  padding-inline-end: var(--ds-tool-gap);
-  border-inline-end: 1px solid var(--ds-tool-separator);
-}
-.ds-page[data-focus] .ds-workspace-actions .ds-zoom {
-  border-radius: var(--ds-tool-radius);
-  background: transparent;
-}
-.ds-page[data-focus] .ds-canvas .ds-workspace-actions .ds-fit {
-  display: flex;
-  flex-direction: row-reverse;
-  align-items: center;
-  gap: 6px;
-  width: 78px;
-}
-.ds-page[data-focus] .ds-canvas .ds-workspace-actions .ds-fit output {
+.ds-page[data-focus] .ds-workspace-actions .ds-zoom output {
   position: static;
-  width: 4ch;
-  height: auto;
+  width: 48px;
   padding: 0;
   overflow: visible;
   clip-path: none;
-  font: inherit;
   font-variant-numeric: tabular-nums;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   text-align: center;
   white-space: nowrap;
@@ -299,29 +295,9 @@
 .ds-page[data-focus] .ds-canvas .ds-workspace-actions .ds-fit svg {
   visibility: visible;
 }
-.ds-page .ds-navigation-trigger {
-  anchor-name: --ds-navigation;
-}
-.ds-page[data-focus] .ds-canvas .ds-navigation-bank[popover]:not(:popover-open) {
-  display: none;
-}
-.ds-page[data-focus] .ds-canvas .ds-navigation-bank:popover-open {
-  position: fixed;
-  inset: auto;
-  max-width: calc(100vw - 12px);
-  max-height: calc(100dvh - 24px);
-  margin: 0;
-  padding: 6px;
-  overflow: auto;
-  background: var(--ds-chrome-surface);
-  color: var(--ds-text);
-  border: 1px solid var(--ds-chrome-edge);
-  border-radius: var(--ds-toolbar-radius);
-  box-shadow: 0 6px 20px rgb(0 0 0 / 18%);
-  bottom: clamp(6px, calc(100dvh - var(--ds-history-top) + 5px), calc(100dvh - 66px));
-  left: clamp(6px, calc(var(--ds-history-left) - 51px), calc(100vw - 108px));
-  width: max-content;
-  display: flex;
+.ds-page[data-performance="low"] {
+  --ds-tool-duration: 70ms;
+  --ds-tool-indicator-duration: 70ms;
 }
 .ds-page .ds-stage :is(.ds-viewport, .ds-editor-surface)[data-pointer-focus="true"]:focus-visible {
   outline: none;
@@ -330,36 +306,6 @@
   .ds-page[data-focus] {
     --ds-tool-duration: 0ms;
     --ds-tool-indicator-duration: 0ms;
-  }
-}
-@container studio-workspace (max-width:369px) {
-  .ds-page[data-focus] .ds-canvas .ds-workspace-actions .ds-fit {
-    width: var(--ds-command-size);
-    flex-direction: column;
-    gap: 0;
-  }
-  .ds-page[data-focus] .ds-canvas .ds-workspace-actions .ds-fit svg {
-    width: 17px;
-    height: 17px;
-  }
-  .ds-page[data-focus] .ds-canvas .ds-workspace-actions .ds-fit output {
-    font-size: 10px;
-    line-height: 1.1;
-  }
-}
-@container studio-workspace (max-width:350px) {
-  .ds-page[data-focus] .ds-canvas .ds-workspace-actions {
-    gap: 0;
-    padding-inline: 1px;
-  }
-  .ds-page[data-focus] .ds-workspace-actions .ds-camera-controls {
-    gap: 0;
-    border: 0;
-    padding: 0;
-  }
-  .ds-page[data-focus] .ds-workspace-actions .ds-navigation-bank:not([popover]) .ds-history {
-    padding: 0;
-    border: 0;
   }
 }
 .ds-panel-dialog .ds-library .ds-category-tabs {

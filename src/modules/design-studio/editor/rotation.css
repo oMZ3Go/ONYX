@@ -1,0 +1,34 @@
+.ds-rotation-readout {
+  position: absolute;
+  translate: -50% -50%;
+  pointer-events: none;
+  padding: 0 8px;
+  min-width: 50px;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  line-height: 26px;
+  border-radius: 8px;
+  color: var(--ds-text);
+  background: var(--ds-panel);
+  border: 1px solid var(--ds-line);
+  box-shadow: 0 2px 6px #0002;
+}
+
+.ds-rotation-readout[data-snapped="true"] {
+  background: var(--ds-selected);
+  color: var(--ds-selected-ink);
+  border-color: var(--ds-canvas-selection);
+}
+
+/* The stem rotates with the physical selection, from the top edge to the grip. */
+.ds-selection-box[data-rotation-snapped="true"]::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: calc(var(--ds-rotation-offset) + 8 * var(--ds-handle-unit));
+  height: calc(-1 * var(--ds-rotation-offset) - 14 * var(--ds-handle-unit));
+  border-left: var(--ds-handle-unit) dashed var(--ds-canvas-selection);
+  pointer-events: none;
+}

@@ -1,5 +1,6 @@
+import { editSelection, openTool, showLayers } from "./studio-panels";
 import { expect, test } from "./browser-test";
-import { setStudioTheme } from "./studio-controls";
+import { setStudioView, setStudioTheme } from "./studio-controls";
 import en from "../messages/en.json";
 import ar from "../messages/ar.json";
 
@@ -15,7 +16,7 @@ for (const locale of ["en", "ar"] as const) {
       await page.goto("/" + locale + "/design-studio");
       await setStudioTheme(page, locale === "ar" ? "light" : "dark");
       const revision = () => page.locator(".ds-page").getAttribute("data-document-revision");
-      await page.locator("#ds-tool-text").click();
+      await openTool(page, "text");
       const library = page.locator(".ds-text-library");
       await library.locator("textarea").fill(phrase);
       if (locale === "ar")
@@ -30,6 +31,7 @@ for (const locale of ["en", "ar"] as const) {
       });
       await library.locator(".ds-text-add").click();
       await expect(page.locator(".ds-page")).toHaveAttribute("data-undo-count", "1");
+      await editSelection(page);
       const props = page.locator(".ds-text-inspector"),
         hit = page.locator(".ds-garments .ds-object-hit");
       await expect(hit).toHaveCount(1);
@@ -92,9 +94,12 @@ for (const locale of ["en", "ar"] as const) {
       const toolbar = page.locator(".ds-context-toolbar");
       await toolbar.getByRole("button", { name: copy.editor.duplicate, exact: true }).click();
       await expect(hit).toHaveCount(2);
+      await showLayers(page);
       const selected = page.locator('.ds-editor-layer[data-selected="true"]');
       await selected.locator('button[aria-label^="' + copy.editor.lock + '"]').click();
+      await page.locator(".ds-layer-edit").click();
       await expect(props.locator("select[data-font]")).toBeDisabled();
+      await showLayers(page);
       await selected.locator('button[aria-label^="' + copy.editor.unlock + '"]').click();
       await toolbar.getByRole("button", { name: copy.editor.delete, exact: true }).click();
       await expect(hit).toHaveCount(1);
@@ -110,17 +115,15 @@ test("Both view keeps wrapped text authoritative on its placement side and snaps
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/en/design-studio");
   const c = en.designStudio;
-  await page
-    .locator(".ds-view-control")
-    .getByRole("button", { name: c.workspace.both, exact: true })
-    .click();
-  await page.locator("#ds-tool-text").click();
+  await setStudioView(page, "both");
+  await openTool(page, "text");
   const library = page.locator(".ds-text-library");
   await library
     .getByRole("button", { name: c.workspace.front + " · " + c.textTools.target, exact: true })
     .click();
   await library.locator("textarea").fill("ONYX / نادي");
   await library.locator(".ds-text-add").click();
+  await editSelection(page);
   const front = page.locator('.ds-garments [data-editor-side="front"]'),
     back = page.locator('.ds-garments [data-editor-side="back"]');
   const hit = front.locator(".ds-object-hit"),

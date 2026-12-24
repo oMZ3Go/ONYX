@@ -17,10 +17,6 @@
   color: var(--ds-muted);
   font-weight: 500;
 }
-.ds-layer-direction,
-.ds-editor-layers .ds-layer-heading .ds-layer-order-toggle {
-  display: none;
-}
 .ds-layer-heading .ds-editor-side {
   display: inline-flex;
   gap: 2px;
@@ -52,13 +48,6 @@
   border: 0;
 }
 @media (pointer: coarse), (max-width: 999px) {
-  .ds-panel-dialog .ds-layer-direction {
-    display: block;
-    color: var(--ds-muted);
-    font-size: 10px;
-    line-height: 1.4;
-    font-weight: 500;
-  }
   .ds-panel-dialog .ds-layer-heading {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto auto;
@@ -68,40 +57,26 @@
     min-width: 0;
     overflow-wrap: anywhere;
   }
-  .ds-panel-dialog .ds-editor-layers .ds-layer-order-toggle {
-    display: grid;
-    min-inline-size: 44px;
-    min-block-size: 44px;
-    border-color: var(--ds-line);
-  }
   .ds-panel-dialog .ds-layer-heading .ds-editor-side {
     margin-inline-start: auto;
-  }
-  .ds-panel-dialog .ds-layer-order-tools[data-expanded="false"],
-  .ds-panel-dialog .ds-layer-order-tools > span {
-    display: none;
-  }
-  .ds-panel-dialog .ds-layer-order-tools {
-    justify-content: flex-end;
   }
   .ds-layer-heading .ds-editor-side button {
     min-height: 44px;
     min-width: 44px;
   }
 }
+.ds-editor-layers .ds-layer-order-tools[hidden] {
+  display: none;
+}
 .ds-layer-order-tools {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   flex-wrap: wrap;
   gap: 4px 8px;
   margin-block: 10px 6px;
   padding-block: 5px;
   border-block: 1px solid color-mix(in srgb, var(--ds-line) 55%, transparent);
-}
-.ds-layer-order-tools > span {
-  color: var(--ds-muted);
-  font-size: 11px;
 }
 .ds-layer-order-tools > div {
   display: flex;
@@ -147,13 +122,26 @@
   flex-wrap: nowrap;
   align-items: center;
   gap: 1px;
-  margin-block: 3px;
+  margin-block: 6px;
   padding: 3px;
   min-height: 44px;
   border: 1px solid transparent;
   border-inline-start-width: 3px;
   border-radius: 8px;
-  background: var(--ds-panel-inset);
+  background: transparent;
+  cursor: pointer;
+}
+.ds-layer-list > .ds-editor-layer + .ds-editor-layer::before {
+  content: "";
+  position: absolute;
+  height: 1px;
+  inset-inline: var(--ds-inset);
+  top: -5px;
+  pointer-events: none;
+  background: var(--ds-card-edge);
+}
+.ds-layer-list:has([data-dragging="true"]) > .ds-editor-layer::before {
+  visibility: hidden;
 }
 .ds-editor-layers .ds-editor-layer[data-selected="true"] {
   border-color: var(--ds-selection-line);
@@ -169,7 +157,35 @@
   min-width: 0;
   cursor: pointer;
 }
-.ds-layer-name input {
+.ds-editor-layer .ds-layer-select {
+  display: grid;
+  flex: 0 0 auto;
+  align-self: stretch;
+  min-width: 26px;
+  place-items: center;
+  cursor: pointer;
+}
+.ds-editor-layers .ds-layer-name {
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  text-align: start;
+}
+.ds-editor-layers .ds-layer-edit {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-inline-start: auto;
+  min-width: 44px;
+  justify-content: center;
+  color: var(--ds-accent);
+  font-size: 12px;
+}
+.ds-layer-name:hover {
+  color: var(--ds-accent);
+}
+.ds-layer-select input {
   flex: 0 0 auto;
   accent-color: var(--ds-accent);
 }
@@ -208,6 +224,42 @@
 .ds-editor-layers .ds-editor-layer[data-dragging="true"] {
   border-style: dashed;
   border-color: var(--ds-icon-accent);
+  background: transparent;
+}
+.ds-editor-layer[data-dragging="true"] > :not(.ds-layer-ghost) {
+  opacity: 0.4;
+}
+.ds-layer-ghost:popover-open {
+  position: fixed;
+  inset: 0 auto auto 0;
+  margin: 0;
+  pointer-events: none;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--ds-space);
+  padding: 7px;
+  height: 46px;
+  border: 1px solid var(--ds-accent);
+  border-radius: var(--ds-control-radius);
+  color: var(--ds-text);
+  background: var(--ds-glass);
+  box-shadow: var(--ds-depth);
+  opacity: 0.88;
+  font: inherit;
+  overflow: hidden;
+}
+.ds-layer-ghost bdi {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--ds-label);
+  font-weight: 600;
+}
+.ds-layer-ghost > svg {
+  width: 18px;
+  height: 18px;
+  color: var(--ds-icon-accent);
 }
 .ds-editor-layers .ds-editor-layer[data-dragging="true"] .ds-layer-grip {
   cursor: grabbing;
@@ -228,6 +280,17 @@
 }
 .ds-editor-layer[data-insert="after"]::after {
   bottom: -4px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ds-page:not([data-performance="low"]) .ds-editor-layer[data-insert]::after {
+    animation: ds-insertion-mark var(--ds-micro) var(--ds-ease);
+  }
+}
+@keyframes ds-insertion-mark {
+  from {
+    opacity: 0.4;
+    transform: scaleX(0.94);
+  }
 }
 .ds-layer-announcement {
   position: absolute;
@@ -251,7 +314,66 @@
     flex-wrap: wrap;
   }
   .ds-editor-layers .ds-layer-name {
-    flex-basis: 100%;
+    flex-basis: calc(100% - 32px);
     min-height: 36px;
+  }
+}
+
+.ds-panel-body .ds-layers {
+  min-height: 100%;
+  padding: var(--ds-panel-gap);
+  background: transparent;
+  border: none;
+  box-shadow: none;
+}
+.ds-panel-body .ds-editor-layers {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: var(--ds-panel-gap);
+  overflow: visible;
+  padding: 0;
+}
+.ds-panel-body .ds-layer-heading .ds-editor-side button {
+  min-height: var(--ds-panel-control);
+  padding-inline: 10px;
+}
+.ds-panel-body .ds-editor-layers .ds-layer-button:hover:enabled {
+  color: var(--ds-text);
+  background: var(--ds-hover);
+}
+.ds-panel-body .ds-editor-layers .ds-empty {
+  padding-block: 8px;
+}
+.ds-panel-body .ds-editor-layers .ds-empty h3 {
+  font-size: 14px;
+  font-weight: 600;
+  margin-block-end: 3px;
+}
+.ds-panel-body .ds-editor-layers .ds-layer-text {
+  min-width: 0;
+}
+.ds-panel-body .ds-editor-layers .ds-layer-text bdi {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (pointer: coarse) {
+  .ds-editor-layers .ds-layer-select {
+    min-width: 44px;
+  }
+  .ds-editor-layers .ds-layer-name {
+    min-height: 44px;
+  }
+  @container ds-layer-panel (max-width:248px) {
+    .ds-editor-layers .ds-editor-layer {
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+    .ds-editor-layers .ds-layer-name {
+      flex-basis: calc(100% - 48px);
+      min-height: 44px;
+    }
   }
 }

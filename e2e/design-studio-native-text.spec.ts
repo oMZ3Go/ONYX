@@ -1,3 +1,4 @@
+import { editSelection, openTool } from "./studio-panels";
 import { selectMobileTab } from "./studio-controls";
 import { expect, test, type Page } from "./browser-test";
 import en from "../messages/en.json";
@@ -8,7 +9,7 @@ async function library(page: Page, locale: "en" | "ar", compact = false) {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/" + locale + "/design-studio");
   if (compact) await selectMobileTab(page, "text");
-  else await page.locator("#ds-tool-text").click();
+  else await openTool(page, "text");
   return page.locator(".ds-text-library:visible");
 }
 const ink = (page: Page) =>
@@ -65,6 +66,7 @@ test("a native mixed-script edit owns composition, caret shortcuts, cancellation
   await expect(dialog).toHaveCount(0);
   await expect(hit).toHaveAttribute("aria-label", new RegExp("ONYX"));
   await expect(shell).toHaveAttribute("data-undo-count", "1");
+  await editSelection(page);
   await page
     .locator(".ds-text-inspector")
     .getByRole("button", { name: en.designStudio.textEditing.edit })

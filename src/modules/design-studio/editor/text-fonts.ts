@@ -108,11 +108,144 @@ export const textFonts: readonly StudioFont[] = [
     weights: [400, 700],
     italic: true,
   },
+  {
+    id: "cairo",
+    name: "Cairo",
+    category: "sans",
+    languages: ["ar", "en"],
+    weights: [200, 300, 400, 500, 600, 700, 800, 900],
+    italic: false,
+  },
+  {
+    id: "anton",
+    name: "Anton",
+    category: "display",
+    languages: ["en"],
+    weights: [400],
+    italic: false,
+  },
+  {
+    id: "changa",
+    name: "Changa",
+    category: "display",
+    languages: ["ar", "en"],
+    weights: [200, 300, 400, 500, 600, 700, 800],
+    italic: false,
+  },
+  {
+    id: "bebas-neue",
+    name: "Bebas Neue",
+    category: "display",
+    languages: ["en"],
+    weights: [400],
+    italic: false,
+  },
+  {
+    id: "lemonada",
+    name: "Lemonada",
+    category: "hand",
+    languages: ["ar", "en"],
+    weights: [300, 400, 500, 600, 700],
+    italic: false,
+  },
+  {
+    id: "archivo-black",
+    name: "Archivo Black",
+    category: "sans",
+    languages: ["en"],
+    weights: [400],
+    italic: false,
+  },
+  {
+    id: "lalezar",
+    name: "Lalezar",
+    category: "display",
+    languages: ["ar", "en"],
+    weights: [400],
+    italic: false,
+  },
+  {
+    id: "league-spartan",
+    name: "League Spartan",
+    category: "sans",
+    languages: ["en"],
+    weights: allWeights,
+    italic: false,
+  },
+  {
+    id: "el-messiri",
+    name: "El Messiri",
+    category: "display",
+    languages: ["ar", "en"],
+    weights: [400, 500, 600, 700],
+    italic: false,
+  },
+  {
+    id: "cinzel",
+    name: "Cinzel",
+    category: "serif",
+    languages: ["en"],
+    weights: [400, 500, 600, 700, 800, 900],
+    italic: false,
+  },
+  {
+    id: "noto-kufi-arabic",
+    name: "Noto Kufi Arabic",
+    category: "sans",
+    languages: ["ar", "en"],
+    weights: allWeights,
+    italic: false,
+  },
+  {
+    id: "unbounded",
+    name: "Unbounded",
+    category: "display",
+    languages: ["en"],
+    weights: [200, 300, 400, 500, 600, 700, 800, 900],
+    italic: false,
+  },
+  {
+    id: "noto-naskh-arabic",
+    name: "Noto Naskh Arabic",
+    category: "serif",
+    languages: ["ar", "en"],
+    weights: [400, 500, 600, 700],
+    italic: false,
+  },
+  {
+    id: "bungee",
+    name: "Bungee",
+    category: "display",
+    languages: ["en"],
+    weights: [400],
+    italic: false,
+  },
+  {
+    id: "pacifico",
+    name: "Pacifico",
+    category: "hand",
+    languages: ["en"],
+    weights: [400],
+    italic: false,
+  },
+  {
+    id: "kalam",
+    name: "Kalam",
+    category: "hand",
+    languages: ["en"],
+    weights: [400, 700],
+    italic: false,
+  },
 ];
 export function studioFont(id: string) {
   const found = textFonts.find((f) => f.id === id);
   if (!found) throw new Error("Unknown studio font");
   return found;
+}
+export function closestWeight(font: StudioFont, weight: number) {
+  return font.weights.reduce((best, n) =>
+    Math.abs(n - weight) < Math.abs(best - weight) ? n : best,
+  );
 }
 export function textFontFamily(id: string) {
   return '"ONYX Studio ' + studioFont(id).id + '"';
@@ -123,6 +256,10 @@ const arabicRange =
 const latinRange =
   "U+0000-05FF,U+1D00-1EFF,U+2000-206F,U+20A0-20CF,U+2100-214F,U+2190-22FF,U+FEFF,U+FFFD";
 type Face = (typeof faces)[number];
+const latinFallback = "inter";
+const arabicFallback = "noto-sans-arabic";
+const arabicItalicFallback = "amiri";
+const sharedFamilies = new Set([latinFallback, arabicFallback, arabicItalicFallback]);
 function resources(id: string, style: "normal" | "italic", text: string) {
   const font = studioFont(id);
   if (style === "italic" && !font.italic) throw new Error("Unavailable font style");
@@ -130,10 +267,10 @@ function resources(id: string, style: "normal" | "italic", text: string) {
     const family = font.languages.includes(script)
       ? id
       : script === "en"
-        ? "inter"
+        ? latinFallback
         : style === "italic"
-          ? "amiri"
-          : "noto-sans-arabic";
+          ? arabicItalicFallback
+          : arabicFallback;
     return faces.filter((f) => f.family === family && f.script === script && f.style === style);
   };
   return [
@@ -192,22 +329,40 @@ export function verifiedTextFont(project: EditorProject, id: string) {
 }
 const decoded = new Map<string, Promise<void>>();
 const ready = new Set<string>();
+// Multiple CSS family aliases can point to the same fallback. Only retain
+// verified buffers for the three shared families, including in-flight requests.
+const sharedBytes = new Map<string, Promise<ArrayBuffer>>();
+async function readFace(face: Face, embedded: ReadonlyMap<string, Blob>) {
+  const source =
+    embedded.get(face.url) ??
+    (await fetch(face.url, { credentials: "same-origin", redirect: "error" }));
+  if (source instanceof Response && !source.ok) throw new Error("Studio font unavailable");
+  const buffer = await source.arrayBuffer();
+  const digest = [...new Uint8Array(await crypto.subtle.digest("SHA-256", buffer))]
+    .map((n) => n.toString(16).padStart(2, "0"))
+    .join("");
+  if (buffer.byteLength !== face.bytes || digest !== face.sha256)
+    throw new Error("Studio font integrity mismatch");
+  return buffer;
+}
+function fontBytes(face: Face, embedded: ReadonlyMap<string, Blob>) {
+  if (!sharedFamilies.has(face.family)) return readFace(face, embedded);
+  const shared = sharedBytes.get(face.sha256);
+  if (shared) return shared;
+  const request = readFace(face, embedded).catch((error: unknown) => {
+    sharedBytes.delete(face.sha256);
+    throw error;
+  });
+  sharedBytes.set(face.sha256, request);
+  return request;
+}
 const key = (id: string, face: Face) => id + "/" + face.sha256;
 function loadFace(id: string, face: Face, embedded = activeResources()) {
   const k = key(id, face);
   const existing = decoded.get(k);
   if (existing) return existing;
   const promise = (async () => {
-    const file = embedded.get(face.url);
-    const source =
-      file ?? (await fetch(face.url, { credentials: "same-origin", redirect: "error" }));
-    if (source instanceof Response && !source.ok) throw new Error("Studio font unavailable");
-    const buffer = await source.arrayBuffer();
-    const digest = [...new Uint8Array(await crypto.subtle.digest("SHA-256", buffer))]
-      .map((n) => n.toString(16).padStart(2, "0"))
-      .join("");
-    if (buffer.byteLength !== face.bytes || digest !== face.sha256)
-      throw new Error("Studio font integrity mismatch");
+    const buffer = await fontBytes(face, embedded);
     const font = new FontFace("ONYX Studio " + id, buffer, {
       style: face.style,
       weight: face.weight,
@@ -231,7 +386,7 @@ export async function loadTextFont(
   await Promise.all(resources(id, style, text).map((f) => loadFace(id, f, embedded)));
 }
 
-/** A preset chip displays one script at one weight. Placed text still loads the full face set. */
+/** Previews request one script at one weight. Placed text still loads the full face set. */
 export async function loadPresetFont(
   id: string,
   style: "normal" | "italic",
@@ -241,7 +396,9 @@ export async function loadPresetFont(
   const face = resources(id, style, script === "ar" ? "خ" : "A").find((candidate) => {
     if (candidate.script !== script) return false;
     const [min, max = min] = candidate.weight.split(" ").map(Number);
-    return weight >= min! && weight <= max!;
+    const target =
+      candidate.family === id ? weight : closestWeight(studioFont(candidate.family), weight);
+    return target >= min! && target <= max!;
   });
   if (!face) throw new Error("Preset sample unavailable");
   await loadFace(id, face);

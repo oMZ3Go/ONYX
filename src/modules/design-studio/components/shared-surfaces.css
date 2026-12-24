@@ -15,7 +15,6 @@
 .ds-page[data-theme="light"] {
   --ds-rim: inset 0 1px 0 rgb(255 255 255 / 72%);
 }
-.ds-surface,
 .ds-page .ds-mobile-sheet {
   border-color: var(--ds-surface-edge);
   border-radius: var(--ds-surface-radius);
@@ -76,63 +75,6 @@
   .ds-page
     :is(.ds-add-reference, .ds-upload-add, .ds-overlay-primary, .ds-preview-back, .ds-library-add) {
     transition: none;
-  }
-}
-
-.ds-page .ds-header .ds-language a {
-  display: grid;
-  position: relative;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  color: var(--ds-text);
-  border-radius: var(--ds-control-radius);
-}
-.ds-page .ds-header .ds-language svg {
-  display: block;
-  width: 20px;
-  height: 20px;
-  transition: transform var(--ds-micro) var(--ds-ease);
-}
-.ds-language span {
-  position: absolute;
-  z-index: 12;
-  inset-inline-end: 0;
-  top: calc(100% + 4px);
-  pointer-events: none;
-  padding: 6px 10px;
-  border-radius: 6px;
-  background: var(--ds-window);
-  box-shadow: 0 3px 12px var(--ds-shadow);
-  white-space: nowrap;
-  visibility: hidden;
-}
-.ds-page .ds-language a:focus-visible span {
-  visibility: visible;
-}
-@media (hover: hover) {
-  .ds-page .ds-header .ds-language a:hover {
-    background: var(--ds-hover);
-  }
-  .ds-page .ds-header .ds-language a:hover svg {
-    transform: rotate(-15deg);
-  }
-  .ds-language a:hover span {
-    visibility: visible;
-    transition: visibility 0s 320ms;
-  }
-}
-.ds-page .ds-header .ds-language a:active {
-  background: var(--ds-selection-fill);
-}
-.ds-page .ds-header .ds-language a:active svg {
-  transform: scale(0.91);
-}
-@media (prefers-reduced-motion: reduce) {
-  .ds-page .ds-header .ds-language a svg {
-    transition: none;
-    transform: none;
   }
 }
 

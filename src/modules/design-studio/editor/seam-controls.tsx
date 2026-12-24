@@ -80,6 +80,7 @@ function sourceName(part: SeamFragment, { copy, locale, editor }: Props) {
 function selectSource(editor: Editor, side: Side, id: string) {
   if (editor.state.view !== "both") editor.controller.setView(side);
   editor.controller.select(side, [id]);
+  editor.inspectSelection?.();
 }
 export function FragmentHits({
   parts,

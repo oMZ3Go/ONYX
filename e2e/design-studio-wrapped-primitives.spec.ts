@@ -1,3 +1,5 @@
+import { editSelection, openTool } from "./studio-panels";
+import { setStudioView } from "./studio-controls";
 import { readFile } from "node:fs/promises";
 import sharp from "sharp";
 import { test, expect, type Page } from "./browser-test";
@@ -66,14 +68,14 @@ async function ink(page: Page, label: string, value: string) {
 }
 async function place(page: Page, shape: "circle" | "line" | "star", side: Side) {
   await page.goto("/en/design-studio");
-  const views = page.locator(".ds-view-control button");
-  await views.nth(side === "front" ? 0 : 1).click();
-  await page.locator("#ds-tool-shapes").click();
+  await setStudioView(page, side);
+  await openTool(page, "shapes");
   const library = page.locator(".ds-vector-library:visible");
   await library.getByRole("button", { name: copy.vectors.shapes, exact: true }).click();
   await library.locator('[data-vector-id="' + shape + '"]').click();
   await library.locator(".ds-vector-add").click();
-  await views.nth(2).click();
+  await editSelection(page);
+  await setStudioView(page, "both");
   const lock = page
     .locator(".ds-properties")
     .getByRole("button", { name: copy.elementPanel.proportional, exact: true });
@@ -191,14 +193,15 @@ for (const side of ["front", "back"] as const) {
         route.fulfill({ contentType: "image/png", body: diagnostic }),
       );
       await page.goto("/en/design-studio");
-      const views = page.locator(".ds-view-control button");
-      await views.nth(side === "front" ? 0 : 1).click();
+      await setStudioView(page, side);
+      await openTool(page, "artwork");
       await page.locator(".ds-artwork").first().click();
       await page
         .locator(".ds-properties")
         .getByRole("button", { name: copy.properties.add, exact: true })
         .click();
-      await views.nth(2).click();
+      await editSelection(page);
+      await setStudioView(page, "both");
       const link = page
         .locator(".ds-properties")
         .getByRole("button", { name: copy.elementPanel.proportional, exact: true });
@@ -494,7 +497,7 @@ test("a rotated asymmetric star keeps its tips, shadow and clear notches across 
   await adjust(page, copy.textTools.offsetX, 15);
   await adjust(page, copy.textTools.offsetY, -8);
   await page
-    .locator(".ds-properties")
+    .locator(".ds-element-actions")
     .getByRole("button", { name: copy.elementPanel.flipX, exact: true })
     .click();
   await move(page, 887, 445);

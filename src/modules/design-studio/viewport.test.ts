@@ -77,3 +77,10 @@ describe("preview viewport geometry", () => {
     }
   });
 });
+it("resizes continuously through the laptop fit threshold", () => {
+  const fit = (width: number) => fitViewport(width, 600, [wide]).width;
+  for (let width = 690; width < 711; width++) {
+    expect(fit(width + 1) - fit(width)).toBeGreaterThanOrEqual(0);
+    expect(fit(width + 1) - fit(width)).toBeLessThanOrEqual(1);
+  }
+});

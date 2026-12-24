@@ -8,6 +8,7 @@ import { hasSeamRegistration, seamScene } from "../editor/seam-mapping";
 import { loadTextFont, verifiedTextFont } from "../editor/text-fonts";
 import { layoutText, drawText } from "../editor/text-layout";
 import { textSettings } from "../editor/text-model";
+import { textPaintScale } from "../editor/text-stretch";
 import { vectorDrawing } from "../editor/vector-paths";
 import { drawVector } from "../editor/vector-render";
 import { drawEditedImage } from "../editor/image-render";
@@ -190,10 +191,10 @@ export class ProjectPaint {
       await loadTextFont(object.fontId, object.style, object.text, this.content.resources);
       const settings = textSettings(object),
         layout = layoutText(settings);
-      const scale = Math.min(t.width / layout.width, t.height / layout.height);
+      const scale = textPaintScale(layout, settings, t);
       return (ctx) => {
-        ctx.scale(scale, scale);
-        ctx.translate(-layout.width / 2, -t.height / (2 * scale));
+        ctx.scale(scale.x, scale.y);
+        ctx.translate(-layout.width / 2, -t.height / (2 * scale.y));
         drawText(ctx, settings, layout);
       };
     }

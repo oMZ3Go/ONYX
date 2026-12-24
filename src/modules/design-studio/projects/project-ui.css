@@ -1,6 +1,6 @@
 ﻿.ds-project-library {
   display: grid;
-  gap: 18px;
+  gap: var(--ds-block-gap);
   min-width: 0;
   padding: 8px 2px 16px;
   container-type: inline-size;
@@ -59,19 +59,15 @@
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   gap: 9px 11px;
-  padding: 13px;
-  border: 1px solid var(--ds-surface-edge);
-  border-radius: 12px;
-  background: linear-gradient(120deg, var(--ds-chrome-selected), var(--ds-window-well) 80%);
+  padding: var(--ds-panel-gap);
+  border-radius: var(--ds-control-radius);
+  background: var(--ds-section);
 }
 .ds-project-mark {
   display: grid;
   place-items: center;
-  width: 42px;
-  height: 42px;
-  border: 1px solid var(--ds-surface-edge);
-  border-radius: 10px;
-  background: var(--ds-window-well);
+  width: 34px;
+  height: 34px;
   color: var(--ds-accent);
 }
 .ds-project-mark svg {
@@ -228,7 +224,7 @@
 }
 .ds-project-card-info {
   display: grid;
-  padding: 10px 12px 12px;
+  padding: var(--ds-panel-gap);
   gap: 4px;
 }
 .ds-project-card time {
@@ -265,11 +261,10 @@
   justify-items: start;
   gap: 5px;
   border-radius: 10px;
-  padding: 14px;
-  border: 1px dashed var(--ds-surface-edge);
+  padding: 4px;
 }
 .ds-project-empty .ds-project-mark {
-  margin-block-end: 3px;
+  display: none;
 }
 .ds-project-empty strong {
   font-size: 0.92rem;

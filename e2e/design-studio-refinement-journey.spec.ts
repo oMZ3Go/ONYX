@@ -1,3 +1,4 @@
+import { editSelection, openTool, showLayers } from "./studio-panels";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -67,7 +68,7 @@ async function gesture(page: Page, path: [number, number][]) {
   await page.mouse.up();
 }
 async function applyImage(page: Page, bytes: Buffer, circle: boolean) {
-  await page.locator("#ds-tool-upload").click();
+  await openTool(page, "upload");
   await page.locator(".ds-upload-library:visible input[type=file]").setInputFiles({
     name: circle ? "dawn.png" : "summit.png",
     mimeType: "image/png",
@@ -104,14 +105,17 @@ async function applyImage(page: Page, bytes: Buffer, circle: boolean) {
     .locator(".ds-part-field select")
     .selectOption(circle ? "pocket" : "sleeve-wearer-right");
   await preview.locator(".ds-preview-add").click();
+  await editSelection(page);
   await expect(page.locator(".ds-part-control select")).toHaveValue(
     circle ? "pocket" : "sleeve-wearer-right",
   );
 }
 async function create(page: Page, originals: Buffer[]) {
   await page.goto("/en/design-studio");
+  await page.locator(".ds-arrange-done").click();
   await setStudioView(page, "front");
   const garment = page.locator(".ds-garments img");
+  await openTool(page, "garment");
   await page.locator("[data-hoodie-color=blue]").click();
   await expect(garment).toHaveAttribute("src", /front-blue\.svg$/);
   await applyImage(page, originals[0]!, true);
@@ -125,31 +129,33 @@ async function create(page: Page, originals: Buffer[]) {
   const y = page.getByRole("spinbutton", { name: copy.editor.centerY, exact: true });
   expect(Number(await y.inputValue())).toBeGreaterThan(570);
   await position(page, 177, 887, 679);
-  await page.locator("#ds-tool-text").click();
+  await openTool(page, "text");
   const text = page.locator(".ds-text-library:visible");
   await text.locator("textarea").fill(phrase);
   await text.locator(".ds-part-field select").selectOption("torso-full");
   await text.locator(".ds-text-add").click();
+  await editSelection(page);
   await page.locator(".ds-text-inspector select[data-font]").selectOption("amiri");
   await position(page, 366, 887, 406);
   await applyImage(page, originals[1]!, false);
   await position(page, 265, 430, 419);
-  await page.locator("#ds-tool-shapes").click();
+  await openTool(page, "shapes");
   const vectors = page.locator(".ds-vector-library:visible");
   await vectors.getByRole("button", { name: copy.vectors.stickers, exact: true }).click();
   await vectors.getByRole("combobox", { name: copy.vectors.category }).selectOption("energy");
   await vectors.getByRole("button", { name: "Afterburn", exact: true }).click();
   await vectors.locator(".ds-vector-add").click();
+  await editSelection(page);
   await page.locator(".ds-vector-inspector input[type=color]").first().fill("#ef855b");
   await position(page, 210, 1189, 665);
   await page.locator(".ds-part-control select").selectOption("torso-full");
   await page.locator(".ds-seam-control input").check();
   // The sleeve and the wrapped flame are a pair. Mirror them in a single
   // multi-selection operation to carry both motifs across the garment.
-  await page
-    .locator(".ds-editor-layer[data-garment-part=sleeve-wearer-right] .ds-layer-name")
-    .click();
+  await showLayers(page);
+  await page.locator(".ds-editor-layer[data-garment-part=sleeve-wearer-right] input").check();
   await expect(page.locator(".ds-editor-layer[data-selected=true]")).toHaveCount(2);
+  await page.locator(".ds-layer-edit").click();
   await page
     .locator(".ds-transform-controls")
     .getByRole("button", { name: "Design Placement" })
@@ -158,10 +164,11 @@ async function create(page: Page, originals: Buffer[]) {
     .locator(".ds-garment-actions:modal")
     .getByRole("button", { name: "Create mirrored copy · Left ↔ right" })
     .click();
+  await showLayers(page);
   await expect(page.locator(".ds-editor-layer[data-garment-part=sleeve-wearer-left]")).toHaveCount(
     1,
   );
-  await page.getByRole("button", { name: copy.properties.garment, exact: true }).click();
+  await openTool(page, "garment");
   await page.locator("[data-hoodie-color=black]").click();
   await expect(garment).toHaveAttribute("src", /front-black\.svg$/);
   await page.getByRole("button", { name: copy.workspace.undo, exact: true }).click();
@@ -182,8 +189,8 @@ async function restore(page: Page) {
   await expect(page.locator(".ds-save-status")).toHaveText("Saved");
   await setStudioView(page, "front");
   await expect(page.locator(".ds-editor-layer")).toHaveCount(6);
-  await page.locator("#ds-tool-text").click();
-  const library = page.locator(".ds-library-tools:visible");
+  await openTool(page, "text");
+  const library = page.locator("#ds-library-panel");
   await library.hover();
   await page.mouse.wheel(0, -4000);
   await expect.poll(() => library.evaluate((el) => el.scrollTop)).toBe(0);
@@ -197,7 +204,9 @@ async function restore(page: Page) {
     ["sleeve-wearer-right", "1.03"],
     ["sleeve-wearer-left", "1.03"],
   ] as const) {
+    await showLayers(page);
     await page.locator(`.ds-editor-layer[data-garment-part=${part}] .ds-layer-name`).click();
+    await editSelection(page);
     await page.locator(".ds-transform-controls .ds-image-edit").click();
     const dialog = page.locator(".ds-image-editor:modal");
     await expect(
@@ -208,6 +217,7 @@ async function restore(page: Page) {
     await range.fill(zoom);
     await dialog.locator(".ds-edit-apply").click();
     await expect(dialog).toHaveCount(0);
+    await showLayers(page);
     await page.locator(`.ds-editor-layer[data-garment-part=${part}] .ds-layer-name`).click();
   }
 }
@@ -318,7 +328,9 @@ test("Dawn: circular pocket print, mirrored lasso sleeves, Arabic text and a wra
         if (path.endsWith(".png") && !copy.get(path)?.equals(bytes))
           expect((await raster(copy.get(path)!)).equals(await raster(bytes)), path).toBe(true);
       await setStudioView(page, "front");
+      await showLayers(page);
       await page.locator(".ds-editor-layer[data-garment-part=pocket] .ds-layer-name").click();
+      await editSelection(page);
       await setNumber(page, en.designStudio.editor.centerY, 688);
       const edited = documentOf(await exportFile(page, info.outputPath("dawn-edited.ox")));
       expect(edited.garment.sizeId).toBe("L");

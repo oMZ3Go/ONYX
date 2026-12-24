@@ -1,3 +1,4 @@
+import { AddButton } from "./add-button";
 import Image from "next/image";
 import { useState } from "react";
 import type { CatalogArtwork, LocalizedStudioProps } from "../types";
@@ -129,6 +130,7 @@ export function PlacementInspector({
         {asset.graphic ??
           (asset.thumbnail && (
             <Image
+              draggable={false}
               src={asset.thumbnail}
               width={asset.width}
               height={asset.height}
@@ -143,17 +145,15 @@ export function PlacementInspector({
       </button>
       <div className="ds-placement-actions">
         <DraftPlacement editor={editor} copy={copy} locale={locale} placement={placement} />
-        <button
-          type="button"
+        <AddButton
           className="ds-add-reference"
           onClick={(event) => onPlace({ ...draft, garmentPart: placement.value }, side, event)}
         >
-          <StudioIcon name="plus" />
           {copy.properties.add}
           <span className="ds-placement-side-name" aria-hidden="true">
             {copy.workspace[side]}
           </span>
-        </button>
+        </AddButton>
       </div>
       {asset.unit !== "viewBox" && (
         <dl>

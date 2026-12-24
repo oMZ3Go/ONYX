@@ -1,5 +1,8 @@
+import { openTool } from "./studio-panels";
 import { test, expect } from "./browser-test";
 import {
+  openStudioSettings,
+  confirmStudioSettings,
   selectMobileTab,
   setStudioView,
   showEditingTools,
@@ -17,8 +20,11 @@ for (const locale of ["en", "ar"] as const) {
     locale + " preview and arrangement share native focus, backdrop and reversible dismissal",
     async ({ page }) => {
       await page.setViewportSize({ width: 1366, height: 768 });
+      // Inspect the full motion track independently of Auto adapting under test load.
+      await page.addInitScript(() => localStorage.setItem("onyx-studio-performance-v1", "high"));
       await page.goto("/" + locale + "/design-studio");
       await setStudioTheme(page, locale === "en" ? "light" : "dark");
+      await openTool(page, "artwork");
       const preview = page.locator(".ds-library-preview").nth(1);
       const arrange = page.locator(".ds-arrange-trigger");
       for (const reducedMotion of ["no-preference", "reduce"] as const) {
@@ -110,7 +116,7 @@ for (const locale of ["en", "ar"] as const) {
 
   test(
     locale +
-      " desktop view rail, mobile View menu and complete editing toolbar stay reachable at normal and fullscreen sizes",
+      " desktop and mobile View menus and complete editing toolbar stay reachable at normal and fullscreen sizes",
     async ({ page }, info) => {
       test.setTimeout(120000);
       const records = [];
@@ -131,7 +137,7 @@ for (const locale of ["en", "ar"] as const) {
         await page.setViewportSize({ width, height });
         await expect(page.locator(".ds-viewport")).toHaveAttribute("data-max-zoom", /\d+/);
         for (const fullscreen of [false, true]) {
-          if (fullscreen) await page.locator("#ds-fullscreen").click();
+          if (fullscreen && width < 1000) await page.locator("#ds-fullscreen").click();
           await page.evaluate(
             () =>
               new Promise<void>((resolve) =>
@@ -141,8 +147,11 @@ for (const locale of ["en", "ar"] as const) {
           await expect(page.locator(".ds-tools-trigger")).toHaveCount(0);
           const mobile = width < 1000;
           if (mobile) await showEditingTools(page);
+          else await openStudioSettings(page);
           const grid = page.locator(
-            mobile ? "#ds-tools-menu-menu [data-item=grid]" : ".ds-grid-toggle",
+            mobile
+              ? "#ds-tools-menu-menu [data-item=grid]"
+              : ".ds-arrange-settings [data-setting=grid]",
           );
           if ((await grid.getAttribute(mobile ? "aria-checked" : "aria-pressed")) === "true")
             await grid.click();
@@ -152,9 +161,13 @@ for (const locale of ["en", "ar"] as const) {
           if (mobile) {
             await expect(page.locator("#ds-tools-menu-menu [data-item=snap]")).toBeInViewport();
             await page.keyboard.press("Escape");
+          } else {
+            await expect(page.locator("[data-setting=snap]")).toBeEnabled();
+            await confirmStudioSettings(page);
           }
           const after = await bounds();
           expect(after).toEqual(before);
+          if (fullscreen && !mobile) await page.locator("#ds-fullscreen").click();
           const state = await page.locator(".ds-canvas").evaluate((canvas) => {
             const rect = (s: string) => canvas.querySelector(s)!.getBoundingClientRect();
             const hit = (el: Element) => {
@@ -167,7 +180,7 @@ for (const locale of ["en", "ar"] as const) {
             const stage = rect(".ds-stage"),
               rail = rect(".ds-view-control,#ds-view-menu"),
               bar = canvas.querySelector<HTMLElement>(".ds-workspace-actions")!;
-            const magnet = mobile ? null : rect(".ds-snap-toggle"),
+            const magnet = mobile ? null : rect(".ds-smart-toggle"),
               mainRail = mobile ? null : rect(".ds-command-bank");
             const pointer = rect(".ds-select-tool,.ds-mode-toggle"),
               svg = rect(".ds-select-tool svg,.ds-mode-toggle svg");
@@ -178,14 +191,11 @@ for (const locale of ["en", "ar"] as const) {
             ].filter((button) => button.getClientRects().length);
             return {
               stageHeight: stage.height,
-              garmentOffset: mobile
-                ? Math.abs(
-                    rect(".ds-garments img").x +
-                      rect(".ds-garments img").width / 2 -
-                      (canvas.getBoundingClientRect().left +
-                        canvas.getBoundingClientRect().width / 2),
-                  )
-                : 0,
+              garmentOffset: Math.abs(
+                rect(".ds-garments img").x +
+                  rect(".ds-garments img").width / 2 -
+                  (canvas.getBoundingClientRect().left + canvas.getBoundingClientRect().width / 2),
+              ),
               railRight:
                 canvas.dataset.mobile === "true"
                   ? canvas.querySelector(".ds-view-control") === null &&
@@ -195,16 +205,19 @@ for (const locale of ["en", "ar"] as const) {
                         rail.width / 2 -
                         (bar.getBoundingClientRect().x + bar.getBoundingClientRect().width / 2),
                     ) < 1
-                  : rail.left >= stage.right,
+                  : mainRail !== null && rail.left >= mainRail.left && rail.right <= mainRail.right,
               iconOffset: [
                 Math.abs(pointer.x + pointer.width / 2 - (svg.x + svg.width / 2)),
                 Math.abs(pointer.y + pointer.height / 2 - (svg.y + svg.height / 2)),
               ],
               toolbarHeight: bar.clientHeight,
               overflow: bar.scrollWidth - bar.clientWidth,
-              magnetGap: magnet && mainRail ? magnet.top - mainRail.bottom : null,
-              editingCount: canvas.querySelectorAll(".ds-editing-rail button").length,
-              collapsedHistory: Boolean(canvas.querySelector(".ds-navigation-trigger")),
+              magnetGap:
+                magnet && mainRail
+                  ? Math.min(magnet.top - mainRail.top, mainRail.bottom - magnet.bottom)
+                  : null,
+              editingCount: canvas.querySelectorAll(".ds-editing-rail button:not([data-item])")
+                .length,
               actions: buttons.map((el) => ({
                 name: el.getAttribute("aria-label"),
                 reachable: hit(el),
@@ -216,9 +229,9 @@ for (const locale of ["en", "ar"] as const) {
           expect(state.garmentOffset).toBeLessThan(1);
           expect(state.overflow).toBeLessThanOrEqual(1);
           expect(Math.max(...state.iconOffset)).toBeLessThan(1);
-          if (!mobile) expect(state.magnetGap).toBeGreaterThanOrEqual(5);
-          expect(state.editingCount).toBe(mobile ? 0 : 6);
-          expect(state.actions.length).toBe(mobile ? 7 : state.collapsedHistory ? 15 : 16);
+          if (!mobile) expect(state.magnetGap).toBeCloseTo(4, 1);
+          expect(state.editingCount).toBe(mobile ? 0 : 4);
+          expect(state.actions.length).toBe(mobile ? 7 : 10);
           for (const action of state.actions) {
             expect(action.reachable, width + " " + action.name).toBe(true);
             expect(action.size, width + " " + action.name).toBeGreaterThanOrEqual(44);
@@ -241,7 +254,8 @@ for (const locale of ["en", "ar"] as const) {
     async ({ page }) => {
       await page.goto("/" + locale + "/design-studio");
       await page.emulateMedia({ reducedMotion: "reduce" });
-      await page.locator(".ds-view-control button").first().click();
+      await setStudioView(page, "front");
+      await openTool(page, "artwork");
       await page.locator(".ds-library-add").first().click();
       const hit = page.locator(".ds-garments .ds-object-hit").first(),
         surface = page.locator(".ds-garments .ds-editor-surface").first();

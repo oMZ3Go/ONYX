@@ -4,7 +4,6 @@ import { isInk, rememberInk, useRecentInks } from "./recent-inks";
 import { StudioIcon } from "./studio-icon";
 
 // Source colors from the ONYX brand and Studio ink tokens. Document colors stay theme independent.
-const inks = ["#f3f7fa", "#102e40", "#a8d2e6", "#8aa9ba", "#171717"];
 const creationInks = ["#000000", "#ffffff", "#8aa9ba", "#1a3651", "#a8d2e6", "#dddddd"];
 
 function luminance(color: string) {
@@ -96,7 +95,6 @@ export function Ink({
   copy,
   change,
   preview,
-  swatches = false,
   textInk = false,
   creationPalette,
 }: {
@@ -105,7 +103,6 @@ export function Ink({
   copy: StudioCopy;
   change: (s: string) => void;
   preview?: (s: string) => void;
-  swatches?: boolean;
   textInk?: boolean;
   creationPalette?: string;
 }) {
@@ -198,7 +195,6 @@ export function Ink({
           choose={finish}
         />
       )}
-      {swatches && <SwatchRow colors={inks} label={label} value={value} choose={finish} />}
     </fieldset>
   );
 }

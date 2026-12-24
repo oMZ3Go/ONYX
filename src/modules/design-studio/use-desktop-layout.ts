@@ -1,5 +1,13 @@
-import { useMemo, useSyncExternalStore } from "react";
-import { desktopLayoutKey, readDesktopLayout, type DesktopLayout } from "./desktop-layout";
+import { useMemo, useState, useSyncExternalStore } from "react";
+import type { Locale } from "@/i18n/config";
+import {
+  defaultDesktopLayout,
+  desktopLayoutKey,
+  oldDesktopLayoutKey,
+  readDesktopLayout,
+  type UpdateLayout,
+  type DesktopLayout,
+} from "./desktop-layout";
 import { panelPreferenceKey } from "./panel-layout";
 
 let memory: string | null = null;
@@ -10,18 +18,13 @@ function snapshot() {
   try {
     return (
       localStorage.getItem(desktopLayoutKey) ??
-      `legacy:${localStorage.getItem(panelPreferenceKey) ?? ""}`
+      localStorage.getItem(oldDesktopLayoutKey) ??
+      localStorage.getItem(panelPreferenceKey) ??
+      ""
     );
   } catch {
     return memory ?? "";
   }
-}
-function parse(raw: string, defaultWidth: number) {
-  if (raw === "legacy:" || raw === "") {
-    const layout = readDesktopLayout(null);
-    return { ...layout, widths: { left: defaultWidth, right: defaultWidth } };
-  }
-  return raw.startsWith("legacy:") ? readDesktopLayout(null, raw.slice(7)) : readDesktopLayout(raw);
 }
 function subscribe(notify: () => void) {
   const external = (event: StorageEvent) => {
@@ -29,7 +32,12 @@ function subscribe(notify: () => void) {
       unsaved = false;
       memory = event.newValue;
     }
-    if (event.key === desktopLayoutKey || event.key === panelPreferenceKey || event.key === null)
+    if (
+      event.key === desktopLayoutKey ||
+      event.key === oldDesktopLayoutKey ||
+      event.key === panelPreferenceKey ||
+      event.key === null
+    )
       notify();
   };
   window.addEventListener("storage", external);
@@ -39,13 +47,19 @@ function subscribe(notify: () => void) {
     window.removeEventListener(changed, notify);
   };
 }
-export function useDesktopLayout(defaultWidth: number) {
-  const raw = useSyncExternalStore(subscribe, snapshot, () => "");
-  const layout = useMemo(() => parse(raw, defaultWidth), [raw, defaultWidth]);
-  function update(change: (current: DesktopLayout) => DesktopLayout) {
-    const current = parse(snapshot(), defaultWidth);
+export function useDesktopLayout(defaultWidth: number, locale: Locale) {
+  const raw = useSyncExternalStore(subscribe, snapshot, () => null);
+  const base = useMemo(
+    () => defaultDesktopLayout(defaultWidth, locale === "ar" ? "right" : "left"),
+    [defaultWidth, locale],
+  );
+  const layout = useMemo(() => readDesktopLayout(raw, base), [raw, base]);
+  // Only a confirmed arrangement writes the store. Preview also leaves onboarding intact.
+  const [preview, setPreview] = useState<DesktopLayout | null>(null);
+  const update: UpdateLayout = (change) => {
+    const current = readDesktopLayout(snapshot(), base);
     const next = change(current);
-    if (current === next) return;
+    if (current === next && current !== base) return;
     memory = JSON.stringify(next);
     try {
       localStorage.setItem(desktopLayoutKey, memory);
@@ -54,6 +68,6 @@ export function useDesktopLayout(defaultWidth: number) {
       unsaved = true;
     }
     window.dispatchEvent(new Event(changed));
-  }
-  return [layout, update] as const;
+  };
+  return [preview ?? layout, update, raw !== null && layout === base, setPreview, layout] as const;
 }

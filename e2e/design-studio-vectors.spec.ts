@@ -1,4 +1,5 @@
-import { selectMobileTab } from "./studio-controls";
+import { editSelection, openTool, showLayers } from "./studio-panels";
+import { setStudioView, selectMobileTab } from "./studio-controls";
 import { createHash } from "node:crypto";
 import { test, expect, type Page } from "./browser-test";
 import en from "../messages/en.json";
@@ -27,7 +28,7 @@ for (const locale of ["en", "ar"] as const) {
     async ({ page }, info) => {
       await page.emulateMedia({ reducedMotion: "reduce" });
       await page.goto("/" + locale + "/design-studio");
-      await page.locator("#ds-tool-shapes").click();
+      await openTool(page, "shapes");
       const library = page.locator(".ds-vector-library"),
         root = page.locator(".ds-page");
       await library.getByRole("button", { name: copy.vectors.stickers, exact: true }).click();
@@ -45,10 +46,23 @@ for (const locale of ["en", "ar"] as const) {
       await library.locator(".ds-vector-add").click();
       await library.locator(".ds-vector-add").click();
       await expect(page.locator(".ds-object-hit")).toHaveCount(2);
+      await showLayers(page);
       const ids = await page
         .locator(".ds-editor-layer")
         .evaluateAll((rows) => rows.map((r) => r.getAttribute("data-layer-id")));
       expect(new Set(ids).size).toBe(2);
+      await page.locator(".ds-layer-edit").click();
+      const regions = page.locator(".ds-vector-inspector .ds-ink-fields > legend");
+      await expect(regions).toHaveText(sticker.colorLabels.map((label) => label[locale]));
+      for (const legend of await regions.all()) {
+        expect(await legend.evaluate((el) => getComputedStyle(el).clipPath)).toBe("none");
+        expect((await legend.boundingBox())!.height).toBeGreaterThan(10);
+      }
+      await expect
+        .poll(() =>
+          page.locator("#ds-inspector-panel").evaluate((el) => el.scrollWidth - el.clientWidth),
+        )
+        .toBe(0);
       const hex = page.locator(".ds-vector-inspector").getByRole("textbox", {
         name: sticker.colorLabels[0]![locale] + " · HEX",
         exact: true,
@@ -71,6 +85,7 @@ for (const locale of ["en", "ar"] as const) {
       await expect(library.locator(".ds-vector-placement input[type=color]")).toHaveCount(0);
       await library.locator(".ds-vector-preview").click();
       await dialog.locator(".ds-preview-add").click();
+      await editSelection(page);
       await expect(page.locator(".ds-vector-inspector")).toContainText(copy.vectors.fixed);
       await expect(page.locator(".ds-vector-inspector input[type=color]")).toHaveCount(0);
       await info.attach("sticker-collection-" + locale, {
@@ -84,11 +99,8 @@ for (const locale of ["en", "ar"] as const) {
     async ({ page }, info) => {
       await page.emulateMedia({ reducedMotion: "reduce" });
       await page.goto("/" + locale + "/design-studio");
-      await page
-        .locator(".ds-view-control")
-        .getByRole("button", { name: copy.workspace.both, exact: true })
-        .click();
-      await page.locator("#ds-tool-shapes").click();
+      await setStudioView(page, "both");
+      await openTool(page, "shapes");
       const lib = page.locator(".ds-vector-library");
       await lib.getByRole("button", { name: copy.vectors.shapes, exact: true }).click();
       await lib
@@ -97,6 +109,7 @@ for (const locale of ["en", "ar"] as const) {
       await expect(lib.locator(".ds-vector-card")).toHaveCount(shapeCatalog.length);
       await lib.locator('[data-vector-id="star"]').click();
       await lib.locator(".ds-vector-add").click();
+      await editSelection(page);
       const hit = page.locator('[data-editor-side="front"] .ds-object-hit');
       await expect(hit).toHaveCount(1);
       await expect(page.locator('[data-editor-side="back"] .ds-object-hit')).toHaveCount(0);
@@ -154,11 +167,17 @@ for (const locale of ["en", "ar"] as const) {
       await expect(cap).toHaveCount(0);
       await style.selectOption("dash");
       await cap.selectOption("square");
+      await showLayers(page);
       await expect(thumbnail).toHaveAttribute("stroke-linecap", "square");
+      await page.locator(".ds-layer-edit").click();
+      await props.locator("summary").click();
       const squareDashes = await nativeInk();
       await style.selectOption("dot");
       await expect(cap).toHaveCount(0);
+      await showLayers(page);
       await expect(thumbnail).toHaveAttribute("stroke-linecap", "round");
+      await page.locator(".ds-layer-edit").click();
+      await props.locator("summary").click();
       const roundDots = await nativeInk();
       expect(roundDots).not.toBe(squareDashes);
       await style.selectOption("dash");
@@ -178,6 +197,7 @@ for (const locale of ["en", "ar"] as const) {
       await expect(blur).toHaveValue("4");
       await expect(props.getByRole("slider", { name: copy.vectors.radius })).toHaveCount(0);
       await page.locator(".ds-seam-control input").check();
+      await showLayers(page);
       await expect(page.locator(".ds-editor-layer .ds-seam-badge")).toHaveCount(1);
       await info.attach("shape-properties-" + locale, {
         body: await page.screenshot(),
@@ -225,6 +245,7 @@ test("the same dimension link applies to catalog artwork, uploads, text, sticker
     await field.press("Enter");
   };
   const checkFrame = async () => {
+    await editSelection(page);
     const hit = page.locator(".ds-garments .ds-object-hit").last();
     const read = async () => JSON.parse((await hit.getAttribute("data-transform"))!);
     const original = await read();
@@ -242,9 +263,10 @@ test("the same dimension link applies to catalog artwork, uploads, text, sticker
     await set(height, 70);
     expect(await read()).toEqual({ ...original, width: 100, height: 70 });
   };
+  await openTool(page, "artwork");
   await page.locator(".ds-library-add:visible").first().click();
   await checkFrame();
-  await page.locator("#ds-tool-upload").click();
+  await openTool(page, "upload");
   await page.locator(".ds-upload-library input[type=file]").setInputFiles({
     name: "dimension-sample.png",
     mimeType: "image/png",
@@ -254,11 +276,11 @@ test("the same dimension link applies to catalog artwork, uploads, text, sticker
   });
   await page.locator(".ds-image-preview:modal .ds-preview-add").click();
   await checkFrame();
-  await page.locator("#ds-tool-text").click();
+  await openTool(page, "text");
   await page.locator(".ds-text-library textarea").fill("TYPE 012");
   await page.locator(".ds-text-add").click();
   await checkFrame();
-  await page.locator("#ds-tool-shapes").click();
+  await openTool(page, "shapes");
   const lib = page.locator(".ds-vector-library");
   await lib.getByRole("button", { name: copy.vectors.stickers, exact: true }).click();
   await lib.locator(".ds-vector-card").first().click();

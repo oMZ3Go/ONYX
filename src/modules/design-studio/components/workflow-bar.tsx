@@ -2,7 +2,6 @@ import Image from "next/image";
 import { Icon } from "@/components/icon";
 import { formatPrice } from "@/modules/catalog/contracts";
 import { StudioIcon } from "./studio-icon";
-import { embeddedURL } from "../projects/active-resources";
 import type {
   AvailableVariant,
   GarmentProduct,
@@ -28,16 +27,15 @@ export function WorkflowBar({
   return (
     <footer className="ds-workflow" inert={reviewing}>
       <div className="ds-workflow-product">
-        <span className="ds-product-thumbnail">
-          <Image
-            src={embeddedURL(variant.mockups.front.originalSrc) ?? variant.mockups.front.src}
-            width={variant.mockups.front.width}
-            height={variant.mockups.front.height}
-            unoptimized={variant.mockups.front.originalSrc.endsWith(".webp")}
-            alt=""
-            sizes="84px"
-          />
-        </span>
+        <Image
+          draggable={false}
+          className="ds-rabbit"
+          src="/brand/onyx-rabbit.png"
+          alt=""
+          width={205}
+          height={318}
+          unoptimized
+        />
         <div>
           <strong>{product.name[locale]}</strong>
           <p>
@@ -47,7 +45,11 @@ export function WorkflowBar({
       </div>
       <ol className="ds-steps" aria-label={copy.workflow.steps}>
         {(["design", "review", "order"] as const).map((step, index) => (
-          <li key={step} aria-current={index === 0 ? "step" : undefined}>
+          <li
+            aria-disabled={index === 2 || undefined}
+            key={step}
+            aria-current={index === 0 ? "step" : undefined}
+          >
             <span>{index + 1}</span>
             <span>{copy.workflow[step]}</span>
           </li>
@@ -68,6 +70,7 @@ export function WorkflowBar({
           type="button"
           className="ds-continue"
           onClick={onReview}
+          disabled={save.state === "saving"}
           aria-describedby="ds-workflow-note"
         >
           <span>{copy.workflow.continue}</span>

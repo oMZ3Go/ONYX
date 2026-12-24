@@ -1,7 +1,14 @@
+import { editSelection, openTool, showLayers } from "./studio-panels";
 import sharp from "sharp";
 import { mkdir } from "node:fs/promises";
 import { expect, test, type Locator } from "./browser-test";
-import { setStudioTheme } from "./studio-controls";
+import {
+  openStudioSettings,
+  confirmStudioSettings,
+  setStudioView,
+  toggleStudioSetting,
+  setStudioTheme,
+} from "./studio-controls";
 import en from "../messages/en.json";
 import ar from "../messages/ar.json";
 
@@ -59,12 +66,13 @@ for (const locale of ["en", "ar"] as const) {
       );
       await page.goto("/" + locale + "/design-studio");
       await setStudioTheme(page, locale === "en" ? "dark" : "light");
-      const views = page.locator(".ds-view-control button");
-      await views.nth(side === "back" ? 1 : 0).click();
+      await setStudioView(page, side);
+      await openTool(page, "artwork");
       await page.locator(".ds-artwork").first().click();
       const inspector = page.locator(".ds-properties");
       await inspector.getByRole("button", { name: copy.properties.add, exact: true }).click();
-      await views.nth(2).click();
+      await editSelection(page);
+      await setStudioView(page, "both");
       const source = page.locator('.ds-garments [data-editor-side="' + side + '"]');
       const target = page.locator('.ds-garments [data-editor-side="' + dest + '"]');
       const wrap = page
@@ -124,7 +132,9 @@ for (const locale of ["en", "ar"] as const) {
         await save(name);
       }
       await move(586, 660);
-      const flipX = inspector.getByRole("button", { name: copy.elementPanel.flipX, exact: true });
+      const flipX = page
+        .locator(".ds-element-actions")
+        .getByRole("button", { name: copy.elementPanel.flipX, exact: true });
       await flipX.click();
       // The transparent window remains clear beside an opaque green sample on the
       // same continuation. A rectangular substitute would fill the window.
@@ -137,9 +147,11 @@ for (const locale of ["en", "ar"] as const) {
       await expect(links).toHaveAttribute("data-seam-edges", /bottom/);
       await mark(1152, 705, 0);
       await mark(800, 51, 3);
+      await showLayers(page);
       await expect(page.locator(".ds-layers:visible .ds-editor-layer")).toHaveCount(1);
       await save("corner");
-      await page.getByRole("button", { name: copy.editor.clip, exact: true }).click();
+      await page.locator(".ds-layer-edit").click();
+      await toggleStudioSetting(page, "clip");
       await mark(1152, 705, 0);
       await mark(800, 51, 3);
       // Transferred red source pixels are absent from the source when the mask is off.
@@ -151,8 +163,14 @@ for (const locale of ["en", "ar"] as const) {
         .click();
       await number(copy.editor.height, 140);
       await number(copy.editor.rotationDeg, 30);
-      await inspector.getByRole("button", { name: copy.elementPanel.flipX, exact: true }).click();
-      await inspector.getByRole("button", { name: copy.elementPanel.flipY, exact: true }).click();
+      await page
+        .locator(".ds-element-actions")
+        .getByRole("button", { name: copy.elementPanel.flipX, exact: true })
+        .click();
+      await page
+        .locator(".ds-element-actions")
+        .getByRole("button", { name: copy.elementPanel.flipY, exact: true })
+        .click();
       await number(copy.elementPanel.opacity, 65);
       await mark(1155, 630, 3, 166);
       await move(887, -2000);
@@ -168,25 +186,25 @@ for (const locale of ["en", "ar"] as const) {
       await setStudioTheme(page, locale === "en" ? "dark" : "light");
       const root = page.locator(".ds-page");
       const revision = await root.getAttribute("data-document-revision");
-      await page
-        .locator(".ds-properties")
-        .getByRole("button", { name: copy.properties.garment, exact: true })
-        .click();
-      const outline = page.getByRole("checkbox", { name: copy.seams.outline, exact: true });
-      await expect(outline).not.toBeChecked();
-      await outline.check();
-      const views = page.locator(".ds-view-control button");
-      await views.nth(0).click();
+      await openStudioSettings(page);
+      const outline = page.locator("[data-setting=outline]");
+      await expect(outline).toHaveAccessibleName(copy.seams.outline);
+      await expect(outline).toHaveAttribute("aria-pressed", "true");
+      await outline.click();
+      await expect(outline).toHaveAttribute("aria-pressed", "false");
+      await outline.click();
+      await confirmStudioSettings(page);
+      await setStudioView(page, "front");
       await expect(page.locator(".ds-garments .ds-hoodie-outline")).toHaveAttribute(
         "data-outline-side",
         "front",
       );
-      await views.nth(1).click();
+      await setStudioView(page, "back");
       await expect(page.locator(".ds-garments .ds-hoodie-outline")).toHaveAttribute(
         "data-outline-side",
         "back",
       );
-      await views.nth(2).click();
+      await setStudioView(page, "both");
       const outlines = page.locator(".ds-garments .ds-hoodie-outline");
       const paths = await outlines
         .locator("path")
@@ -221,7 +239,7 @@ for (const locale of ["en", "ar"] as const) {
       await page.locator("#ds-fullscreen").click();
       await expect(outlines).toHaveCount(2);
       await page.keyboard.press("Escape");
-      await outline.uncheck();
+      await toggleStudioSetting(page, "outline");
       await expect(outlines).toHaveCount(0);
       await expect(root).toHaveAttribute("data-document-revision", revision!);
       await expect(root).toHaveAttribute("data-undo-count", "0");

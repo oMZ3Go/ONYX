@@ -154,6 +154,7 @@ export function GarmentScene({
                 resizingColumns={resizingColumns}
                 snapStep={snapStep}
                 smartAlignment={guides.smart}
+                rotationSnap={guides.rotation}
                 maskSrc={variant.mockups[side].originalSrc}
                 viewportFrame={
                   fitted && viewport ? artworkViewport(viewport, fitted, index, camera) : undefined

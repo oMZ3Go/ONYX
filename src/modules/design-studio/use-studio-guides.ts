@@ -2,7 +2,7 @@ import { useMemo, useSyncExternalStore } from "react";
 
 export const studioGuidesKey = "onyx-studio-guides-v1";
 const changed = "onyx-studio-guides-change";
-const defaults = { grid: false, snap: false, outline: false, smart: false };
+const defaults = { grid: false, snap: false, outline: true, smart: false, rotation: true };
 type Guide = keyof typeof defaults;
 let memory: string | null = null;
 let unsaved = false;
@@ -13,8 +13,9 @@ export function readStudioGuides(raw: string) {
       return {
         grid: value.grid === true,
         snap: value.snap === true,
-        outline: value.outline === true,
+        outline: typeof value.outline === "boolean" ? value.outline : defaults.outline,
         smart: value.smart === true,
+        rotation: value.rotation !== false,
       };
   } catch {
     /* A malformed or old preference uses the defaults. */

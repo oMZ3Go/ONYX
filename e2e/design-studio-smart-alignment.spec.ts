@@ -1,4 +1,5 @@
-import { selectMobileTab, showEditingTools } from "./studio-controls";
+import { openTool } from "./studio-panels";
+import { setStudioView, selectMobileTab, showEditingTools } from "./studio-controls";
 import { expect, test } from "./browser-test";
 import en from "../messages/en.json";
 import ar from "../messages/ar.json";
@@ -83,10 +84,8 @@ for (const locale of ["en", "ar"] as const) {
       const side = locale === "en" ? "front" : "back";
       await page.emulateMedia({ reducedMotion: "reduce" });
       await page.goto("/" + locale + "/design-studio");
-      await page
-        .locator(".ds-view-control")
-        .getByRole("button", { name: copy.workspace[side], exact: true })
-        .click();
+      await setStudioView(page, side);
+      await openTool(page, "artwork");
       await page.locator(".ds-library-add").first().click();
       const view = page.locator(".ds-viewport"),
         surface = view.locator('.ds-garments [data-editor-side="' + side + '"]');

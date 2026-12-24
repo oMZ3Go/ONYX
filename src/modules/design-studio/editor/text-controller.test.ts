@@ -7,6 +7,7 @@ import { defaultTextSettings, textSettings, type TextSettings } from "./text-mod
 import { parseEditorProject } from "./validation";
 import { verifiedTextFont } from "./text-fonts";
 import { resizeSelection, selectionFrame } from "./resize";
+import { textPaintScale } from "./text-stretch";
 vi.mock("./text-fonts", async (original) => ({
   ...(await original<typeof import("./text-fonts")>()),
   textFontReady: () => true,
@@ -28,6 +29,122 @@ function setup() {
   );
 }
 describe("editable text commands", () => {
+  it.each([
+    [50, 100],
+    [150, 100],
+    [200, 100],
+    [100, 50],
+    [100, 170.25],
+    [75, 150],
+  ])("paints %i%% by %i%% without rewrapping and restores editable text", (scaleX, scaleY) => {
+    const c = setup();
+    const settings = { ...defaultTextSettings("ar"), text: "سَلامٌ\nONYX ١٢٣" };
+    const o = c.addText("back", settings);
+    const selected = () => c.getSnapshot().project.sides.back.objectsById[o.id] as typeof o;
+    expect(o.typography).not.toHaveProperty("scaleX");
+    expect(o.typography).not.toHaveProperty("scaleY");
+    c.updateText(o.id, { scaleX, scaleY });
+    const scaled = selected();
+    expect(textSettings(scaled)).toEqual({ ...settings, scaleX, scaleY });
+    expect(scaled.transform.width).toBeCloseTo((o.transform.width * scaleX) / 100);
+    expect(scaled.transform.height).toBeCloseTo((o.transform.height * scaleY) / 100);
+    expect(textPaintScale(o.transform, textSettings(scaled), scaled.transform)).toEqual({
+      x: scaleX / 100,
+      y: scaleY / 100,
+    });
+    const restored = parseEditorProject(JSON.parse(JSON.stringify(c.getSnapshot().project)));
+    expect(restored.sides.back.objectsById[o.id]).toEqual(scaled);
+    c.history("undo");
+    expect(selected()).toEqual(o);
+    c.history("redo");
+    expect(selected()).toEqual(scaled);
+    c.updateText(o.id, { scaleX: 100, scaleY: 100 });
+    expect(selected().typography).toEqual(o.typography);
+    expect(selected().transform.width).toBeCloseTo(o.transform.width);
+    expect(selected().transform.height).toBeCloseTo(o.transform.height);
+  });
+  it("rejects out-of-range or malformed percentages in commands and stored documents", () => {
+    const c = setup();
+    const o = c.addText("back", { ...defaultTextSettings("en"), text: "TEST" });
+    for (const axis of ["scaleX", "scaleY"])
+      for (const n of [0, 9, -1, 501, NaN, Infinity, null, "150"]) {
+        expect(() => c.updateText(o.id, { [axis]: n })).toThrow();
+        const p = structuredClone(c.getSnapshot().project);
+        Object.assign((p.sides.back.objectsById[o.id] as typeof o).typography!, { [axis]: n });
+        expect(() => parseEditorProject(p)).toThrow();
+      }
+    expect(c.getSnapshot().undoCount).toBe(1);
+  });
+  it("stretches rotated mirrored edges about their opposite anchor and preserves corners", () => {
+    const c = setup();
+    const o = c.addText("back", { ...defaultTextSettings("ar"), text: "سَلامٌ ONYX" });
+    c.numeric("rotationDeg", 90);
+    c.flip("x");
+    c.flip("y");
+    c.setSeamWrap(true);
+    c.setTextResize("stretch");
+    const selected = () => c.getSnapshot().project.sides.back.objectsById[o.id] as typeof o;
+    const drag = (handle: "e" | "s" | "se", x: number, y: number) => {
+      c.begin();
+      const { before, id } = c.getGesture()!;
+      const frame = selectionFrame(Object.values(before));
+      for (let step = 1; step <= 12; step++) {
+        c.preview(
+          resizeSelection(before, frame, handle, { x: (x * step) / 12, y: (y * step) / 12 }),
+          id,
+        );
+      }
+      const preview = c.getSnapshot().transientText[o.id]!;
+      c.finish(id);
+      expect(selected()).toEqual(preview);
+      return selected();
+    };
+    const t = selected().transform;
+    const wide = drag("e", 0, t.width / 2);
+    expect(wide.typography!.scaleX).toBeCloseTo(150);
+    expect(wide.transform.centerY - wide.transform.width / 2).toBeCloseTo(t.centerY - t.width / 2);
+    const tall = drag("s", -t.height, 0);
+    expect(tall.typography!.scaleY).toBeCloseTo(200);
+    expect(tall.transform.centerX + tall.transform.height / 2).toBeCloseTo(
+      t.centerX + t.height / 2,
+    );
+    const corner = drag("se", -tall.transform.height, tall.transform.width);
+    expect(corner.typography).toEqual(tall.typography);
+    expect(corner.transform.width).toBeCloseTo(tall.transform.width * 2);
+    expect(corner.transform.height).toBeCloseTo(tall.transform.height * 2);
+    expect(corner.transform).toMatchObject({ flipX: true, flipY: true, rotationDeg: 90 });
+    const limit = drag("e", 0, t.width * 10);
+    expect(limit.typography!.scaleX).toEqual(500);
+    expect(limit.transform.centerY - limit.transform.width / 2).toBeCloseTo(
+      t.centerY - t.width / 2,
+    );
+    c.history("undo");
+    expect(selected()).toEqual(corner);
+    c.duplicate();
+    const doc = c.getSnapshot().project.sides.back;
+    expect(doc.objectsById[doc.layerOrder.at(-1)!]).toMatchObject({
+      typography: corner.typography,
+      seamWrap: corner.seamWrap,
+    });
+  });
+  it("keeps precise proportions through repeated edits and frame reflow", () => {
+    const c = setup();
+    const s = { ...defaultTextSettings("en"), text: "ONYX EDITION", scaleX: 123.75, scaleY: 75 };
+    const o = c.addText("back", s);
+    const selected = () => c.getSnapshot().project.sides.back.objectsById[o.id] as typeof o;
+    for (let n = 0; n < 100; n++) {
+      c.updateText(o.id, { scaleX: 35.675, scaleY: 199 });
+      c.updateText(o.id, { scaleX: s.scaleX, scaleY: s.scaleY });
+    }
+    expect(selected().transform.width).toBeCloseTo(o.transform.width, 9);
+    expect(selected().transform.height).toBeCloseTo(o.transform.height, 9);
+    c.numeric("width", o.transform.width / 2, false);
+    expect(selected().typography).toMatchObject({
+      layoutWidth: s.layoutWidth / 2,
+      scaleX: s.scaleX,
+      scaleY: s.scaleY,
+    });
+  });
   it("commits font manifests atomically and restores Unicode content across history and reconstruction", () => {
     const c = setup(),
       s = { ...defaultTextSettings("ar"), text: "مُحَمَّد ONYX ١٢٣" },

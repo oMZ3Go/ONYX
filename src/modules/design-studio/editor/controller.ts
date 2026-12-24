@@ -10,6 +10,7 @@ import {
   type TextObject,
 } from "./document";
 import { checkedText, textFields, textSettings, textLimits, type TextSettings } from "./text-model";
+import { stretchedSize, stretchTextEdge } from "./text-stretch";
 import { shapeCatalog, stickerDefinition, type ShapeType } from "./vector-catalog";
 import {
   defaultShape,
@@ -29,6 +30,7 @@ import { catalogAsset, resolvePlacementProduct } from "./catalog-assets";
 import { UploadRepository } from "./upload-repository";
 import { originalDraft, type ImageDraft } from "./image-model";
 import { apply, objectToDocument } from "./coordinates";
+import type { RotationPreview } from "./rotation";
 import { hasSeamRegistration, otherSide } from "./seam-mapping";
 import { garmentPartAnchor } from "./vector-hoodie";
 import { correspondingPlacement, reflectPlacement } from "./garment-placement";
@@ -64,9 +66,11 @@ export interface EditorState {
   view: ViewMode;
   clipGarment: boolean;
   linkDimensions: boolean;
+  textResize: "frame" | "stretch";
   selection: Record<Side, readonly string[]>;
   transient: Transforms;
   transientText: Readonly<Record<string, TextObject>>;
+  rotationPreview?: RotationPreview;
   editingText: { side: Side; id: string } | null;
   textAppearance: { id: string; fill?: string; strokeInk?: string; shadowInk?: string } | null;
   vectorPreview: ShapeObject | StickerObject | null;
@@ -131,6 +135,7 @@ export class EditorController {
       view: "back",
       clipGarment: true,
       linkDimensions: true,
+      textResize: "frame",
       selection: { front: [], back: [] },
       transient: {},
       transientText: {},
@@ -202,6 +207,9 @@ export class EditorController {
   }
   setLinkDimensions(linkDimensions: boolean) {
     if (this.state.linkDimensions !== linkDimensions) this.emit({ linkDimensions });
+  }
+  setTextResize(textResize: EditorState["textResize"]) {
+    if (this.state.textResize !== textResize) this.emit({ textResize });
   }
   /** Persist review choices without spending an artwork Undo or discarding Redo. */
   setReview(sizeId: string | null, quantity: number) {
@@ -687,7 +695,7 @@ export class EditorController {
       Object.values(doc.objectsById).filter((o) => o.kind === "text").length >= textLimits.objects
     )
       throw new Error("Text object budget");
-    const layout = layoutText(values);
+    const layout = stretchedSize(layoutText(values), values);
     const scale = Math.min(
       1,
       (doc.space.width * 0.6) / layout.width,
@@ -741,15 +749,28 @@ export class EditorController {
       o.typography && textFontReady(previous.fontId, previous.style, previous.text)
         ? availableTextLayout(previous)
         : undefined;
-    const scale = o.transform.width / (old?.width ?? previous.layoutWidth);
-    const extra = old ? Math.max(0, o.transform.height - old.height * scale) : 0;
+    const before = old && stretchedSize(old, previous);
+    const after = stretchedSize(layout, values);
+    const scale = o.transform.width / (before?.width ?? previous.layoutWidth);
+    const extra = before ? Math.max(0, o.transform.height - before.height * scale) : 0;
+    // Preserve exact frames (including extra leading or a short numeric frame) on
+    // proportion and ink edits. Only a changed layout needs fresh measurements.
+    const size =
+      old && layout.width === old.width && layout.height === old.height
+        ? {
+            width: o.transform.width * (values.scaleX / previous.scaleX),
+            height: o.transform.height * (values.scaleY / previous.scaleY),
+          }
+        : {
+            width: after.width * scale,
+            height: after.height * scale + extra * (values.scaleY / previous.scaleY),
+          };
     this.commitText(this.state.activeSide, {
       ...o,
       ...textFields(values),
       transform: {
         ...o.transform,
-        width: layout.width * scale,
-        height: layout.height * scale + extra,
+        ...size,
       },
     });
     return true;
@@ -782,13 +803,14 @@ export class EditorController {
     const s = textSettings(o),
       old = availableTextLayout(s);
     if (!old) return { ...o, transform: t };
-    const scale = o.transform.width / old.width;
+    const size = stretchedSize(old, s);
+    const scale = o.transform.width / size.width;
     if (horizontal) {
       const layoutWidth = Math.min(
         textLimits.layoutWidth.max,
         Math.max(textLimits.layoutWidth.min, (s.layoutWidth * t.width) / o.transform.width),
       );
-      const next = layoutText({ ...s, layoutWidth });
+      const next = stretchedSize(layoutText({ ...s, layoutWidth }), s);
       const width = next.width * scale;
       const fraction = (width - o.transform.width) / (t.width - o.transform.width);
       return {
@@ -799,11 +821,11 @@ export class EditorController {
           width,
           centerX: o.transform.centerX + (t.centerX - o.transform.centerX) * fraction,
           centerY: o.transform.centerY + (t.centerY - o.transform.centerY) * fraction,
-          height: next.height * scale + Math.max(0, o.transform.height - old.height * scale),
+          height: next.height * scale + Math.max(0, o.transform.height - size.height * scale),
         },
       };
     }
-    const height = Math.max(t.height, old.height * scale);
+    const height = Math.max(t.height, size.height * scale);
     const ratio = (height - o.transform.height) / (t.height - o.transform.height);
     return {
       ...o,
@@ -903,7 +925,7 @@ export class EditorController {
   getGesture() {
     return this.gesture;
   }
-  preview(transforms: Transforms, gestureId = this.gesture?.id) {
+  preview(transforms: Transforms, gestureId = this.gesture?.id, rotationPreview?: RotationPreview) {
     if (
       !this.gesture ||
       gestureId !== this.gesture.id ||
@@ -933,14 +955,18 @@ export class EditorController {
       for (const [id, t] of Object.entries(transforms)) {
         const o = doc.objectsById[id];
         if (o?.kind === "text") {
-          shaped[id] = this.resizeText(o, t);
+          shaped[id] =
+            this.state.textResize === "stretch" &&
+            this.state.selection[this.gesture.side].length === 1
+              ? stretchTextEdge(o, t)
+              : this.resizeText(o, t);
           effective[id] = shaped[id]!.transform;
         }
       }
     } catch {
       return;
     }
-    this.emit({ transient: effective, transientText: shaped });
+    this.emit({ transient: effective, transientText: shaped, rotationPreview });
   }
   finish(gestureId = this.gesture?.id) {
     if (gestureId !== this.gesture?.id) return;
@@ -959,7 +985,7 @@ export class EditorController {
       else this.clearVectorPreview();
       return;
     }
-    this.emit({ transient: {}, transientText: {} });
+    this.emit({ transient: {}, transientText: {}, rotationPreview: undefined });
     if (
       gesture &&
       transforms !== gesture.before &&
@@ -972,7 +998,12 @@ export class EditorController {
     if (!this.gesture && !Object.keys(this.state.transient).length) return;
     const geometry = this.gesture?.shapeId;
     this.gesture = null;
-    this.emit({ transient: {}, transientText: {}, ...(geometry ? { vectorPreview: null } : {}) });
+    this.emit({
+      transient: {},
+      transientText: {},
+      rotationPreview: undefined,
+      ...(geometry ? { vectorPreview: null } : {}),
+    });
   };
   numeric(
     field: "centerX" | "centerY" | "width" | "height" | "rotationDeg",

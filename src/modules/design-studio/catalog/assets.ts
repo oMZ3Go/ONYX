@@ -13,7 +13,7 @@ function preview(path: string, width: number, height: number): ImageAsset {
 export const workspaceAssets = {
   front: preview("hoodies/hoodie-black-front", 1600, 800),
   back: preview("hoodies/hoodie-black-back", 1600, 800),
-  dark: preview("backgrounds/canvas-dark", 1536, 1024),
+  petrol: preview("backgrounds/canvas-petrol", 1536, 1024),
   light: preview("backgrounds/canvas-light", 1536, 1024),
 } as const;
 

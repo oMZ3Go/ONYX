@@ -1,3 +1,4 @@
+import { editSelection, openTool } from "./studio-panels";
 import { expect, test } from "./browser-test";
 import { selectMobileTab } from "./studio-controls";
 import ar from "../messages/ar.json";
@@ -18,7 +19,7 @@ for (const locale of ["ar", "en"] as const) {
       if (mobile) {
         await selectMobileTab(page, "text");
         await page.locator(".ds-sheet-fullscreen").click();
-      } else await page.locator("#ds-tool-text").click();
+      } else await openTool(page, "text");
       const draft = page.locator(".ds-text-library:visible");
       const field = draft.locator("textarea");
       await field.fill("");
@@ -112,6 +113,7 @@ for (const locale of ["ar", "en"] as const) {
       await draft.locator(".ds-text-add").click();
       await expect(shell).toHaveAttribute("data-undo-count", "1");
       if (mobile) await selectMobileTab(page, "properties");
+      else await editSelection(page);
       const inspector = page.locator(".ds-text-inspector:visible");
       const hit = page.locator(".ds-garments .ds-object-hit");
       const transform = JSON.parse((await hit.getAttribute("data-transform"))!);

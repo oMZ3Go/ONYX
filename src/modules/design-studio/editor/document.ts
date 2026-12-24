@@ -61,6 +61,9 @@ export interface WrapSetting {
 }
 export interface TextTypography {
   readonly layoutWidth: number;
+  /** Visual percentages in local axes. Earlier documents omit both (100%). */
+  readonly scaleX?: number;
+  readonly scaleY?: number;
   readonly letterSpacing: number;
   readonly underline: boolean;
   readonly strike: boolean;

@@ -203,13 +203,18 @@ function supportsStrokedTextShadow() {
 
 // Apply partial opacity once to the complete glyph/stroke/shadow composition.
 export function drawText(ctx: CanvasRenderingContext2D, s: TextSettings, layout: TextLayout) {
+  // Canvas shadow blur is specified in device pixels. Stretch it together with
+  // the glyphs using the same bounded composition as multi-pass opacity.
+  const stretchShadow = s.scaleX !== s.scaleY && s.shadow && s.shadow.opacity > 0 && s.shadow.blur;
+  const identity = (kind: string) =>
+    JSON.stringify([kind, { ...s, scaleX: undefined, scaleY: undefined }]);
   // Some Canvas2D implementations render the stroke but omit its shadow.
   // In those engines cast the shadow from the complete painted text bitmap.
   if (s.stroke?.width && s.shadow && s.shadow.opacity > 0 && !supportsStrokedTextShadow()) {
     const shadow = s.shadow;
     drawIsolated(
       ctx,
-      JSON.stringify(["text-shadow", s]),
+      identity("text-shadow"),
       layout.width,
       layout.height,
       (isolated) => paintGlyphs(isolated, { ...s, shadow: null }, layout),
@@ -227,13 +232,14 @@ export function drawText(ctx: CanvasRenderingContext2D, s: TextSettings, layout:
     return;
   }
   if (
-    ctx.globalAlpha === 1 ||
-    !(s.stroke?.width || s.shadow || s.strike || s.underline || layout.rows.length > 1)
+    !stretchShadow &&
+    (ctx.globalAlpha === 1 ||
+      !(s.stroke?.width || s.shadow || s.strike || s.underline || layout.rows.length > 1))
   ) {
     paintGlyphs(ctx, s, layout);
     return;
   }
-  drawIsolated(ctx, JSON.stringify(["text", s]), layout.width, layout.height, (isolated) =>
+  drawIsolated(ctx, identity("text"), layout.width, layout.height, (isolated) =>
     paintGlyphs(isolated, s, layout),
   );
 }

@@ -1,3 +1,4 @@
+import { editSelection, openTool, switchLanguage, showLayers } from "./studio-panels";
 import { test, expect, type Page } from "./browser-test";
 import { studioImagesReady } from "./studio-images";
 import { setStudioTheme, setStudioView, selectMobileTab } from "./studio-controls";
@@ -36,7 +37,7 @@ async function place(page: Page, lang: "en" | "ar", touch = false) {
   if (touch) {
     await setStudioTheme(page, "light");
     await selectMobileTab(page, "upload");
-  } else await page.locator("#ds-tool-upload").click();
+  } else await openTool(page, "upload");
   await page
     .locator(".ds-upload-library:visible input[type=file]")
     .setInputFiles("e2e/fixtures/wrap-registration.png");
@@ -148,6 +149,7 @@ test("Review keeps the actual sides, editor camera, selection and undo across Ba
   await expect(quantity(page)).toHaveValue("2");
   await panel.locator(".ds-review-edit").click();
   await expect(review(page)).toBeHidden();
+  await editSelection(page);
   const field = page.getByRole("spinbutton", {
     name: en.designStudio.editor.rotationDeg,
     exact: true,
@@ -182,7 +184,9 @@ test("clipping is a review warning and intentionally hidden artwork is omitted",
   await page.goto("/en/design-studio");
   await studioImagesReady(page);
   await setStudioView(page, "front");
+  await openTool(page, "artwork");
   await page.locator(".ds-library-add:visible").first().click();
+  await editSelection(page);
   await page.locator(".ds-part-control select").selectOption("pocket");
   const y = page.getByRole("spinbutton", { name: en.designStudio.editor.centerY, exact: true });
   await y.fill("310");
@@ -195,6 +199,7 @@ test("clipping is a review warning and intentionally hidden artwork is omitted",
   await expect(panel.locator(".ds-review-save")).toBeEnabled();
   await panel.locator('.ds-review-issues button[data-level="warning"]').click();
   await expect(page.locator(".ds-selection-recovery")).toBeVisible();
+  await showLayers(page);
   const row = page.locator(".ds-editor-layer:visible").first();
   await row.locator(".ds-layer-button").nth(1).click();
   await expect(row).toHaveAttribute("data-visible", "false");
@@ -303,7 +308,7 @@ test.describe("Arabic mobile Review", () => {
       ["ar", 320, 568],
     ] as const) {
       await page.setViewportSize({ width, height });
-      await page.locator(".ds-language a:visible").tap();
+      await switchLanguage(page);
       await expect(page.locator("html")).toHaveAttribute("lang", lang);
       await expect(page.locator("html")).toHaveAttribute("dir", lang === "ar" ? "rtl" : "ltr");
       await expect(page).toHaveURL(new RegExp("/" + lang + "/design-studio\\?step=review"));

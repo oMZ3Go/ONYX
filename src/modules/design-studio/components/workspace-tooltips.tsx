@@ -10,7 +10,7 @@ export function WorkspaceTooltips() {
   useEffect(() => {
     const canvas = mount.current!.closest(".ds-canvas")!;
     const buttons =
-      ".ds-view-control button, .ds-editing-rail button, .ds-workspace-actions button:not([data-item]), .ds-context-toolbar button:not([data-item])";
+      ".ds-editing-rail button:not([data-item]), .ds-workspace-actions button:not([data-item]), .ds-context-toolbar button:not([data-item])";
     let timer: number | undefined;
     let active: HTMLButtonElement | null = null;
     let touch = false;
@@ -78,7 +78,9 @@ export function WorkspaceTooltips() {
     const gap = 8;
     const edge = 6;
     const editingRail = target.closest(".ds-editing-rail");
-    const viewRail = target.closest('.ds-canvas-controls,.ds-context-toolbar[data-mobile="true"]');
+    const viewRail = target.closest(
+      '.ds-context-toolbar[data-mobile="true"],.ds-page[data-layout="split"] .ds-context-toolbar',
+    );
     const alongside = editingRail ? trigger.right + gap : trigger.left - size.width - gap;
     const sideFits =
       (editingRail || viewRail) && alongside >= edge && alongside + size.width <= innerWidth - edge;

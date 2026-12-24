@@ -1,0 +1,35 @@
+.ds-text-stretch {
+  display: grid;
+  gap: var(--ds-panel-gap, 8px);
+  min-width: 0;
+}
+.ds-text-stretch .ds-text-segments {
+  align-items: center;
+}
+.ds-text-stretch .ds-type-label {
+  margin-inline-end: auto;
+}
+.ds-text-stretch button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: var(--ds-panel-control, 34px);
+}
+.ds-text-stretch svg {
+  width: 1rem;
+  height: 1rem;
+}
+.ds-text-stretch .ds-scale-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 5px;
+}
+.ds-scale-fields .ds-type-field {
+  min-width: 0;
+  align-self: start;
+}
+.ds-scale-fields small {
+  overflow-wrap: anywhere;
+}

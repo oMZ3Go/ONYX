@@ -1,3 +1,4 @@
+import { openTool } from "../studio-panels";
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { crc32 } from "node:zlib";
@@ -98,8 +99,7 @@ export async function verifyPreview(files: Map<string, Buffer>, side: "front" | 
 }
 
 export async function savedArea(page: Page) {
-  const toggle = page.locator("#ds-tool-saved");
-  if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
+  await openTool(page, "saved");
   return page.locator(".ds-project-library:visible");
 }
 export async function namedSave(page: Page, name: string) {

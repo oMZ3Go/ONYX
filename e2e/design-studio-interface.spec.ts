@@ -1,3 +1,4 @@
+import { showLayers, openTool } from "./studio-panels";
 import { expect, test } from "./browser-test";
 import { setStudioTheme } from "./studio-controls";
 import { shapeCatalog } from "../src/modules/design-studio/editor/vector-catalog";
@@ -14,8 +15,10 @@ for (const locale of ["en", "ar"] as const) {
     const theme = locale === "en" ? "dark" : "light";
     await setStudioTheme(page, theme);
     for (const section of ["upload", "text", "shapes", "saved"] as const) {
+      const back = page.locator('[data-panel="library"] .ds-panel-back');
+      if (await back.isVisible()) await back.click();
       const tab = page.locator(`#ds-tool-${section}`);
-      await expect(tab).toHaveAttribute("title", copy.library[section]);
+      await expect(tab).toHaveAccessibleName(copy.library[section]);
       await expect(tab.locator(".ds-chevron")).toHaveCount(1);
       await tab.click();
       const content = page.locator(`#ds-tool-content-${section}`);
@@ -42,8 +45,9 @@ for (const locale of ["en", "ar"] as const) {
       await expect(content.locator("input[type=file]")).toHaveAttribute("accept", ".ox");
       await expect(content.locator(".ds-project-primary")).toBeEnabled();
     }
-    await page.locator("#ds-tool-artwork").click();
-    await expect(page.locator(".ds-property-tabs")).toContainText(copy.elementPanel.garmentTab);
+    await openTool(page, "garment");
+    await expect(page.locator(".ds-color-panel")).toContainText(copy.properties.color);
+    await openTool(page, "artwork");
     await page.locator(".ds-artwork").first().click();
     await expect(page.locator(".ds-object-hit")).toHaveCount(0);
     // Repeated explicit additions of the inspected reference remain independent objects.
@@ -56,6 +60,8 @@ for (const locale of ["en", "ar"] as const) {
     const floating = page.locator(".ds-context-toolbar");
     const icon = (group: typeof layers, label: string) =>
       group.getByRole("button", { name: label, exact: true }).locator("svg").innerHTML();
+    await showLayers(page);
+    await expect(page.locator(".ds-layer-order-toggle")).toHaveCount(0);
     const graphics = await Promise.all(
       [copy.layers.up, copy.layers.down, copy.layers.front, copy.layers.back].map((label) =>
         icon(layers, label),
@@ -64,27 +70,37 @@ for (const locale of ["en", "ar"] as const) {
     expect(new Set(graphics).size).toBe(4);
     expect(await icon(floating, copy.editor.forward)).toBe(graphics[0]);
     expect(await icon(floating, copy.editor.backward)).toBe(graphics[1]);
-    expect(await icon(props, copy.editor.bringFront)).toBe(graphics[2]);
-    expect(await icon(props, copy.editor.sendBack)).toBe(graphics[3]);
+
     await expect(layers.getByRole("button", { name: copy.layers.up })).toBeDisabled();
     await layers.getByRole("button", { name: copy.layers.down }).click();
     await expect(layers.getByRole("button", { name: copy.layers.up })).toBeEnabled();
+    await page.locator(".ds-layer-edit").click();
+    await page.locator("#ds-element-more").click();
+    const menuIcon = (name: string) =>
+      page.getByRole("menuitem", { name, exact: true }).locator("svg").innerHTML();
+    expect(await menuIcon(copy.editor.bringFront)).toBe(graphics[2]);
+    expect(await menuIcon(copy.editor.sendBack)).toBe(graphics[3]);
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#ds-element-more")).toBeFocused();
+    for (const name of [copy.elementPanel.flipX, copy.elementPanel.flipY])
+      await expect(
+        page.locator(".ds-element-actions").getByRole("button", { name, exact: true }),
+      ).toBeVisible();
     for (const heading of [
       copy.elementPanel.position,
       copy.editor.align,
       copy.elementPanel.size,
       copy.elementPanel.rotation,
-      copy.elementPanel.mirror,
       copy.elementPanel.appearance,
-      copy.layers.order,
     ]) {
       await expect(props.locator("legend").filter({ hasText: heading }).first()).toBeVisible();
     }
     await expect(page.locator(".ds-viewport")).toHaveAccessibleName(copy.workspace.preview);
     const full = page.locator("#ds-fullscreen");
     await full.click();
-    const clip = page.locator(".ds-editing-rail .ds-clip-toggle");
-    await expect(clip).toHaveAccessibleName(copy.editor.clip);
+    await expect(page.locator(".ds-editing-rail .ds-smart-toggle")).toHaveAccessibleName(
+      copy.workspace.smartAlignment,
+    );
     await page.mouse.move(1, 1);
     const bounds = await full.boundingBox();
     const background = await full.evaluate((el) => getComputedStyle(el).backgroundColor);
@@ -113,8 +129,10 @@ for (const motion of ["reduce", "no-preference"] as const) {
   test(`selection affordances accept input immediately and animate once (${motion})`, async ({
     page,
   }, info) => {
+    await page.addInitScript(() => localStorage.setItem("onyx-studio-performance-v1", "high"));
     await page.emulateMedia({ reducedMotion: motion });
     await page.goto("/en/design-studio");
+    await openTool(page, "artwork");
     await page.locator(".ds-library-add").first().click();
     const hit = page.locator(".ds-garments .ds-object-hit");
     await expect(hit).toHaveCount(1);
@@ -141,6 +159,7 @@ for (const motion of ["reduce", "no-preference"] as const) {
         ),
       )
       .toBe(true);
+    await showLayers(page);
     await page.locator(".ds-editor-layer input").uncheck();
     await expect(frame).toHaveCount(0);
     await expect(toolbar).toHaveCount(0);
@@ -209,6 +228,7 @@ test.describe("touch fullscreen control", () => {
   test("tapping fullscreen keeps the exit state stable on a coarse pointer", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/ar/design-studio");
+    await expect(page.locator(".ds-mobile-commands #ds-fullscreen")).toBeVisible();
     const exit = page.locator("#ds-fullscreen");
     await exit.tap();
     await expect(exit).toHaveAttribute("aria-pressed", "true");

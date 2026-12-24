@@ -317,61 +317,6 @@
   color: var(--ds-muted);
   font-size: var(--onyx-type-caption);
 }
-.ds-sticker-grid {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-.ds-sticker-grid .ds-sticker-card {
-  display: grid;
-  align-content: start;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0 3px;
-  padding: 4px;
-  overflow: hidden;
-  border-radius: 8px;
-  background: var(--ds-panel-inset);
-}
-.ds-sticker-card .ds-artwork {
-  grid-column: 1/-1;
-}
-.ds-sticker-card .ds-artwork-image {
-  aspect-ratio: 1.65;
-  padding: 8px;
-  background: transparent;
-  border: 0;
-}
-.ds-page .ds-sticker-card .ds-artwork > .ds-library-artwork-name {
-  min-height: 0;
-  padding: 3px 4px 6px;
-  text-align: start;
-  line-height: 1.25;
-}
-.ds-page .ds-sticker-card :is(.ds-library-add, .ds-library-preview) {
-  position: static;
-  inset: auto;
-  margin: 0;
-  width: 100%;
-  min-width: 0;
-  min-height: 32px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid var(--ds-chrome-edge);
-  border-radius: 6px;
-  padding: 3px 2px;
-  gap: 2px;
-  background: var(--ds-control);
-  color: var(--ds-text);
-  font-size: 11px;
-}
-.ds-page .ds-sticker-card .ds-library-add {
-  background: var(--ds-selection-fill);
-  border-color: var(--ds-selection-line);
-}
-.ds-page .ds-sticker-card :is(.ds-library-add, .ds-library-preview) svg {
-  width: 13px;
-  height: 13px;
-  flex-shrink: 0;
-}
 .ds-sticker-card .ds-vector-palette {
   inset-block: 4px auto;
   inset-inline: 3px auto;
@@ -423,7 +368,6 @@
   .ds-mobile-sheet .ds-vector-library {
     padding-block-start: 2px;
   }
-  .ds-page .ds-sticker-card :is(.ds-library-add, .ds-library-preview),
   .ds-vector-browse,
   .ds-sticker-regions button {
     min-height: 44px;

@@ -1,3 +1,4 @@
+import { openTool } from "./studio-panels";
 import { selectMobileTab } from "./studio-controls";
 import { test, expect } from "./browser-test";
 import { setStudioTheme } from "./studio-controls";
@@ -13,8 +14,11 @@ for (const locale of ["en", "ar"] as const) {
   }, info) => {
     const copy = copies[locale];
     await page.goto(`/${locale}/design-studio`);
+    await openTool(page, "artwork");
     const library = page.locator(".ds-library");
     const studio = page.locator(".ds-page");
+    // Exercise directional navigation in the full tab row. The compact picker has separate coverage.
+    await page.locator(".ds-library-host .ds-panel-resizer").press("End");
     const categories = library.getByRole("group", { name: copy.library.categories });
     expect(await categories.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
     const first = categories.getByRole("button").first();
@@ -57,11 +61,11 @@ for (const locale of ["en", "ar"] as const) {
     await expect(announcement).toHaveText(
       [copy.library.added, dragon, copy.workspace.back].join(" · "),
     );
+    const surface = page.locator('.ds-garments [data-editor-side="back"]');
+    const selected = await surface.getAttribute("data-selected");
     await inspect.press("Enter");
-    await expect(page.locator('.ds-garments [data-editor-side="back"]')).toHaveAttribute(
-      "data-selected",
-      "",
-    );
+    await expect(surface).toHaveAttribute("data-selected", selected!);
+    await expect(page.locator(".ds-transform-controls")).toHaveCount(0);
     await expect(studio).toHaveAttribute("data-undo-count", "1");
     await expect(page.locator(".ds-artwork-detail")).toContainText(copy.properties.unverified);
     const theme = locale === "ar" ? "dark" : "light";
@@ -97,7 +101,10 @@ test.describe("compact design library", () => {
       await selectMobileTab(page, "artwork");
       const panel = page.locator("#ds-library-panel");
       await expect(panel).toBeVisible();
-      const categories = panel.getByRole("group", { name: copy.library.categories });
+      const categories = panel
+        .getByRole("group", { name: copy.library.categories })
+        .or(panel.locator("#ds-category-picker"));
+      await expect(categories).toBeVisible();
       expect(await categories.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
       const add = panel.locator(".ds-library-add").first();
       const rect = await add.boundingBox();

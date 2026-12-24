@@ -1,4 +1,5 @@
-import { selectMobileTab } from "./studio-controls";
+import { editSelection, openTool, switchLanguage, showLayers } from "./studio-panels";
+import { toggleStudioSetting, selectMobileTab } from "./studio-controls";
 import sharp from "sharp";
 import { expect, test, type Page } from "./browser-test";
 import en from "../messages/en.json";
@@ -33,7 +34,7 @@ async function open(page: Page, lang: "en" | "ar" = "en", mobile = false) {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/" + lang + "/design-studio");
   if (mobile) await selectMobileTab(page, "upload");
-  else await page.locator("#ds-tool-upload").click();
+  else await openTool(page, "upload");
   await expect(page.locator(".ds-upload-drop")).toBeVisible();
 }
 const chooser = (page: Page) => page.locator(".ds-upload-library:visible input[type=file]");
@@ -56,7 +57,7 @@ test("placing an upload reveals an offscreen garment position and preserves a vi
   await page.locator(".ds-image-preview:modal .ds-preview-back").click();
   const add = cards(page).first().locator(".ds-upload-add");
   await expect(add).toBeVisible();
-  await page.locator(".ds-view-control button").nth(2).click();
+  await setStudioView(page, "both");
   const viewport = page.locator(".ds-viewport");
   const v = (await viewport.boundingBox())!;
   async function pan(dx: number, dy: number) {
@@ -163,7 +164,9 @@ test("PNG, oriented JPEG and WebP import locally with independent placement and 
   await cards(page).first().locator(".ds-upload-add").click();
   await expect(hits(page)).toHaveCount(2);
   await expect.poll(() => hasInk(page)).toBe(true);
+  await editSelection(page);
   await expect(page.locator(".ds-element-summary:visible")).toContainText(copy.uploads.type);
+  await showLayers(page);
   await expect(page.locator(".ds-layers:visible .ds-layer-thumbnail img")).toHaveCount(2);
   await capture(page, info, "desktop-import-and-inspector");
   await page.locator(".ds-upload-drop:visible").scrollIntoViewIfNeeded();
@@ -174,23 +177,22 @@ test("PNG, oriented JPEG and WebP import locally with independent placement and 
   await expect(hits(page)).toHaveCount(1);
   await page.keyboard.press("Control+Shift+z");
   await expect(hits(page)).toHaveCount(2);
-  await page.locator(".ds-view-control button").nth(0).click();
+  await setStudioView(page, "front");
   await expect(hits(page)).toHaveCount(0);
   await cards(page).first().locator(".ds-upload-add").click();
   await expect(hits(page)).toHaveCount(1);
-  await page.locator(".ds-view-control button").nth(2).click();
+  await setStudioView(page, "both");
   await expect(hits(page)).toHaveCount(3);
   await expect.poll(() => hasInk(page)).toBe(true);
   expect(outbound).toEqual([]);
   expect(
     await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage })),
   ).not.toMatch(/patch\.png|blob:|base64,|local-[a-f0-9]{64}/);
-  await page.locator('.language-switcher a[lang="ar"]').click();
+  await switchLanguage(page);
   await expect(page.locator(".ds-page")).toHaveAttribute("data-locale", "ar");
-  const tab = page.locator("#ds-tool-upload");
-  if ((await tab.getAttribute("aria-expanded")) !== "true") await tab.click();
+  await openTool(page, "upload");
   await expect(cards(page)).toHaveCount(2);
-  await page.locator(".ds-view-control button").nth(2).click();
+  await setStudioView(page, "both");
   await expect(hits(page)).toHaveCount(3);
 });
 test("file picker reports per-file failures and preserves accepted work", async ({ page }) => {
@@ -235,8 +237,7 @@ test("session ownership survives leaving the editor and releases the unload warn
   expect(await mayLeave()).toBe(false);
   await page.goBack();
   await expect(page.locator(".ds-page")).toBeVisible();
-  if ((await page.locator("#ds-tool-upload").getAttribute("aria-expanded")) !== "true")
-    await page.locator("#ds-tool-upload").click();
+  await openTool(page, "upload");
   await expect(cards(page)).toHaveCount(1);
   await cards(page).first().locator(".ds-upload-remove").click();
   expect(await mayLeave()).toBe(true);
@@ -260,6 +261,7 @@ test("desktop drop, transforms, history and reconstructed surface preserve origi
   await expect.poll(() => hasInk(page)).toBe(true);
   const bitmap = () => canvas(page).evaluate((c: HTMLCanvasElement) => c.toDataURL());
   const original = await bitmap();
+  await editSelection(page);
   const width = page
     .locator(".ds-transform-controls:visible")
     .getByRole("spinbutton", { name: copy.editor.width, exact: true });
@@ -271,8 +273,8 @@ test("desktop drop, transforms, history and reconstructed surface preserve origi
   await page.keyboard.press("Control+z");
   await page.keyboard.press("Control+z");
   await expect.poll(bitmap).toBe(original);
-  await page.locator(".ds-view-control button").nth(0).click();
-  await page.locator(".ds-view-control button").nth(1).click();
+  await setStudioView(page, "front");
+  await setStudioView(page, "back");
   await expect.poll(bitmap).toBe(original);
 });
 test("mobile Arabic picker, light theme and panel navigation retain session images", async ({
@@ -298,6 +300,7 @@ test("mobile Arabic picker, light theme and panel navigation retain session imag
   await capture(page, info, "mobile-ar-upload");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
   await selectMobileTab(page, "layers");
+  await showLayers(page);
   await expect(page.locator(".ds-layer-thumbnail img:visible")).toHaveCount(1);
   const lock = page.locator(".ds-editor-layer:visible .ds-layer-button").first();
   await lock.click();
@@ -356,9 +359,7 @@ test("an imported layer shares pointer transforms, snap, visibility, locking and
       expect(after.width).toBeCloseTo(before.width, 3);
     }
   }
-  await page.locator(".ds-grid-toggle").click();
-  const magnet = page.locator(".ds-snap-toggle");
-  if ((await magnet.getAttribute("aria-pressed")) !== "true") await magnet.click();
+  await toggleStudioSetting(page, "grid", "snap");
   const from = await center(hit),
     viewport = (await page.locator(".ds-position-grid").boundingBox())!;
   const grid = await page
@@ -371,6 +372,7 @@ test("an imported layer shares pointer transforms, snap, visibility, locking and
   await page.mouse.move(x + 2, y - 2, { steps: 4 });
   await expect(surface).toHaveAttribute("data-snap-x", "");
   await page.mouse.up();
+  await editSelection(page);
   const fields = page.locator(".ds-transform-controls:visible");
   async function number(name: string, value: number) {
     const input = fields.getByRole("spinbutton", { name, exact: true });
@@ -380,21 +382,26 @@ test("an imported layer shares pointer transforms, snap, visibility, locking and
   await number(copy.editor.rotationDeg, 28);
   expect((await transform()).rotationDeg).toBe(28);
   await number(copy.elementPanel.opacity, 65);
+  await showLayers(page);
   const row = page.locator(".ds-editor-layer:visible").first();
   await row.locator(".ds-layer-button").nth(0).click();
+  await page.locator(".ds-layer-edit").click();
   await expect(
     fields.getByRole("spinbutton", { name: copy.editor.width, exact: true }),
   ).toBeDisabled();
+  await showLayers(page);
   await row.locator(".ds-layer-button").nth(0).click();
   await row.locator(".ds-layer-button").nth(1).click();
   await expect(hit).toHaveCount(0);
   await row.locator(".ds-layer-button").nth(1).click();
   await hit.focus();
   await hit.press("Enter");
+  if (await page.locator(".ds-layer-edit").isVisible())
+    await page.locator(".ds-layer-edit").click();
   await number(copy.editor.centerX, 588);
   await number(copy.editor.centerY, 660);
   await fields.getByRole("checkbox", { name: copy.seams.toggle, exact: true }).check();
-  await page.locator(".ds-view-control button").nth(2).click();
+  await setStudioView(page, "both");
   const continuation = page.locator('.ds-garments [data-editor-side="front"] [data-seam-source]');
   await expect(continuation.first()).toBeAttached();
   await expect(hits(page)).toHaveCount(1);

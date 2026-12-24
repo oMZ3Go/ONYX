@@ -1,5 +1,11 @@
-﻿import { expect, test, type Page } from "./browser-test";
-import { selectMobileTab, setStudioTheme, setStudioView } from "./studio-controls";
+import { editSelection, openTool, showLayers } from "./studio-panels";
+import { expect, test, type Page } from "./browser-test";
+import {
+  toggleStudioSetting,
+  selectMobileTab,
+  setStudioTheme,
+  setStudioView,
+} from "./studio-controls";
 import ar from "../messages/ar.json";
 import en from "../messages/en.json";
 
@@ -74,7 +80,10 @@ for (const touch of [false, true])
         await setStudioTheme(page, "light");
         await selectMobileTab(page, "artwork");
         await page.locator(".ds-artwork").first().tap();
-      } else await page.locator(".ds-library-preview").first().click();
+      } else {
+        await openTool(page, "artwork");
+        await page.locator(".ds-library-preview").first().click();
+      }
       const modal = page.locator(".ds-image-preview:modal");
       const show = modal.locator(".ds-part-field select:visible");
       await expect(show.locator("option")).toHaveCount(9);
@@ -155,7 +164,7 @@ for (const touch of [false, true])
       await page.getByRole("button", { name: copy.workspace.undo, exact: true }).click();
       await expect(grip).toBeVisible();
       expect(await transform()).toEqual(hidden);
-      if (touch) await selectMobileTab(page, "layers");
+      await showLayers(page);
       const check = page.locator(".ds-editor-layer").getByRole("checkbox");
       await check.uncheck();
       await expect(grip).toHaveCount(0);
@@ -163,6 +172,7 @@ for (const touch of [false, true])
       await check.check();
       await expect(grip).toBeVisible();
       if (touch) await selectMobileTab(page, "properties");
+      else await page.locator(".ds-layer-edit").click();
       await page.locator(".ds-move-into-part").click();
       expect(await transform()).toEqual(t);
       await page.getByRole("button", { name: copy.workspace.undo, exact: true }).click();
@@ -212,7 +222,9 @@ test("a rotated part selection remains recoverable in Both with master clipping 
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/en/design-studio");
   await setStudioView(page, "front");
+  await openTool(page, "artwork");
   await page.locator(".ds-library-add").first().click();
+  await editSelection(page);
   const surface = page.locator(".ds-garments [data-editor-side=front]");
   await page.locator(".ds-part-control select").selectOption("pocket");
   for (const [label, value] of [
@@ -224,11 +236,12 @@ test("a rotated part selection remains recoverable in Both with master clipping 
     await field.fill(String(value));
     await field.press("Enter");
   }
-  await page.getByRole("button", { name: c.editor.clip, exact: true }).click();
+  await toggleStudioSetting(page, "clip");
   await setStudioView(page, "both");
   await page.getByRole("button", { name: c.workspace.zoomIn, exact: true }).click();
   const grip = surface.locator(".ds-selection-recovery");
   await expect(grip).toBeVisible();
+  await showLayers(page);
   const row = page.locator(".ds-editor-layer");
   for (const control of [
     row.locator(".ds-layer-button").first(),
@@ -240,6 +253,7 @@ test("a rotated part selection remains recoverable in Both with master clipping 
     await control.click();
     await expect(grip).toBeVisible();
   }
+  await page.locator(".ds-layer-edit").click();
   await page.locator(".ds-move-into-part").click();
   await expect(grip).toHaveCount(0);
   const t = JSON.parse((await surface.locator(".ds-object-hit").getAttribute("data-transform"))!);

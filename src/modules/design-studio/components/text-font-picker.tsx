@@ -1,34 +1,57 @@
 import { useEffect, useRef, useState } from "react";
 import type { StudioCopy } from "../types";
-import { loadTextFont, textFontFamily, textFonts, type StudioFont } from "../editor/text-fonts";
+import {
+  closestWeight,
+  loadPresetFont,
+  studioFont,
+  textFontFamily,
+  textFonts,
+  type StudioFont,
+} from "../editor/text-fonts";
 import { StudioIcon } from "./studio-icon";
 import type { TextSettings } from "../editor/text-model";
+
+import { matchingFonts, recentFonts, rememberFont, specimen, type FontScript } from "./font-choice";
+import "./font-browser.css";
 
 export function fontChange(
   fontId: string,
   current: TextSettings,
 ): Pick<TextSettings, "fontId" | "weight" | "style"> {
-  const font = textFonts.find((item) => item.id === fontId)!;
-  const weight = font.weights.reduce(
-    (closest: number, n: number) =>
-      Math.abs(n - current.weight) < Math.abs(closest - current.weight) ? n : closest,
-    font.weights[0]!,
-  );
-  return { fontId, weight, style: font.italic ? current.style : "normal" };
+  const font = studioFont(fontId);
+  return {
+    fontId,
+    weight: closestWeight(font, current.weight),
+    style: font.italic ? current.style : "normal",
+  };
 }
 
-function FontSample({ font, copy }: { font: StudioFont; copy: StudioCopy }) {
+function FontSample({
+  font,
+  copy,
+  settings,
+  script,
+}: {
+  font: StudioFont;
+  copy: StudioCopy;
+  settings: TextSettings;
+  script: FontScript;
+}) {
   const ref = useRef<HTMLSpanElement>(null);
   const [status, setStatus] = useState<"waiting" | "ready" | "failed">("waiting");
-  const sample = font.languages.includes("ar")
-    ? copy.creativeTools.specimenArabic
-    : copy.creativeTools.specimenEnglish;
+  const sample = specimen(font, settings.text, script, copy.creativeTools);
+  const { weight, style } = fontChange(font.id, settings);
+  const arabic = /\p{Script_Extensions=Arabic}/u.test(sample);
+  const latin = !arabic || /[\p{Script=Latin}0-9]/u.test(sample);
   useEffect(() => {
     let live = true;
     const observer = new IntersectionObserver((entries) => {
       if (!entries.some((entry) => entry.isIntersecting)) return;
       observer.disconnect();
-      void loadTextFont(font.id, "normal", sample).then(
+      void Promise.all([
+        latin && loadPresetFont(font.id, style, "en", weight),
+        arabic && loadPresetFont(font.id, style, "ar", weight),
+      ]).then(
         () => live && setStatus("ready"),
         () => live && setStatus("failed"),
       );
@@ -38,14 +61,18 @@ function FontSample({ font, copy }: { font: StudioFont; copy: StudioCopy }) {
       live = false;
       observer.disconnect();
     };
-  }, [font.id, sample]);
+  }, [font.id, arabic, latin, style, weight]);
   return (
     <span
       ref={ref}
       className="ds-font-example"
       data-loaded={status}
       dir="auto"
-      style={status === "ready" ? { fontFamily: textFontFamily(font.id) } : undefined}
+      style={
+        status === "ready"
+          ? { fontFamily: textFontFamily(font.id), fontWeight: weight, fontStyle: style }
+          : undefined
+      }
     >
       {status === "ready"
         ? sample
@@ -58,19 +85,24 @@ function FontSample({ font, copy }: { font: StudioFont; copy: StudioCopy }) {
 
 export function TextFontPicker({
   value,
+  settings,
   onChange,
   copy,
-  creation = false,
 }: {
   value: string;
+  settings: TextSettings;
   onChange: (fontId: string) => void;
   copy: StudioCopy;
-  creation?: boolean;
 }) {
-  const [script, setScript] = useState<"all" | "ar" | "en">("all");
+  const [script, setScript] = useState<FontScript>("all");
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("all");
+  const [recent, setRecent] = useState<string[]>([]);
+  function select(id: string) {
+    setRecent(rememberFont(id));
+    onChange(id);
+  }
   const words = copy.creativeTools;
   const labels = copy.textTools;
   const fonts = textFonts.filter(
@@ -79,16 +111,11 @@ export function TextFontPicker({
       script === "all" ||
       font.languages.some((language) => language === script),
   );
-  const matches = textFonts.filter(
-    (font) =>
-      (!creation || script === "all" || font.languages.some((language) => language === script)) &&
-      (category === "all" || font.category === category) &&
-      font.name.toLowerCase().includes(query.trim().toLowerCase()),
-  );
+  const matches = matchingFonts(query, script, category, recent);
   const family = (
     <label className="ds-type-field">
       <span>{labels.family}</span>
-      <select data-font="" value={value} onChange={(e) => onChange(e.target.value)}>
+      <select data-font="" value={value} onChange={(e) => select(e.target.value)}>
         {!fonts.some((font) => font.id === value) && (
           <option value={value} disabled>
             {labels.fallback}
@@ -104,11 +131,14 @@ export function TextFontPicker({
   );
   return (
     <div className="ds-font-picker">
-      {!creation && family}
+      {family}
       <details
         className="ds-font-browser"
         open={open}
-        onToggle={(event) => setOpen(event.currentTarget.open)}
+        onToggle={(event) => {
+          if (event.currentTarget.open) setRecent(recentFonts());
+          setOpen(event.currentTarget.open);
+        }}
       >
         <summary>
           <StudioIcon name="typeText" />
@@ -117,42 +147,46 @@ export function TextFontPicker({
         </summary>
         {open && (
           <div className="ds-font-browser-content">
-            {creation && (
-              <>
-                <div className="ds-type-section">
-                  <span className="ds-type-label">{labels.language}</span>
-                  <div className="ds-text-segments" role="group" aria-label={labels.language}>
-                    {(["all", "en", "ar"] as const).map((language) => (
-                      <button
-                        type="button"
-                        key={language}
-                        aria-pressed={script === language}
-                        onClick={() => setScript(language)}
-                      >
-                        {labels[language]}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                {family}
-              </>
-            )}
-            <label className="ds-type-field">
-              <span>{words.fontSearch}</span>
-              <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} />
-            </label>
-            <label className="ds-type-field">
-              <span>{words.classification}</span>
-              <select value={category} onChange={(e) => setCategory(e.target.value)}>
-                <option value="all">{words.allStyles}</option>
-                {(["sans", "display", "mono", "serif", "hand"] as const).map((key) => (
-                  <option key={key} value={key}>
-                    {key === "display" ? words.displayType : words[key]}
-                  </option>
+            <div className="ds-font-filters">
+              <div className="ds-text-segments" role="group" aria-label={labels.language}>
+                {(["all", "en", "ar"] as const).map((language) => (
+                  <button
+                    type="button"
+                    key={language}
+                    aria-pressed={script === language}
+                    onClick={() => setScript(language)}
+                  >
+                    {labels[language]}
+                  </button>
                 ))}
-              </select>
-            </label>
-            <div className="ds-font-results" aria-label={words.fontBrowser}>
+              </div>
+              <label className="ds-type-field">
+                <input
+                  type="search"
+                  dir="auto"
+                  aria-label={words.fontSearch}
+                  placeholder={words.fontSearch}
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                />
+              </label>
+              <label className="ds-type-field">
+                <select
+                  aria-label={words.classification}
+                  value={category}
+                  onChange={(e) => setCategory(e.target.value)}
+                >
+                  <option value="all">{words.allStyles}</option>
+                  {recent.length > 0 && <option value="recent">{words.recentFonts}</option>}
+                  {(["sans", "display", "mono", "serif", "hand"] as const).map((key) => (
+                    <option key={key} value={key}>
+                      {key === "display" ? words.displayType : words[key]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <div className="ds-font-results" role="group" aria-label={words.fontBrowser}>
               {matches.length ? (
                 matches.map((font) => (
                   <button
@@ -160,9 +194,12 @@ export function TextFontPicker({
                     key={font.id}
                     aria-pressed={value === font.id}
                     aria-label={font.name}
-                    onClick={() => onChange(font.id)}
+                    onClick={() => select(font.id)}
                   >
-                    <strong>{font.name}</strong>
+                    <strong>
+                      <bdi>{font.name}</bdi>
+                      {value === font.id && <StudioIcon name="check" />}
+                    </strong>
                     <small>
                       <bdi>
                         {font.weights.length === 1
@@ -172,7 +209,7 @@ export function TextFontPicker({
                       · {font.languages.map((l) => labels[l]).join(" / ")}
                       {font.italic ? " · " + labels.italic : ""}
                     </small>
-                    <FontSample font={font} copy={copy} />
+                    <FontSample font={font} copy={copy} settings={settings} script={script} />
                   </button>
                 ))
               ) : (

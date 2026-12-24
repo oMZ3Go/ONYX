@@ -1,10 +1,68 @@
 import { test, expect } from "./browser-test";
-import { selectMobileTab, showEditingTools, setStudioTheme } from "./studio-controls";
+import { openTool } from "./studio-panels";
+import {
+  openStudioSettings,
+  confirmStudioSettings,
+  selectMobileTab,
+  showEditingTools,
+  setStudioTheme,
+} from "./studio-controls";
 import en from "../messages/en.json";
 import ar from "../messages/ar.json";
 
 for (const locale of ["en", "ar"] as const) {
   const copy = { en, ar }[locale].designStudio;
+
+  test(`${locale}: view shortcuts preserve camera zoom and selection commands leave the fitted stage fixed`, async ({
+    page,
+  }) => {
+    await page.goto(`/${locale}/design-studio`);
+    const camera = page.locator(".ds-viewport");
+    const menu = page.locator("#ds-view-menu");
+    const popup = page.locator("#ds-view-menu-menu");
+    await expect(camera).toHaveAttribute("data-max-zoom", /\d+/);
+    await page.getByRole("button", { name: copy.workspace.zoomIn, exact: true }).click();
+    const zoom = await camera.getAttribute("data-zoom");
+    expect(Number(zoom)).toBeGreaterThan(100);
+    await menu.press("ArrowDown");
+    await expect(popup.getByRole("menuitemradio")).toHaveCount(3);
+    await expect(popup.getByRole("menuitem", { name: "3D" })).toBeDisabled();
+    await page.keyboard.press("End");
+    await expect(popup.locator("[data-item=both]")).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(menu).toBeFocused();
+    await expect(camera).toHaveAttribute("data-zoom", zoom!);
+    await expect(page.locator(".ds-garments")).toHaveAttribute("data-view", "both");
+    await menu.press("ArrowDown");
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Enter");
+    await expect(page.locator(".ds-garments")).toHaveAttribute("data-view", "back");
+    await page.locator(".ds-fit").click();
+    await expect(camera).toHaveAttribute("data-zoom", "100");
+    await expect(page.locator(".ds-page")).toHaveAttribute("data-undo-count", "0");
+    await openTool(page, "artwork");
+    const stage = page.locator(".ds-stage");
+    const canvas = page.locator(".ds-canvas");
+    const tools = page.locator(".ds-context-toolbar");
+    await expect(canvas).toHaveAttribute("data-context-edge", "right");
+    const fitted = await stage.boundingBox();
+    await page.locator(".ds-library-add").first().click();
+    await expect(tools).toBeVisible();
+    expect(await stage.boundingBox()).toEqual(fitted);
+    expect((await tools.boundingBox())!.x).toBeGreaterThanOrEqual(fitted!.x + fitted!.width);
+    const object = page.locator(".ds-object-hit");
+    const transform = await object.getAttribute("data-transform");
+    for (const layout of ["adjacent", "stacked"]) {
+      await page.locator("#ds-arrange-workspace").click();
+      await page.locator('[data-choice="' + layout + '"]').click();
+      await confirmStudioSettings(page);
+      await expect(canvas).toHaveAttribute("data-context-edge", "top");
+      const bounds = (await tools.boundingBox())!;
+      expect(bounds.y + bounds.height).toBeLessThanOrEqual((await stage.boundingBox())!.y);
+      await expect(object).toHaveAttribute("data-transform", transform!);
+      await expect(page.locator(".ds-page")).toHaveAttribute("data-undo-count", "1");
+    }
+  });
 
   test(`${locale}: workspace controls preserve their state and geometry and show localized hints`, async ({
     page,
@@ -19,10 +77,10 @@ for (const locale of ["en", "ar"] as const) {
     const bar = page.locator(".ds-workspace-actions");
     const select = rail.locator(".ds-select-tool");
     const hand = rail.locator(".ds-hand");
-    const snap = page.locator(".ds-magnet-bank .ds-snap-toggle");
+    const snap = page.locator("#ds-arrange-dialog [data-setting=snap]");
     const smart = rail.locator(".ds-smart-toggle");
-    const viewTools = page.locator(".ds-view-control");
-    const front = viewTools.getByRole("button", { name: copy.workspace.front, exact: true });
+    const viewTools = rail.locator("#ds-view-menu");
+    const front = page.locator("#ds-view-menu-menu [data-item=front]");
     const tooltip = page.getByRole("tooltip");
     const width = (el: Element) => el.getBoundingClientRect().width;
 
@@ -32,7 +90,8 @@ for (const locale of ["en", "ar"] as const) {
       stage.boundingBox(),
       bar.boundingBox(),
     ]);
-    await bar.locator(".ds-grid-toggle").click();
+    await openStudioSettings(page);
+    await page.locator("[data-setting=grid]").click();
     await expect(snap).toBeVisible();
     expect(
       await Promise.all([rail.evaluate(width), stage.boundingBox(), bar.boundingBox()]),
@@ -41,18 +100,21 @@ for (const locale of ["en", "ar"] as const) {
     const smartState = (await smart.getAttribute("aria-pressed")) === "true" ? "false" : "true";
     await snap.click();
     await expect(snap).toHaveAttribute("aria-pressed", snapState);
+    await confirmStudioSettings(page);
     await smart.click();
     await expect(smart).toHaveAttribute("aria-pressed", smartState);
 
     await hand.click();
     await expect(hand).toHaveAttribute("aria-pressed", "true");
     await expect(select).toHaveAttribute("aria-pressed", "false");
+    await openStudioSettings(page);
     await expect(snap).toHaveAttribute("aria-pressed", snapState);
     await expect(smart).toHaveAttribute("aria-pressed", smartState);
+    await confirmStudioSettings(page);
     await page.mouse.move(2, 2);
     await expect(hand).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
     expect((await rail.boundingBox())!.x).toBeLessThan((await stage.boundingBox())!.x);
-    expect((await viewTools.boundingBox())!.x).toBeGreaterThan((await stage.boundingBox())!.x);
+    expect((await viewTools.boundingBox())!.x).toBe((await hand.boundingBox())!.x);
 
     await select.focus();
     await page.keyboard.press("Tab");
@@ -71,17 +133,24 @@ for (const locale of ["en", "ar"] as const) {
     await expect(bar.locator("output")).toHaveText("75%");
     expect(await bar.boundingBox()).toEqual(barBox);
 
-    await front.hover();
-    await expect(tooltip).toHaveText(copy.workspace.front);
+    await viewTools.hover();
+    await expect(tooltip).toContainText(copy.workspace.view);
     const viewTip = (await tooltip.boundingBox())!;
-    expect(viewTip.x + viewTip.width).toBeLessThan((await front.boundingBox())!.x);
-    const indicatorDuration = () =>
-      front.evaluate((el) => parseFloat(getComputedStyle(el, "::after").transitionDuration));
-    expect(await indicatorDuration()).toBeGreaterThanOrEqual(0.18);
+    expect(viewTip.x).toBeGreaterThan((await viewTools.boundingBox())!.x + handBox.width);
+    const indicator = () =>
+      smart.evaluate((el) => ({
+        low: el.closest(".ds-page")?.getAttribute("data-performance") === "low",
+        duration: parseFloat(getComputedStyle(el, "::after").transitionDuration),
+      }));
+    const { low, duration } = await indicator();
+    if (low) expect(duration).toBeCloseTo(0.07);
+    else expect(duration).toBeGreaterThanOrEqual(0.18);
     await page.emulateMedia({ reducedMotion: "reduce" });
-    expect(await indicatorDuration()).toBe(0);
+    expect((await indicator()).duration).toBe(0);
+    await viewTools.click();
+    await expect(front).toHaveAccessibleName(copy.workspace.front);
     await front.click();
-    await expect(front).toHaveAttribute("aria-pressed", "true");
+    await expect(front).toHaveAttribute("aria-checked", "true");
     await expect(page.locator(".ds-garments")).toHaveAttribute("data-view", "front");
   });
 
@@ -98,12 +167,12 @@ for (const locale of ["en", "ar"] as const) {
           surface.querySelector(selector)!.getBoundingClientRect();
         const stage = bounds(".ds-stage");
         const edit = bounds(".ds-command-bank");
-        const view = bounds(".ds-view-control");
+        const view = bounds("#ds-view-menu");
         const bar = bounds(".ds-workspace-actions");
         const centerX = (box: DOMRect) => box.x + box.width / 2;
         const centerY = (box: DOMRect) => box.y + box.height / 2;
         const targets = Array.from(
-          surface.querySelectorAll(".ds-command-bank button,.ds-view-control button"),
+          surface.querySelectorAll(".ds-command-bank button:not([data-item])"),
         ).map((button) => {
           const box = button.getBoundingClientRect();
           const icon = button.querySelector("svg")!.getBoundingClientRect();
@@ -116,15 +185,16 @@ for (const locale of ["en", "ar"] as const) {
             hit: button.contains(document.elementFromPoint(centerX(box), centerY(box))),
           };
         });
-        const views = Array.from(surface.querySelectorAll(".ds-view-control button"), (b) =>
-          b.getBoundingClientRect(),
+        const views = Array.from(
+          surface.querySelectorAll(".ds-command-bank button:not([data-item])"),
+          (b) => b.getBoundingClientRect(),
         );
         return {
           width: stage.width,
-          sides: edit.right <= stage.left && stage.right <= view.left,
+          sides: edit.right <= stage.left && view.right <= stage.left,
           alignment: [
             Math.abs(centerY(edit) - centerY(stage)),
-            Math.abs(centerY(view) - centerY(stage)),
+            Math.abs(centerX(view) - centerX(edit)),
             Math.abs(centerX(bar) - centerX(stage)),
           ],
           gaps: [views[1]!.top - views[0]!.bottom, views[2]!.top - views[1]!.bottom],
@@ -143,6 +213,7 @@ for (const locale of ["en", "ar"] as const) {
       const state = await geometry();
       expect(state.sides).toBe(true);
       expect(state.gaps[0]).toBe(state.gaps[1]);
+      expect(state.targets).toHaveLength(4);
       for (const target of state.targets) {
         expect(target.size).toEqual([44, 44]);
         expect(Math.max(...target.offset)).toBeLessThan(1);
@@ -159,6 +230,56 @@ for (const locale of ["en", "ar"] as const) {
   });
 }
 
+test("low effects preserve an inspected camera and reopen fitted after a 200% pan", async ({
+  page,
+}) => {
+  await page.goto("/en/design-studio");
+  const studio = page.locator(".ds-page");
+  await expect(studio).toHaveAttribute("data-performance-mode", "auto");
+  await openTool(page, "artwork");
+  await page.locator(".ds-library-add").first().click();
+  for (let step = 0; step < 4; step++)
+    await page.getByRole("button", { name: en.designStudio.workspace.zoomIn, exact: true }).click();
+  const camera = page.locator(".ds-viewport");
+  await expect(camera).toHaveAttribute("data-zoom", "200");
+  const artwork = page.locator(".ds-object-hit");
+  const placement = await artwork.getAttribute("data-transform");
+  const source = await page.locator(".ds-garment img").getAttribute("src");
+  await page.locator(".ds-hand").click();
+  const box = (await camera.boundingBox())!;
+  const x = Math.round(box.x + box.width / 2),
+    y = Math.round(box.y + box.height / 2);
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 54, y + 33, { steps: 4 });
+  await page.mouse.up();
+  await expect(camera).toHaveAttribute("data-pan-x", "54");
+  await expect(camera).toHaveAttribute("data-pan-y", "33");
+  await openStudioSettings(page);
+  await page.locator('input[name="ds-performance"][value="low"]').check();
+  await confirmStudioSettings(page);
+  await expect(studio).toHaveAttribute("data-performance", "low");
+  await expect(camera).toHaveAttribute("data-zoom", "200");
+  await expect(camera).toHaveAttribute("data-pan-x", "54");
+  await expect(camera).toHaveAttribute("data-pan-y", "33");
+  // Hand mode removes hit targets while the design remains painted.
+  await expect(page.locator(".ds-artwork-render canvas")).toBeVisible();
+  await page.locator(".ds-select-tool").click();
+  await expect(artwork).toHaveAttribute("data-transform", placement!);
+  await expect(page.locator(".ds-garment img")).toHaveAttribute("src", source!);
+  await expect(studio).toHaveAttribute("data-undo-count", "1");
+  await page.reload();
+  await expect(studio).toHaveAttribute("data-performance-mode", "low");
+  await expect(camera).toHaveAttribute("data-zoom", "100");
+  await expect(camera).toHaveAttribute("data-pan-x", "0");
+  await expect(camera).toHaveAttribute("data-pan-y", "0");
+  await openStudioSettings(page);
+  await expect(page.locator("#ds-arrange-dialog")).toHaveCSS("backdrop-filter", "none");
+  await expect(page.locator('input[name="ds-performance"][value="low"]')).toBeChecked();
+  await confirmStudioSettings(page);
+  await expect(camera).toBeVisible();
+});
+
 test.describe("phone editing rails", () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
   test("docked Text keeps seven direct controls and independent Tools settings", async ({
@@ -169,7 +290,7 @@ test.describe("phone editing rails", () => {
     const bar = page.locator(".ds-mobile-commands");
     const toggle = bar.locator(".ds-mode-toggle");
     await expect(bar.locator("button:visible")).toHaveCount(7);
-    await expect(page.locator(".ds-editing-rail,.ds-view-control")).toHaveCount(0);
+    await expect(page.locator(".ds-editing-rail")).toHaveCount(0);
     await expect(toggle).toHaveAttribute("data-mode", "select");
     await toggle.tap();
     await expect(page.locator(".ds-viewport")).toHaveAttribute("data-hand", "true");

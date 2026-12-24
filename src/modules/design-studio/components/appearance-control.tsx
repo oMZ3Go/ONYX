@@ -1,6 +1,8 @@
 import type { LocalizedStudioProps, WorkspaceTheme } from "../types";
 import { StudioIcon } from "./studio-icon";
+import { MobileMenu } from "./mobile-menu";
 
+const icons = { main: "palette", light: "sun", dark: "moon" } as const;
 export function AppearanceControl({
   copy,
   theme,
@@ -9,21 +11,22 @@ export function AppearanceControl({
   theme: WorkspaceTheme;
   onTheme: (theme: WorkspaceTheme) => void;
 }) {
-  const next = theme === "dark" ? "light" : "dark";
-  const label = next === "light" ? copy.workspace.switchToLight : copy.workspace.switchToDark;
+  const labels = copy.navigation;
   return (
-    <button
+    <MobileMenu
+      id="ds-appearance"
       className="ds-appearance-toggle"
-      type="button"
-      aria-label={label}
-      title={label}
-      onClick={() => onTheme(next)}
-    >
-      <StudioIcon
-        key={next}
-        name={next === "light" ? "sun" : "moon"}
-        data-theme-icon={next === "light" ? "sun" : "moon"}
-      />
-    </button>
+      label={labels.appearance + " · " + labels[theme]}
+      align="end"
+      trigger={<StudioIcon key={theme} name={icons[theme]} data-theme-icon={icons[theme]} />}
+      items={(["main", "light", "dark"] as const).map((value) => ({
+        id: value,
+        label: labels[value],
+        icon: <StudioIcon name={icons[value]} />,
+        kind: "radio",
+        selected: value === theme,
+        onSelect: () => onTheme(value),
+      }))}
+    />
   );
 }

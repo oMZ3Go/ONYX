@@ -1,3 +1,4 @@
+import { editSelection, openTool, showLayers } from "./studio-panels";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -19,34 +20,38 @@ async function setNumber(page: Page, name: string, value: number) {
 
 async function makeDesign(page: Page, source: Buffer) {
   await page.goto("/en/design-studio");
+  await page.locator(".ds-arrange-done").click();
   await setStudioView(page, "front");
-  await page.getByRole("button", { name: labels.properties.garment, exact: true }).click();
+  await openTool(page, "garment");
   await page.locator('[data-hoodie-color="blue"]').click();
-  await page.locator("#ds-tool-upload").click();
+  await openTool(page, "upload");
   await page.locator(".ds-upload-library:visible input[type=file]").setInputFiles({
     name: "atelier-swatch.png",
     mimeType: "image/png",
     buffer: source,
   });
   await page.locator(".ds-image-preview:modal .ds-preview-add").click();
+  await editSelection(page);
   const part = page.getByRole("combobox", { name: "Print area", exact: true });
   await part.selectOption("pocket");
   await setNumber(page, labels.editor.width, 600);
   await setNumber(page, labels.editor.centerX, 887);
   await setNumber(page, labels.editor.centerY, 680);
-  await page.locator("#ds-tool-text").click();
+  await openTool(page, "text");
   const text = page.locator(".ds-text-library:visible");
   await text.locator("textarea").fill("مشغل أونيكس");
   await text.locator(".ds-text-add").click();
+  await editSelection(page);
   await page.locator(".ds-text-inspector select[data-font]").selectOption("amiri");
   await setNumber(page, labels.editor.centerY, 375);
   await part.selectOption("torso-full");
-  await page.locator("#ds-tool-shapes").click();
+  await openTool(page, "shapes");
   const vectors = page.locator(".ds-vector-library:visible");
   await vectors.getByRole("button", { name: labels.vectors.stickers, exact: true }).click();
   await vectors.getByRole("combobox", { name: labels.vectors.category }).selectOption("energy");
   await vectors.getByRole("button", { name: "Afterburn", exact: true }).click();
   await vectors.locator(".ds-vector-add").click();
+  await editSelection(page);
   await page.locator(".ds-vector-inspector input[type=color]").first().fill("#3dcebd");
   await setNumber(page, labels.editor.width, 240);
   await setNumber(page, labels.editor.centerX, 1189);
@@ -242,8 +247,10 @@ test("blue pocket upload, Arabic torso text and matching wrap survive a browser 
       for (const object of objects) {
         const row = page.locator(`.ds-editor-layer[data-layer-id="${object.id}"] .ds-layer-name`);
         await row.click();
+        await page.locator(".ds-layer-edit").click();
         await setNumber(page, labels.editor.centerX, object.transform.centerX + 12);
-        await row.click();
+        await showLayers(page);
+        await row.locator("..").getByRole("checkbox").uncheck();
       }
       const edited = JSON.parse(
         (await exportFile(page, info.outputPath("blue-edited.ox"))).get("design.json")!.toString(),

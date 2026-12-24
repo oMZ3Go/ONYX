@@ -1,5 +1,6 @@
 import { createPortal } from "react-dom";
 import { GarmentScene } from "./garment-scene";
+import type { DockSide, Preset } from "../desktop-layout";
 import type { Editor } from "../editor/use-editor";
 import { ContextToolbar } from "../editor/context-toolbar";
 import { apply, documentToClient, identity, type SurfaceGeometry } from "../editor/coordinates";
@@ -9,6 +10,8 @@ import type { Transform } from "../editor/document";
 import { boundCamera, initialCamera, zoomAt, type Camera } from "../camera";
 import { useCameraNavigation } from "../use-camera-navigation";
 import { useStudioGuides } from "../use-studio-guides";
+import { rotationCopy } from "../editor/rotation-copy";
+import { RotationReadout } from "../editor/rotation-readout";
 import { gridSpacing } from "../grid";
 import "./studio-guides.css";
 import {
@@ -39,6 +42,8 @@ const Scene = memo(GarmentScene);
 interface Props extends LocalizedStudioProps {
   gridHost: HTMLElement | null;
   editor: Editor;
+  layout: Preset;
+  dockSide: DockSide;
   resizingColumns: boolean;
   variant: AvailableVariant;
   workspace: WorkspaceState;
@@ -54,6 +59,8 @@ interface Props extends LocalizedStudioProps {
 }
 export function Workspace({
   gridHost,
+  layout,
+  dockSide,
   editor,
   resizingColumns,
   locale,
@@ -73,9 +80,8 @@ export function Workspace({
   const viewport = useRef<HTMLDivElement>(null);
   const tap = useRef<{ id: number; x: number; y: number; revision: number } | null>(null);
   const [guides, setGuide] = useStudioGuides();
-  const [railSpace, setRailSpace] = useState(400);
-  const [compactNavigation, setCompactNavigation] = useState(false);
-  const [navigationOpen, setNavigationOpen] = useState(false);
+  const [railSpace, setRailSpace] = useState(500);
+  const [canvasWidth, setCanvasWidth] = useState(0);
   const snapping = guides.grid && guides.snap;
   const [viewportSize, setViewportSize] = useState<PaintViewport | null>(null);
   useEffect(() => {
@@ -91,6 +97,7 @@ export function Workspace({
       // Measure the grid in layout pixels, independent of the entrance transform.
       const bottom = canvas.querySelector<HTMLElement>(".ds-canvas-bottom")!;
       const style = getComputedStyle(canvas);
+      if (!compact) setCanvasWidth(canvas.clientWidth);
       setRailSpace(
         canvas.clientHeight -
           bottom.offsetHeight -
@@ -98,8 +105,6 @@ export function Workspace({
           parseFloat(style.paddingBottom) -
           parseFloat(style.rowGap),
       );
-      // Group history on narrow camera bars. Grid remains a direct command.
-      setCompactNavigation(!compact && canvas.clientWidth < 338);
       if (!size || !size.width || !size.height) return;
       const column = canvas.getBoundingClientRect();
       const outer = main.getBoundingClientRect();
@@ -146,7 +151,9 @@ export function Workspace({
     observer.observe(page);
     for (const panel of main.querySelectorAll(".ds-panel-host")) observer.observe(panel);
     return () => observer.disconnect();
-  }, [compact, focus]);
+    // Moving a single dock to the opposite edge can shift the stage without
+    // resizing it. Re-observe to update the visible paint origin in that case.
+  }, [compact, focus, layout, dockSide]);
   const sides = workspace.view === "both" ? (["front", "back"] as const) : [workspace.view];
   const captions = !focus && (!compact || (sides.length > 1 && railSpace >= 200));
   const stacked = Boolean(
@@ -206,32 +213,14 @@ export function Workspace({
     if (geometry) onCamera(zoomAt(camera, value, { x: 0, y: 0 }, geometry));
   };
   const fit = () => onCamera(initialCamera);
-  const clipToggle = (
-    <button
-      type="button"
-      className="ds-clip-toggle"
-      aria-label={copy.editor.clip}
-      data-tooltip={`${copy.editor.clip} · ${copy.editor.clipHint}`}
-      aria-pressed={editor.state.clipGarment}
-      onClick={() => editor.controller.setClip(!editor.state.clipGarment)}
-    >
-      <StudioIcon name="clip" />
-      <span>{copy.editor.clip}</span>
-    </button>
-  );
-  const runHistory = (direction: "undo" | "redo") => {
-    editor.controller.history(direction);
-    document.querySelector<HTMLElement>("#ds-navigation-bank:popover-open")?.hidePopover();
-  };
   const history = (
     <div className="ds-history" role="group" aria-label={copy.workspace.history}>
       <button
         type="button"
         disabled={!editor.state.undoCount}
-        onClick={() => runHistory("undo")}
+        onClick={() => editor.controller.history("undo")}
         aria-label={copy.workspace.undo}
         aria-keyshortcuts="Control+Z Meta+Z"
-        aria-describedby="ds-editing-note"
       >
         <StudioIcon name="undo" />
         <span>{copy.workspace.undo}</span>
@@ -240,10 +229,9 @@ export function Workspace({
       <button
         type="button"
         disabled={!editor.state.redoCount}
-        onClick={() => runHistory("redo")}
+        onClick={() => editor.controller.history("redo")}
         aria-label={copy.workspace.redo}
         aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z"
-        aria-describedby="ds-editing-note"
       >
         <StudioIcon name="redo" />
         <span>{copy.workspace.redo}</span>
@@ -251,6 +239,42 @@ export function Workspace({
     </div>
   );
   const viewOrder = ["front", "back", "both"] as const;
+  const viewMenu = (
+    <MobileMenu
+      id="ds-view-menu"
+      label={copy.workspace.view + " · " + copy.workspace[workspace.view]}
+      align="center"
+      trigger={
+        <>
+          <StudioIcon name={workspace.view} data-view-icon={workspace.view} />
+          {compact && (
+            <small>
+              {workspace.view === "both"
+                ? copy.workspace.bothShort
+                : copy.workspace[workspace.view]}
+            </small>
+          )}
+        </>
+      }
+      items={[
+        ...viewOrder.map((view) => ({
+          id: view,
+          label: compact && view === "both" ? copy.workspace.bothShort : copy.workspace[view],
+          icon: <StudioIcon name={view} />,
+          kind: "radio" as const,
+          selected: workspace.view === view,
+          onSelect: () => onView(view),
+        })),
+        {
+          id: "3d",
+          label: "3D",
+          icon: <StudioIcon name="cube" />,
+          disabled: true,
+          onSelect: () => {},
+        },
+      ]}
+    />
+  );
   // A short stage wraps the selection commands into a compact group on the same physical edge.
   const contextColumns = railSpace >= 234 ? 1 : railSpace >= 142 ? 2 : railSpace >= 96 ? 3 : 5;
   const mode = navigation.hand ? copy.hand : copy.editor.select;
@@ -273,6 +297,7 @@ export function Workspace({
   const tools: MobileMenuItem[] = compact
     ? [
         guideOption("smart", copy.workspace.smartAlignment, <StudioIcon name="smartAlignment" />),
+        guideOption("rotation", rotationCopy[locale].label, <StudioIcon name="rotation" />),
         {
           id: "clip",
           label: copy.editor.clip,
@@ -375,22 +400,27 @@ export function Workspace({
       ),
     );
   });
+  const horizontal = !compact && (layout !== "split" || railSpace < 420);
   const contextToolbar = !navigation.activeHand && !editor.state.editingText && toolbarGeometry && (
     <ContextToolbar
       key={editor.state.selection[editor.state.activeSide].join(",")}
       editor={editor}
       geometry={toolbarGeometry}
       compactColumns={compact ? contextColumns : undefined}
+      availableLength={horizontal ? canvasWidth : railSpace}
       locale={locale}
       copy={copy}
     />
   );
+  const zoomOutput = (
+    <output dir="ltr" aria-live="polite" aria-label={copy.workspace.zoom}>
+      {Math.round(zoom)}%
+    </output>
+  );
   const fitButton = (
     <button type="button" className="ds-fit" onClick={fit} aria-label={copy.workspace.fit}>
       <StudioIcon name="fit" />
-      <output aria-live="polite" aria-label={copy.workspace.zoom}>
-        {Math.round(zoom)}%
-      </output>
+      {compact && zoomOutput}
     </button>
   );
   const fullscreenButton = (
@@ -414,6 +444,7 @@ export function Workspace({
       data-theme={theme}
       data-mobile={compact}
       data-context-columns={compact ? contextColumns : undefined}
+      data-context-edge={compact ? undefined : horizontal ? "top" : "right"}
     >
       <WorkspaceTooltips />
       {gridHost &&
@@ -439,6 +470,7 @@ export function Workspace({
             role="group"
           >
             {modeTools}
+            {viewMenu}
             <div className="ds-guidance-tools" role="group" aria-label={copy.workspace.guidance}>
               <button
                 type="button"
@@ -453,57 +485,6 @@ export function Workspace({
                 <span>{copy.workspace.smartAlignment}</span>
               </button>
             </div>
-            <div className="ds-garment-tools" role="group" aria-label={copy.workspace.preview}>
-              {clipToggle}
-              <button
-                type="button"
-                className="ds-outline-toggle"
-                aria-label={copy.seams.outline}
-                aria-pressed={guides.outline}
-                onClick={() => setGuide("outline", !guides.outline)}
-              >
-                <StudioIcon name="garmentOutline" />
-                <span>{copy.seams.outline}</span>
-              </button>
-            </div>
-          </div>
-          {guides.grid && (
-            <div className="ds-magnet-bank">
-              <button
-                type="button"
-                className="ds-snap-toggle"
-                aria-label={copy.workspace.snap}
-                aria-description={copy.workspace.snapHint}
-                data-tooltip={`${copy.workspace.snap} · ${copy.workspace.snapHint}`}
-                aria-pressed={guides.snap}
-                onClick={() => setGuide("snap", !guides.snap)}
-              >
-                <StudioIcon name="magnet" />
-                <span>{copy.workspace.snap}</span>
-              </button>
-            </div>
-          )}
-        </div>
-      )}
-      {!compact && (
-        <div className="ds-canvas-controls">
-          <div
-            className="ds-view-control"
-            role="group"
-            aria-label={copy.workspace.view}
-            data-view={workspace.view}
-          >
-            {viewOrder.map((view) => (
-              <button
-                key={view}
-                type="button"
-                aria-label={copy.workspace[view]}
-                aria-pressed={workspace.view === view}
-                onClick={() => onView(view)}
-              >
-                <StudioIcon name={view} data-view-icon={view} />
-              </button>
-            ))}
           </div>
         </div>
       )}
@@ -612,13 +593,16 @@ export function Workspace({
               copy={copy}
             />
           </div>
-          {!compact && contextToolbar}
+          {toolbarGeometry && editor.state.rotationPreview && (
+            <RotationReadout preview={editor.state.rotationPreview} geometry={toolbarGeometry} />
+          )}
         </div>
       </div>
-      {compact && contextToolbar}
+      {contextToolbar}
       <div className="ds-canvas-bottom">
         {compact ? (
           <div
+            key="compact"
             className="ds-workspace-actions ds-mobile-commands"
             role="toolbar"
             aria-label={copy.canvasTools}
@@ -633,29 +617,7 @@ export function Workspace({
               <StudioIcon key={mode} name={navigation.hand ? "hand" : "selectPointer"} />
             </button>
             {history}
-            <MobileMenu
-              id="ds-view-menu"
-              label={copy.workspace.view + " · " + copy.workspace[workspace.view]}
-              align="center"
-              trigger={
-                <>
-                  <StudioIcon name={workspace.view} data-view-icon={workspace.view} />
-                  <small>
-                    {workspace.view === "both"
-                      ? copy.workspace.bothShort
-                      : copy.workspace[workspace.view]}
-                  </small>
-                </>
-              }
-              items={viewOrder.map((view) => ({
-                id: view,
-                label: view === "both" ? copy.workspace.bothShort : copy.workspace[view],
-                icon: <StudioIcon name={view} />,
-                kind: "radio",
-                selected: workspace.view === view,
-                onSelect: () => onView(view),
-              }))}
-            />
+            {viewMenu}
             {fitButton}
             {fullscreenButton}
             <MobileMenu
@@ -667,46 +629,8 @@ export function Workspace({
             />
           </div>
         ) : (
-          <div className="ds-workspace-actions" data-condensed={compactNavigation}>
-            {compactNavigation && (
-              <button
-                type="button"
-                className="ds-navigation-trigger"
-                popoverTarget="ds-navigation-bank"
-                aria-controls="ds-navigation-bank"
-                aria-expanded={navigationOpen}
-                aria-label={copy.workspace.history}
-                onClick={(event) => {
-                  const trigger = event.currentTarget.getBoundingClientRect();
-                  const bar = event.currentTarget.parentElement!;
-                  bar.style.setProperty(
-                    "--ds-history-left",
-                    `${trigger.left + trigger.width / 2}px`,
-                  );
-                  bar.style.setProperty("--ds-history-top", `${trigger.top}px`);
-                }}
-              >
-                <StudioIcon name="undo" />
-              </button>
-            )}
-            <div
-              id="ds-navigation-bank"
-              className="ds-navigation-bank"
-              popover={compactNavigation ? "auto" : undefined}
-              onToggle={(event) => setNavigationOpen(event.newState === "open")}
-            >
-              {history}
-            </div>
-            <button
-              type="button"
-              className="ds-grid-toggle"
-              aria-label={copy.workspace.grid}
-              aria-pressed={guides.grid}
-              onClick={() => setGuide("grid", !guides.grid)}
-            >
-              <Icon name="grid" />
-              <span>{copy.workspace.grid}</span>
-            </button>
+          <div className="ds-workspace-actions">
+            {history}
             <div className="ds-camera-controls" role="group" aria-label={copy.cameraControls}>
               <div className="ds-zoom" dir="ltr">
                 <button
@@ -717,6 +641,7 @@ export function Workspace({
                 >
                   <StudioIcon name="minus" />
                 </button>
+                {zoomOutput}
                 <button
                   type="button"
                   aria-label={copy.workspace.zoomIn}
@@ -725,16 +650,13 @@ export function Workspace({
                 >
                   <StudioIcon name="plus" />
                 </button>
-                {fitButton}
               </div>
+              {fitButton}
               {fullscreenButton}
             </div>
           </div>
         )}
       </div>
-      <p className="ds-workspace-note" id="ds-editing-note">
-        {copy.editor.previewNote}
-      </p>
     </section>
   );
 }

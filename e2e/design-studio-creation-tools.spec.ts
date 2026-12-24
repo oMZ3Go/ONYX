@@ -1,4 +1,5 @@
-import { selectMobileTab } from "./studio-controls";
+import { editSelection } from "./studio-panels";
+import { setStudioView, selectMobileTab } from "./studio-controls";
 import { expect, test } from "./browser-test";
 import ar from "../messages/ar.json";
 import en from "../messages/en.json";
@@ -51,6 +52,7 @@ for (const locale of ["en", "ar"] as const) {
     const root = page.locator(".ds-page");
     await expect(root).toHaveAttribute("data-undo-count", "0");
     await library.locator(".ds-text-add").click();
+    await editSelection(page);
     const inspector = page.locator(".ds-text-inspector");
     await expect(inspector.locator(".ds-content-excerpt")).toHaveText(phrase);
     await expect(inspector.locator("select[data-font]")).toHaveValue(
@@ -72,7 +74,7 @@ for (const locale of ["en", "ar"] as const) {
     page,
   }) => {
     await page.goto(`/${locale}/design-studio`);
-    await page.getByRole("button", { name: copy.workspace.both, exact: true }).click();
+    await setStudioView(page, "both");
     await page.locator("#ds-tool-shapes").click();
     const library = page.locator(".ds-vector-library:visible");
     await expect(

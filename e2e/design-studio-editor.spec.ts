@@ -1,3 +1,10 @@
+import {
+  editSelection,
+  openTool,
+  switchLanguage,
+  showLayers,
+  elementAction,
+} from "./studio-panels";
 import { test, expect, type Page, type Locator } from "./browser-test";
 import en from "../messages/en.json";
 import ar from "../messages/ar.json";
@@ -135,7 +142,7 @@ async function add(page: Page, locale: "en" | "ar", mobile = false) {
     await expect(page.locator(".ds-preview-image img")).toBeVisible();
     await page.locator(".ds-preview-close").click();
     await expect(hit(page)).toHaveCount(0);
-  }
+  } else await openTool(page, "artwork");
   await page.locator(".ds-artwork").first().click();
   await expect(hit(page)).toHaveCount(0);
   if (mobile) await page.locator(".ds-image-preview:modal .ds-preview-add").tap();
@@ -172,6 +179,7 @@ for (const locale of ["en", "ar"] as const) {
     await page.goto(`/${locale}/design-studio`);
     await add(page, locale);
     const original = await transform(hit(page));
+    await editSelection(page);
     const sizeInput = page.getByRole("spinbutton", { name: copy.editor.width, exact: true });
     await sizeInput.focus();
     await sizeInput.press("Tab");
@@ -193,6 +201,7 @@ for (const locale of ["en", "ar"] as const) {
     expect(resized.width / resized.height).toBeCloseTo(original.width / original.height);
     await move(page, page.locator('[data-handle="rotate"]'), 25, 15);
     await expect.poll(async () => (await transform(hit(page))).rotationDeg).not.toBe(0);
+    await editSelection(page);
     await number(page, copy.editor.centerX, 900);
     await number(page, copy.editor.width, 250);
     await number(page, copy.editor.rotationDeg, 35);
@@ -203,12 +212,12 @@ for (const locale of ["en", "ar"] as const) {
     await page.keyboard.up("ArrowRight");
     expect((await transform(hit(page))).centerX).toBeGreaterThan(900);
     await page
-      .locator(".ds-transform-controls")
+      .locator(".ds-element-actions")
       .getByRole("button", { name: copy.editor.duplicate, exact: true })
       .click();
     await expect(hit(page)).toHaveCount(2);
     await page
-      .locator(".ds-transform-controls")
+      .locator(".ds-element-actions")
       .getByRole("button", { name: copy.editor.delete, exact: true })
       .click();
     await expect(hit(page)).toHaveCount(1);
@@ -225,45 +234,55 @@ for (const locale of ["en", "ar"] as const) {
     await page.goto(`/${locale}/design-studio`);
     await add(page, locale);
     const back = await transform(hit(page));
-    await page.locator(".ds-view-control button").nth(0).click();
+    await setStudioView(page, "front");
     await expect(hit(page)).toHaveCount(0);
-    await page.getByRole("button", { name: copy.properties.add, exact: true }).click();
+    await page.locator(".ds-library-add").first().click();
     await expect(hit(page)).toHaveCount(1);
+    await editSelection(page);
     await number(page, copy.editor.centerX, 1000);
-    await page.locator(".ds-view-control button").nth(2).click();
+    await setStudioView(page, "both");
     await expect(hit(page)).toHaveCount(2);
     await expect(page.locator(".ds-garments-exit")).toHaveCount(0);
     expect(
       await transform(page.locator('.ds-garments [data-editor-side="back"] .ds-object-hit')),
     ).toEqual(back);
     await page
-      .locator(".ds-transform-controls")
+      .locator(".ds-element-actions")
       .getByRole("button", { name: copy.editor.duplicate, exact: true })
       .click();
+    await showLayers(page);
     await page.locator(".ds-editor-layer input").last().check();
+    await page.locator(".ds-layer-edit").click();
     await page
       .locator(".ds-transform-controls")
       .getByRole("button", { name: copy.editor.center, exact: true })
       .click();
     const front = page.locator('.ds-garments [data-editor-side="front"] .ds-object-hit');
     expect((await transform(front.first())).centerX).toBe((await transform(front.last())).centerX);
-    const sendBack = page
-      .locator(".ds-transform-controls")
-      .getByRole("button", { name: copy.editor.sendBack, exact: true });
+    await page.locator("#ds-element-more").click();
+    const sendBack = page.locator("#ds-element-more-menu [data-item=sendBack]");
     const revision = await page.locator(".ds-page").getAttribute("data-document-revision");
     await expect(sendBack).toBeDisabled();
+    await page.keyboard.press("Escape");
+    await showLayers(page);
     const layerRows = page.locator(".ds-editor-layer");
     const topId = await layerRows.first().getAttribute("data-layer-id");
     await layerRows.last().getByRole("checkbox").uncheck();
     await expect(page.locator(".ds-page")).toHaveAttribute("data-document-revision", revision!);
-    await sendBack.click();
+    await page.locator(".ds-layer-edit").click();
+    await elementAction(page, copy.editor.sendBack);
+    await showLayers(page);
     await expect(layerRows.last()).toHaveAttribute("data-layer-id", topId!);
-    await page.locator(".ds-editor-layer button").first().click();
+    await showLayers(page);
+    await page.locator(".ds-editor-layer .ds-layer-button").first().click();
     await expect(page.locator('.ds-editor-layer[data-locked="true"]')).toHaveCount(1);
-    await page.locator('.ds-editor-layer[data-locked="true"] button').first().click();
-    await page.locator(".ds-editor-layer button").nth(1).click();
+    await showLayers(page);
+    await page.locator('.ds-editor-layer[data-locked="true"] .ds-layer-button').first().click();
+    await showLayers(page);
+    await page.locator(".ds-editor-layer .ds-layer-button").nth(1).click();
     await expect(page.locator('.ds-editor-layer[data-visible="false"]')).toHaveCount(1);
-    await page.locator('.ds-editor-layer[data-visible="false"] button').nth(1).click();
+    await showLayers(page);
+    await page.locator('.ds-editor-layer[data-visible="false"] .ds-layer-button').nth(1).click();
     const geometry = await front.evaluateAll((nodes) =>
       nodes.map((n) => n.getAttribute("data-transform")),
     );
@@ -272,7 +291,7 @@ for (const locale of ["en", "ar"] as const) {
       await front.evaluateAll((nodes) => nodes.map((n) => n.getAttribute("data-transform"))),
     ).toEqual(geometry);
     const other = locale === "en" ? "ar" : "en";
-    await page.locator(`.language-switcher a[lang="${other}"]`).click();
+    await switchLanguage(page);
     await expect(page).toHaveURL(new RegExp(`/${other}/design-studio`));
     await expect(hit(page)).toHaveCount(3);
     expect(

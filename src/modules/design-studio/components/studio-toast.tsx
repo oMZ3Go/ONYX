@@ -15,7 +15,7 @@ export function resolveStudioNotice(key: string) {
   document.dispatchEvent(new CustomEvent(eventName, { detail: { key } }));
 }
 
-type Message = StudioNotice & { id: string; project?: boolean };
+type Message = StudioNotice & { id: string; project?: boolean; modal?: Element };
 type Queue = { current?: Message; next: Message[]; leaving?: boolean };
 type Operation =
   | { type: "show"; message: Message }
@@ -81,9 +81,14 @@ export function StudioToast({
   const anchor = useRef<HTMLDivElement>(null);
   const card = useRef<HTMLElement>(null);
   const [hover, setHover] = useState(false);
+  const [touched, setTouched] = useState(false);
   const [focused, setFocused] = useState(false);
   const time = useRef({ id: "", remaining: 3000 });
   const message = state.current;
+  const queued = target?.tagName === "DIALOG" && target !== message?.modal;
+  const duration =
+    message?.tone === "success" ? 3000 : message?.tone === "warning" && message.action ? 10000 : 0;
+  const paused = queued || hover || focused || touched;
   const { text, tone, key, action } = project ?? {};
   useEffect(() => {
     if (text && tone)
@@ -95,14 +100,24 @@ export function StudioToast({
       const m = (e as CustomEvent<StudioNotice>).detail;
       if (!m.text && m.key) dispatch({ type: "resolve", key: m.key });
       else if (m.text)
-        dispatch({ type: "show", message: { ...m, id: m.key ?? m.tone + ":" + m.text } });
+        dispatch({
+          type: "show",
+          message: {
+            ...m,
+            modal:
+              m.tone === "error"
+                ? Array.from(document.querySelectorAll(".ds-page dialog:modal")).at(-1)
+                : undefined,
+            id: m.key ?? m.tone + ":" + m.text,
+          },
+        });
     };
     document.addEventListener(eventName, receive);
     return () => document.removeEventListener(eventName, receive);
   }, []);
   useLayoutEffect(() => {
     const root = document.querySelector(".ds-page");
-    if (!root) return;
+    if (!root || !message) return;
     const sync = () => setTarget(Array.from(root.querySelectorAll("dialog:modal")).at(-1) ?? root);
     sync();
     const observer = new MutationObserver(sync);
@@ -113,12 +128,12 @@ export function StudioToast({
       attributeFilter: ["open"],
     });
     return () => observer.disconnect();
-  }, []);
+  }, [message]);
   useLayoutEffect(() => {
     const host = anchor.current;
-    if (!host?.isConnected || !target?.isConnected || !message) return;
+    if (queued || !host?.isConnected || !target?.isConnected || !message) return;
     host.showPopover?.();
-    const center = document.querySelector(".ds-center");
+    const center = document.querySelector<HTMLElement>(".ds-center");
     const header = document.querySelector(".ds-header");
     const nav = document.querySelector(".ds-upper-panels");
     const sync = () => {
@@ -146,6 +161,18 @@ export function StudioToast({
             target.querySelector(".ds-overlay-heading,header")?.getBoundingClientRect().bottom ??
             top;
       }
+      // Reserve a lane above the camera, inside the central track. This
+      // keeps the side panels, sheet and workflow targets stationary.
+      if (!(target instanceof HTMLDialogElement) && center && frame?.height) {
+        const inset = Math.max(
+          0,
+          Math.ceil(anchorY + host.getBoundingClientRect().height + 4 - frame.top),
+        );
+        center.style.setProperty(
+          "--ds-notice-space",
+          Math.min(inset, Math.max(0, frame.height - 126)) + "px",
+        );
+      }
       host.style.top = `max(env(safe-area-inset-top), ${anchorY}px)`;
     };
     sync();
@@ -155,23 +182,26 @@ export function StudioToast({
     window.visualViewport?.addEventListener("resize", sync);
     window.visualViewport?.addEventListener("scroll", sync);
     return () => {
+      center?.style.removeProperty("--ds-notice-space");
       ro.disconnect();
       window.removeEventListener("resize", sync);
       window.visualViewport?.removeEventListener("resize", sync);
       window.visualViewport?.removeEventListener("scroll", sync);
     };
-  }, [target, message, compact]);
+  }, [target, message, compact, queued]);
   useEffect(() => {
-    if (!message || state.leaving || message.tone !== "success") return;
-    if (time.current.id !== message.id) time.current = { id: message.id, remaining: 3000 };
-    if (hover || focused) return;
+    if (!message || state.leaving || !duration || !target) return;
+    if (time.current.id !== message.id) time.current = { id: message.id, remaining: duration };
+    const track = card.current?.querySelector(".ds-notice-timer")?.getAnimations()[0];
+    if (track) track.currentTime = duration - time.current.remaining;
+    if (paused) return;
     const start = performance.now();
     const timer = setTimeout(() => dispatch({ type: "dismiss" }), time.current.remaining);
     return () => {
       clearTimeout(timer);
       time.current.remaining = Math.max(0, time.current.remaining - (performance.now() - start));
     };
-  }, [message, state.leaving, hover, focused]);
+  }, [message, state.leaving, paused, duration, target]);
   // Completing one exit and receiving an urgent notice can commit together.
   // The next card may already be leaving in its first rendered frame.
   useEffect(() => {
@@ -184,6 +214,7 @@ export function StudioToast({
     Promise.allSettled(animations.map((a) => a.finished)).then(() => {
       if (active) {
         time.current = { id: "", remaining: 3000 };
+        setTouched(false);
         setHover(false);
         setFocused(false);
         dispatch({ type: "exited", message });
@@ -193,7 +224,7 @@ export function StudioToast({
       active = false;
     };
   }, [state.leaving, message, target]);
-  if (!target || !message) return null;
+  if (!target || !message || queued) return null;
   // A project question supersedes its progress notice. Moving an exiting
   // popover into the new modal briefly duplicates its Cancel control.
   if (message.project && target.classList.contains("ds-project-dialog")) return null;
@@ -211,6 +242,15 @@ export function StudioToast({
         inert={inactive}
         aria-hidden={inactive || undefined}
         data-tone={message.tone}
+        onPointerDown={(event) => {
+          if (event.pointerType !== "mouse") {
+            setTouched(true);
+            (event.target as Element).setPointerCapture(event.pointerId);
+          }
+        }}
+        onPointerCancel={() => setTouched(false)}
+        onLostPointerCapture={() => setTouched(false)}
+        onPointerUp={() => setTouched(false)}
         data-phase={state.leaving ? "leaving" : "visible"}
         onPointerEnter={(e) => {
           if (e.pointerType !== "touch") setHover(true);
@@ -221,6 +261,16 @@ export function StudioToast({
           if (!e.currentTarget.contains(e.relatedTarget)) setFocused(false);
         }}
       >
+        {!!duration && (
+          <i
+            aria-hidden="true"
+            className="ds-notice-timer"
+            style={{
+              animationDuration: duration + "ms",
+              animationPlayState: paused ? "paused" : "running",
+            }}
+          />
+        )}
         <StudioIcon
           name={
             message.tone === "success"

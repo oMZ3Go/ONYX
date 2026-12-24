@@ -1,3 +1,4 @@
+import { openTool } from "./studio-panels";
 import { test, expect, type Page } from "./browser-test";
 import { selectMobileTab } from "./studio-controls";
 import { studioImagesReady } from "./studio-images";
@@ -20,14 +21,14 @@ const status = (page: Page) => page.locator(".ds-save-status").first();
 async function showLibrary(page: Page) {
   if (await library(page).isVisible()) return library(page);
   if ((page.viewportSize()?.width ?? 1440) < 1000) await selectMobileTab(page, "saved");
-  else await page.locator("#ds-tool-saved").click();
+  else await openTool(page, "saved");
   await expect(library(page)).toBeVisible();
   return library(page);
 }
 async function addArtwork(page: Page) {
   if (!(await page.locator(".ds-library-add:visible").count())) {
     if ((page.viewportSize()?.width ?? 1440) < 1000) await selectMobileTab(page, "artwork");
-    else await page.locator("#ds-tool-artwork").click();
+    else await openTool(page, "artwork");
   }
   await page.locator(".ds-library-add:visible").first().click();
 }

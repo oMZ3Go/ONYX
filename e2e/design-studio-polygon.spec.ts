@@ -1,3 +1,4 @@
+import { editSelection, openTool, showLayers } from "./studio-panels";
 import sharp from "sharp";
 import { expect, test } from "./browser-test";
 import { setStudioView, selectMobileTab } from "./studio-controls";
@@ -18,7 +19,10 @@ for (const mobile of [false, true])
       if (mobile) {
         await selectMobileTab(page, "artwork");
         await page.locator(".ds-artwork").nth(1).tap();
-      } else await page.locator(".ds-library-preview").nth(1).click();
+      } else {
+        await openTool(page, "artwork");
+        await page.locator(".ds-library-preview").nth(1).click();
+      }
       const preview = page.locator(".ds-image-preview:modal");
       await preview.locator(".ds-image-edit").click();
       const edit = page.locator(".ds-image-editor:modal");
@@ -93,7 +97,9 @@ test("Design Placement cancels a region draft and keeps the selected grip inside
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/en/design-studio");
   await setStudioView(page, "front");
+  await openTool(page, "artwork");
   await page.locator(".ds-library-add").first().click();
+  await editSelection(page);
   const placement = page.locator(".ds-garment-actions:modal");
   const open = page.locator('[data-action="garmentPlacement"]');
   await open.click();
@@ -149,7 +155,7 @@ test("transparent margins do not hide Pocket recovery or steal empty canvas inpu
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/en/design-studio");
   await setStudioView(page, "front");
-  await page.locator("#ds-tool-upload").click();
+  await openTool(page, "upload");
   const buffer = await sharp({
     create: { width: 400, height: 400, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } },
   })
@@ -168,6 +174,7 @@ test("transparent margins do not hide Pocket recovery or steal empty canvas inpu
   const preview = page.locator(".ds-image-preview:modal");
   await preview.locator(".ds-part-field select").selectOption("pocket");
   await preview.locator(".ds-preview-add").click();
+  await editSelection(page);
   const number = async (name: string, n: number) => {
     const field = page.getByRole("spinbutton", { name, exact: true });
     await field.fill(String(n));
@@ -179,6 +186,7 @@ test("transparent margins do not hide Pocket recovery or steal empty canvas inpu
   const grip = page.locator(".ds-selection-recovery");
   await expect(grip).toBeVisible();
   await expect(hit).toHaveCSS("pointer-events", "none");
+  await showLayers(page);
   const layer = page.locator(".ds-editor-layer input");
   await layer.uncheck();
   await expect(grip).toHaveCount(0);
@@ -189,10 +197,13 @@ test("transparent margins do not hide Pocket recovery or steal empty canvas inpu
     }),
   ).toBe(false);
   await layer.check();
+  await page.locator(".ds-layer-edit").click();
   await expect(grip).toBeVisible();
   await number(en.designStudio.editor.centerY, 490);
   await expect(grip).toHaveCount(0);
   await expect(hit).not.toHaveCSS("pointer-events", "none");
+  // Leave the numeric field so Ctrl+Z exercises document history.
+  await hit.focus();
   await page.keyboard.press("Control+z");
   await expect(grip).toBeVisible();
 });

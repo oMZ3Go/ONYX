@@ -1,3 +1,4 @@
+import { editSelection, openTool, showLayers } from "./studio-panels";
 import { mkdir } from "node:fs/promises";
 import { expect, test, type Page } from "./browser-test";
 import { selectMobileTab, setStudioTheme, setStudioView } from "./studio-controls";
@@ -24,11 +25,14 @@ test("registered pocket picking, Layers recovery, opposite copy and sleeve mirro
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/en/design-studio");
   await setStudioView(page, "front");
+  await openTool(page, "garment");
   await page.locator("[data-hoodie-color='blue']").click();
+  await openTool(page, "artwork");
   await page.locator(".ds-library-add").first().click();
   const surface = page.locator(".ds-garments [data-editor-side='front']");
   const artwork = surface.locator(".ds-object-hit").first(),
     id = (await artwork.getAttribute("data-object-id"))!;
+  await editSelection(page);
   const inspector = page.locator(".ds-transform-controls");
   const part = inspector.getByRole("combobox", { name: labels.show, exact: true });
   const row = page.locator(`.ds-editor-layer[data-layer-id="${id}"]`);
@@ -60,10 +64,12 @@ test("registered pocket picking, Layers recovery, opposite copy and sleeve mirro
   await expect(draft).toHaveValue("pocket");
   await dialog.getByRole("button", { name: labels.apply }).click();
   await expect(chooser).toBeFocused();
+  await showLayers(page);
   await expect(row).toContainText(labels.parts.pocket);
   await expect(artwork).toHaveAttribute("data-garment-part", "pocket");
   expect(await transform()).toBe(before);
   await expect(field).toHaveAttribute("data-undo-count", String(history + 1));
+  await page.locator(".ds-layer-edit").click();
   await expect(inspector.getByRole("checkbox", { name: labels.continuePart })).toBeDisabled();
   await part.selectOption("torso-full");
   await part.selectOption("");
@@ -72,8 +78,10 @@ test("registered pocket picking, Layers recovery, opposite copy and sleeve mirro
   const x = inspector.getByRole("spinbutton", { name: c.editor.centerX, exact: true });
   await x.fill("-200");
   await x.press("Enter");
+  await showLayers(page);
   await row.getByRole("checkbox").uncheck();
   await row.getByRole("checkbox").check();
+  await page.locator(".ds-layer-edit").click();
   const placement = inspector.getByRole("button", { name: "Design Placement" });
   await placement.click();
   const actions = page.locator(".ds-garment-actions:modal");
@@ -97,6 +105,7 @@ test("registered pocket picking, Layers recovery, opposite copy and sleeve mirro
   await actions.getByRole("checkbox", { name: "Keep artwork orientation" }).check();
   await actions.getByRole("button", { name: "Create mirrored copy · Left ↔ right" }).click();
   await expect(back.locator(".ds-object-hit")).toHaveCount(2);
+  await showLayers(page);
   await expect(page.locator(".ds-editor-layer[data-garment-part=sleeve-wearer-right]")).toHaveCount(
     1,
   );

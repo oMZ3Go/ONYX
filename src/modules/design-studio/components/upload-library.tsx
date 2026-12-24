@@ -1,5 +1,6 @@
 "use client";
 
+import { AddButton } from "./add-button";
 import Image from "next/image";
 import type { PlaceDraft } from "./placement-draft";
 import { notifyStudio } from "./studio-toast";
@@ -21,6 +22,21 @@ function previewOf(asset: UploadedAsset): PreviewImage {
     height: asset.record.pixels.height,
     file: { type: asset.original.type, bytes: asset.original.size },
   };
+}
+
+// Browsers may hide MIME types during drag. These are hints only. Every dropped
+// file still goes through the same byte, dimension and budget checks as a picker import.
+function dragHint(transfer: DataTransfer): "ready" | "unsupported" | "batch" {
+  const files = Array.from(transfer.items).filter((item) => item.kind === "file");
+  if (files.length > uploadPolicy.batch) return "batch";
+  return files.length &&
+    files.every(
+      (item) =>
+        item.type &&
+        !["image/png", "image/jpeg", "image/webp", "application/octet-stream"].includes(item.type),
+    )
+    ? "unsupported"
+    : "ready";
 }
 
 export function UploadLibrary({
@@ -48,11 +64,46 @@ export function UploadLibrary({
   const input = useRef<HTMLInputElement>(null);
   const operation = useRef<AbortController | null>(null);
   const dropDepth = useRef(0);
-  const [dragOver, setDragOver] = useState(false);
+  const border = useRef<SVGRectElement>(null);
+  const [choosing, setChoosing] = useState(false);
+  useEffect(() => {
+    const field = input.current!;
+    const cancel = () => setChoosing(false);
+    field.addEventListener("cancel", cancel);
+    const edge = border.current!;
+    const observer = new IntersectionObserver(([entry]) => {
+      edge.toggleAttribute("data-in-view", !!entry?.isIntersecting);
+    });
+    observer.observe(edge);
+    return () => {
+      observer.disconnect();
+      field.removeEventListener("cancel", cancel);
+    };
+  }, []);
+  const [drag, setDrag] = useState<ReturnType<typeof dragHint> | null>(null);
+  const [phase, setPhase] = useState<"idle" | "validating" | "decoding" | "success" | "error">(
+    "idle",
+  );
   const [processing, setProcessing] = useState("");
   const [feedback, setFeedback] = useState<{ line: string; announce?: boolean }[]>([]);
   const labels = copy.uploads;
   const fmt = (value: number) => new Intl.NumberFormat(locale).format(value);
+  function clearDrag() {
+    dropDepth.current = 0;
+    setDrag(null);
+  }
+  useEffect(() => {
+    if (!drag) return;
+    // An interrupted drag may never deliver the matching dragleave to this node.
+    window.addEventListener("drop", clearDrag);
+    window.addEventListener("dragend", clearDrag);
+    window.addEventListener("blur", clearDrag);
+    return () => {
+      window.removeEventListener("drop", clearDrag);
+      window.removeEventListener("dragend", clearDrag);
+      window.removeEventListener("blur", clearDrag);
+    };
+  }, [drag]);
   useEffect(
     () => () => {
       operation.current?.abort();
@@ -64,6 +115,7 @@ export function UploadLibrary({
     if (!files.length || operation.current) return;
     if (files.length > uploadPolicy.batch) {
       const reason = labels.batch.replace("{count}", fmt(uploadPolicy.batch));
+      setPhase("error");
       setFeedback([{ line: reason }]);
       notifyStudio({ tone: "error", text: reason });
       return;
@@ -77,8 +129,11 @@ export function UploadLibrary({
     for (const file of batch) {
       const name = displayFileName(file.name);
       setProcessing(name);
+      setPhase("validating");
       try {
-        const { status, asset } = await repository.importFile(file, current.signal);
+        const { status, asset } = await repository.importFile(file, current.signal, () => {
+          if (operation.current === current && !current.signal.aborted) setPhase("decoding");
+        });
         if (operation.current !== current) return;
         if (current.signal.aborted) break;
         if (!previewed.has(asset.record.id)) {
@@ -104,18 +159,46 @@ export function UploadLibrary({
     }
     operation.current = null;
     setProcessing("");
+    setPhase(results.some((item) => !item.announce) ? "error" : "success");
   }
   const side = state.activeSide;
+  const busy = phase === "validating" || phase === "decoding";
+  const speed = busy ? 7 : drag === "ready" ? 5 : choosing ? 3 : 1;
+  useEffect(() => {
+    // Change the rate on the live track so the highlight stays at the same corner.
+    const edge = border.current!;
+    const sync = () => {
+      for (const track of edge.getAnimations()) {
+        if (track instanceof CSSAnimation && track.animationName === "ds-travel-dash")
+          track.updatePlaybackRate(speed);
+      }
+    };
+    sync();
+    edge.addEventListener("animationstart", sync);
+    return () => edge.removeEventListener("animationstart", sync);
+  }, [speed]);
+  const hint =
+    drag === "ready"
+      ? labels.dropReady
+      : drag === "batch"
+        ? labels.batch.replace("{count}", fmt(uploadPolicy.batch))
+        : drag === "unsupported"
+          ? labels.unsupported
+          : busy
+            ? labels[phase]
+            : labels.hint;
   return (
     <section className="ds-upload-library" aria-label={labels.title}>
       <div
         className="ds-upload-drop"
-        data-dragging={dragOver}
+        data-dragging={!!drag}
+        data-state={drag ?? (choosing ? "choosing" : phase)}
+        aria-busy={busy}
         onDragEnter={(event) => {
           if (event.dataTransfer.types.includes("Files")) {
             event.preventDefault();
-            dropDepth.current++;
-            setDragOver(true);
+            if (!operation.current && dropDepth.current++ === 0)
+              setDrag(dragHint(event.dataTransfer));
           }
         }}
         onDragOver={(event) => {
@@ -126,18 +209,15 @@ export function UploadLibrary({
         }}
         onDragLeave={() => {
           dropDepth.current = Math.max(0, dropDepth.current - 1);
-          if (!dropDepth.current) setDragOver(false);
+          if (!dropDepth.current) setDrag(null);
         }}
         onDrop={(event) => {
           event.preventDefault();
-          dropDepth.current = 0;
-          setDragOver(false);
+          clearDrag();
+          setChoosing(false);
           void processFiles(event.dataTransfer.files);
         }}
       >
-        <StudioIcon name="upload" />
-        <h3>{labels.title}</h3>
-        <p>{labels.hint}</p>
         <input
           type="file"
           hidden
@@ -146,6 +226,7 @@ export function UploadLibrary({
           multiple
           accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp"
           onChange={(event) => {
+            setChoosing(false);
             const el = event.currentTarget;
             if (el.files) void processFiles(el.files);
             el.value = "";
@@ -154,17 +235,40 @@ export function UploadLibrary({
         <button
           type="button"
           className="ds-import-button"
-          disabled={!!processing}
-          onClick={() => input.current?.click()}
+          disabled={busy}
+          aria-label={labels.choose}
+          aria-describedby="ds-import-hint ds-import-limits"
+          onClick={() => {
+            if (!operation.current) {
+              setChoosing(true);
+              input.current?.click();
+            }
+          }}
         >
-          {labels.choose}
+          <svg className="ds-drop-border" aria-hidden="true" focusable="false">
+            <rect width="100%" height="100%" rx="10" fill="none" />
+            <rect
+              ref={border}
+              className="ds-drop-light"
+              pathLength="100"
+              width="100%"
+              height="100%"
+              rx="10"
+              fill="none"
+            />
+          </svg>
+          <StudioIcon name={phase === "success" && !drag ? "check" : "upload"} />
+          <span id="ds-import-hint" aria-live="polite">
+            {hint}
+          </span>
+          <span className="ds-choose-label">{labels.choose}</span>
+          <small id="ds-import-limits">
+            {labels.limits
+              .replace("{size}", fmt(uploadPolicy.fileBytes / 1024 ** 2))
+              .replace("{pixels}", fmt(uploadPolicy.pixels / 1e6))
+              .replace("{edge}", fmt(uploadPolicy.edge))}
+          </small>
         </button>
-        <small>
-          {labels.limits
-            .replace("{size}", fmt(uploadPolicy.fileBytes / 1024 ** 2))
-            .replace("{pixels}", fmt(uploadPolicy.pixels / 1e6))
-            .replace("{edge}", fmt(uploadPolicy.edge))}
-        </small>
       </div>
       <p className="ds-upload-privacy">{labels.privacy}</p>
       <details className="ds-import-limits">
@@ -210,7 +314,14 @@ export function UploadLibrary({
                 aria-label={`${copy.imagePreview.open} · ${asset.name}`}
                 onClick={() => onPreview(previewOf(asset))}
               >
-                <Image unoptimized src={asset.thumbnail} width={48} height={48} alt="" />
+                <Image
+                  draggable={false}
+                  unoptimized
+                  src={asset.thumbnail}
+                  width={48}
+                  height={48}
+                  alt=""
+                />
                 <StudioIcon name="previewImage" />
               </button>
               <div>
@@ -240,19 +351,20 @@ export function UploadLibrary({
                 title={labels.remove}
                 onClick={() => {
                   repository.remove(asset.record.id);
+                  if (!operation.current) setPhase("idle");
                   setFeedback([{ line: labels.removed, announce: true }]);
                 }}
               >
                 <StudioIcon name="delete" />
               </button>
-              <button
+              <AddButton
                 className="ds-upload-add"
-                type="button"
+
                 aria-label={labels.add + " · " + asset.name + " · " + copy.workspace[side]}
                 onClick={(event) => onPlace({ kind: "upload", id: asset.record.id }, side, event)}
               >
                 {labels.add}
-              </button>
+              </AddButton>
             </article>
           ))}
         </section>

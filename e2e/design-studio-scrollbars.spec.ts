@@ -16,6 +16,25 @@ async function thinScrollbar(page: Page, selector: string) {
   const owner = page.locator(selector);
   if (
     await owner.evaluate(
+      (el) => getComputedStyle(el).getPropertyValue("--onyx-overlay-track").trim() === "1",
+    )
+  ) {
+    await expect(owner).toHaveCSS("scrollbar-width", "none");
+    expect(
+      await owner.evaluate((el) => {
+        const style = getComputedStyle(el);
+        return (
+          el.getBoundingClientRect().width -
+          el.clientWidth -
+          parseFloat(style.borderLeftWidth) -
+          parseFloat(style.borderRightWidth)
+        );
+      }),
+    ).toBeLessThan(1);
+    return;
+  }
+  if (
+    await owner.evaluate(
       () =>
         CSS.supports("selector(::-webkit-scrollbar)") &&
         document.documentElement.dataset.scrollGutter === "classic",
@@ -37,7 +56,14 @@ async function settle(page: Page) {
   await expect(page.locator(".ds-garments-exit")).toHaveCount(0);
   await expect
     .poll(() =>
-      page.evaluate(() => document.getAnimations().filter((a) => a.playState === "running").length),
+      page.evaluate(
+        () =>
+          document
+            .getAnimations()
+            .filter(
+              (a) => a.playState === "running" && a.effect?.getTiming().iterations !== Infinity,
+            ).length,
+      ),
     )
     .toBe(0);
 }
@@ -455,7 +481,9 @@ for (const locale of ["en", "ar"] as const) {
       await page.goto(`/${locale}/design-studio`);
       for (const theme of ["dark", "light"] as const) {
         await setStudioTheme(page, theme);
-        await thinScrollbar(page, ".ds-library-tools:visible");
+        await page.locator("#ds-tool-artwork").click();
+        await thinScrollbar(page, "#ds-library-panel");
+        await page.locator(".ds-library-host .ds-panel-back").click();
         await settle(page);
         await capture(page, `${locale}-${width}-${theme}-desktop`);
       }

@@ -1,3 +1,4 @@
+import { editSelection, openTool, showLayers } from "./studio-panels";
 import { selectMobileTab } from "./studio-controls";
 import { test, expect, type Page, type Locator } from "./browser-test";
 import en from "../messages/en.json";
@@ -33,7 +34,7 @@ test("ring bore and arrow shoulder grips follow the native shape without resizin
   const c = en.designStudio;
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/en/design-studio");
-  await page.locator("#ds-tool-shapes").click();
+  await openTool(page, "shapes");
   const lib = page.locator(".ds-vector-library:visible");
   await lib.getByRole("button", { name: c.vectors.shapes, exact: true }).click();
   for (const [type, property, expected] of [
@@ -42,6 +43,7 @@ test("ring bore and arrow shoulder grips follow the native shape without resizin
   ] as const) {
     await lib.locator(`[data-vector-id="${type}"]`).click();
     await lib.locator(".ds-vector-add").click();
+    await editSelection(page);
     const hit = page.locator(".ds-garments .ds-object-hit[aria-pressed=true]:visible");
     const frame = await hit.getAttribute("data-transform");
     const box = await hit.boundingBox();
@@ -144,7 +146,7 @@ test.describe("mobile direct geometry", () => {
     const outline = rows.first().locator(".ds-vector-thumb path");
     await expect(outline).toHaveAttribute("fill", "#da7350");
     await expect(outline).toHaveAttribute("stroke", "#182632");
-    await panel.getByRole("button", { name: c.layers.order, exact: true }).tap();
+    await expect(panel.getByRole("button", { name: c.layers.order, exact: true })).toHaveCount(0);
     await panel.getByRole("button", { name: c.layers.down, exact: true }).tap();
     await expect(rows.last()).toHaveAttribute("data-selected", "true");
     await info.attach("touch-radius", { body: await page.screenshot(), contentType: "image/png" });
@@ -158,13 +160,14 @@ for (const locale of ["en", "ar"] as const) {
   }, info) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/" + locale + "/design-studio");
-    await page.locator("#ds-tool-shapes").click();
+    await openTool(page, "shapes");
     const lib = page.locator(".ds-vector-library:visible");
     await lib.getByRole("button", { name: c.vectors.shapes, exact: true }).click();
     await expect(lib.getByRole("combobox")).toHaveCount(0);
     await expect(lib.locator(".ds-vector-card")).toHaveCount(shapeCatalog.length);
     await lib.locator('[data-vector-id="rectangle"]').click();
     await lib.locator(".ds-vector-add").click();
+    await editSelection(page);
     const inspector = page.locator(".ds-vector-inspector:visible"),
       root = page.locator(".ds-page");
     const corners = inspector.getByRole("checkbox", { name: c.vectors.linkCorners });
@@ -178,10 +181,12 @@ for (const locale of ["en", "ar"] as const) {
     const handle = visibleGeometry(page).first();
     const before = Number(await root.getAttribute("data-undo-count"));
     const start = await point(handle);
+    await showLayers(page);
     const initial = await page
       .locator(".ds-editor-layer .ds-vector-thumb path")
       .last()
       .getAttribute("d");
+    await page.locator(".ds-layer-edit").click();
     await page.mouse.move(start.x, start.y);
     await page.mouse.down();
     await page.mouse.move(start.x - 4, start.y - 4, { steps: 4 });
@@ -199,10 +204,12 @@ for (const locale of ["en", "ar"] as const) {
     await expect(root).toHaveAttribute("data-undo-count", String(before + 1));
     const rounded = await slider.inputValue();
     expect(Number(rounded)).toBeGreaterThan(0);
+    await showLayers(page);
     await expect(page.locator(".ds-editor-layer .ds-vector-thumb path").last()).not.toHaveAttribute(
       "d",
       initial!,
     );
+    await page.locator(".ds-layer-edit").click();
     await page.keyboard.press("Control+z");
     await expect(slider).toHaveValue("0");
     await page.keyboard.press("Control+Shift+z");

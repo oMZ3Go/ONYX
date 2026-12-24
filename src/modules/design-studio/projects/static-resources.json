@@ -62,5 +62,69 @@
   "/images/design-studio/hoodies/surfaces/hoodie-black-front.png": {
     "bytes": 49435,
     "sha256": "ca9290187d8ea2e689eb9df9c7b4ec9f57c7ed7b4625ec976d1bcfd16f5fe6ee"
+  },
+  "/fonts/studio/cairo-OFL.txt": {
+    "bytes": 4379,
+    "sha256": "aa2b13bf0770c59a7fb7a3b793a7df5162c9cb5ad540ec81b0c0c1385946845d"
+  },
+  "/fonts/studio/anton-OFL.txt": {
+    "bytes": 4390,
+    "sha256": "9267baca92b7a7ce9db6dd9e6cc32c9fe3ddf1ac96e421d5f87c5746b9089d6a"
+  },
+  "/fonts/studio/changa-OFL.txt": {
+    "bytes": 4384,
+    "sha256": "1fba06f1720c6609df808d4618f34bae55c47613cda0d1cddee392de787a42b3"
+  },
+  "/fonts/studio/bebas-neue-OFL.txt": {
+    "bytes": 4391,
+    "sha256": "66c436339f7490c1a99e4f6a7b8aef5c176676edfd071a31638e7d54c1b0aeda"
+  },
+  "/fonts/studio/lemonada-OFL.txt": {
+    "bytes": 4385,
+    "sha256": "64a0aca7ba4a35a92e519c4de47f420c9f900c30acdbca2316aac870d71ac399"
+  },
+  "/fonts/studio/archivo-black-OFL.txt": {
+    "bytes": 4398,
+    "sha256": "4cafdbbd100af37a23805af09b7068e4daafb4516dc3d6d52436f4a9d7b4c0d3"
+  },
+  "/fonts/studio/lalezar-OFL.txt": {
+    "bytes": 4382,
+    "sha256": "20e0312119bbd1a4131195811928878de5bcb893b5572cc535010aa3a0899d96"
+  },
+  "/fonts/studio/league-spartan-OFL.txt": {
+    "bytes": 4400,
+    "sha256": "daa5b6762cb0418a6db430be3656d86eb3114fdd2eeb6647c39c9e657cde01fd"
+  },
+  "/fonts/studio/el-messiri-OFL.txt": {
+    "bytes": 4389,
+    "sha256": "629addc96c58661f8edf8301500ed947a1c7867784ce76d2f0b0134c97408fce"
+  },
+  "/fonts/studio/cinzel-OFL.txt": {
+    "bytes": 4382,
+    "sha256": "f5a242cf68ad6ebd0603b3359a74c593ca080318a681035be5296ba2c6b04ae6"
+  },
+  "/fonts/studio/noto-kufi-arabic-OFL.txt": {
+    "bytes": 4355,
+    "sha256": "631533375088e28d798f82977538c4f7219740de80569f24007efda3632945c6"
+  },
+  "/fonts/studio/unbounded-OFL.txt": {
+    "bytes": 4390,
+    "sha256": "48a780bc857729859e54d1e691b05792894a26634edc1c4b5dbeabffe6941758"
+  },
+  "/fonts/studio/noto-naskh-arabic-OFL.txt": {
+    "bytes": 4380,
+    "sha256": "91053c23e8a0fe5fc9b5fdbe5ff74ceffd66f6f996c123f1a6ca4c23487c1fff"
+  },
+  "/fonts/studio/bungee-OFL.txt": {
+    "bytes": 4378,
+    "sha256": "1256e1025d54b27c033b5a1335a5b99a64ea5e6cdfd5805829128baaf0a47804"
+  },
+  "/fonts/studio/pacifico-OFL.txt": {
+    "bytes": 4388,
+    "sha256": "e1b964e3f56697598c46363a8864f0a7b883c86a0c01a9a6a4e90e6949d60ba2"
+  },
+  "/fonts/studio/kalam-OFL.txt": {
+    "bytes": 4541,
+    "sha256": "b2028be7f17101212ece61b1204058e720514dadfec4d271c54503619a51fcf3"
   }
 }

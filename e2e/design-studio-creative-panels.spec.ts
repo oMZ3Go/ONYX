@@ -1,3 +1,4 @@
+import { editSelection, openTool } from "./studio-panels";
 import { selectMobileTab } from "./studio-controls";
 import { expect, test } from "./browser-test";
 import sharp from "sharp";
@@ -19,7 +20,7 @@ for (const locale of ["en", "ar"] as const) {
       const root = page.locator(".ds-page");
       await expect(root).toHaveAttribute("data-document-revision", "0");
       expect(fontRequests).toHaveLength(0);
-      await page.locator("#ds-tool-text").click();
+      await openTool(page, "text");
       const library = page.locator(".ds-text-library:visible");
       const draft = "ليالي ONYX · 042";
       await library.locator("textarea").fill(draft);
@@ -38,6 +39,7 @@ for (const locale of ["en", "ar"] as const) {
       await expect(library.locator(".ds-draft-specimen")).toHaveValue(draft);
       await expect(root).toHaveAttribute("data-undo-count", "0");
       await library.locator(".ds-text-add").click();
+      await editSelection(page);
       const properties = page.locator(".ds-text-inspector");
       await expect(properties.locator("select[data-font]")).toHaveValue("reem-kufi");
       await expect(properties.locator(".ds-content-excerpt")).toHaveText(draft);
@@ -53,6 +55,7 @@ for (const locale of ["en", "ar"] as const) {
       await page.emulateMedia({ reducedMotion: "reduce" });
       await page.goto("/" + locale + "/design-studio");
       const root = page.locator(".ds-page");
+      await openTool(page, "artwork");
       await page.locator(".ds-artwork").first().click();
       const inspected = page.locator(".ds-placement");
       await expect(inspected).toHaveAttribute("data-inspection-kind", "artwork");
@@ -64,7 +67,7 @@ for (const locale of ["en", "ar"] as const) {
       await expect(page.locator("dialog[open] .ds-preview-image img")).toBeVisible();
       await page.keyboard.press("Escape");
       await expect(inspected.locator(".ds-placement-proof")).toBeFocused();
-      await page.locator("#ds-tool-upload").click();
+      await openTool(page, "upload");
       await page.locator('input[type="file"]').setInputFiles({
         name: "studio-proof.png",
         mimeType: "image/png",
@@ -78,7 +81,7 @@ for (const locale of ["en", "ar"] as const) {
       await page.locator(".ds-upload-inspect-name").click();
       await expect(inspected).toHaveAttribute("data-inspection-kind", "upload");
       await expect(inspected).toContainText("studio-proof.png");
-      await page.locator("#ds-tool-shapes").click();
+      await openTool(page, "shapes");
       const library = page.locator(".ds-vector-library:visible");
       await library.getByRole("button", { name: copy.vectors.stickers, exact: true }).click();
       await library.locator(".ds-vector-card").first().click();
@@ -89,6 +92,7 @@ for (const locale of ["en", "ar"] as const) {
       await expect(root).toHaveAttribute("data-undo-count", "0");
       await inspected.locator(".ds-add-reference").click();
       await expect(root).toHaveAttribute("data-undo-count", "1");
+      await editSelection(page);
       await expect(page.locator(".ds-vector-inspector")).toBeVisible();
       await expect(inspected).toHaveCount(0);
     },
@@ -98,7 +102,9 @@ for (const locale of ["en", "ar"] as const) {
 test("desktop modal blurs only the backdrop and uses a plain scrim in reduced motion", async ({
   page,
 }) => {
+  await page.addInitScript(() => localStorage.setItem("onyx-studio-performance-v1", "high"));
   await page.goto("/en/design-studio");
+  await openTool(page, "artwork");
   await page.locator(".ds-library-preview").first().click();
   const dialog = page.locator(".ds-overlay[open]");
   await expect(dialog).toBeVisible();

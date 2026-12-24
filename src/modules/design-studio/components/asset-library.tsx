@@ -1,6 +1,10 @@
-﻿import Image from "next/image";
-import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+﻿import { ArtworkCategories, focusCategory } from "./artwork-categories";
+import { AddButton } from "./add-button";
+import Image from "next/image";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Icon } from "@/components/icon";
+import { hoodieSwatch } from "./garment-presentation";
+import { garmentPartCopy } from "./garment-part-copy";
 import { StudioIcon } from "./studio-icon";
 import { UploadLibrary } from "./upload-library";
 import { TextLibrary } from "./text-library";
@@ -23,6 +27,9 @@ interface Props extends LocalizedStudioProps {
   editor: Editor;
   projects: ProjectWorkspace;
   compact: boolean;
+  children: ReactNode;
+  colorOpen: boolean;
+  onColor: () => void;
   catalog: StudioCatalog;
   artworks: readonly CatalogArtwork[];
   workspace: WorkspaceState;
@@ -35,7 +42,8 @@ interface Props extends LocalizedStudioProps {
   onPlace: PlaceDraft;
 }
 const sections = ["artwork", "upload", "text", "shapes", "saved"] as const;
-function ToolIcon({ section }: { section: LibrarySection }) {
+export function ToolIcon({ section }: { section: LibrarySection | "garment" }) {
+  if (section === "garment") return <StudioIcon name="front" />;
   if (section === "artwork" || section === "text")
     return <Icon name={section === "artwork" ? "image" : "text"} />;
   return (
@@ -60,6 +68,9 @@ export function AssetLibrary({
   onInspectVector,
   onPlace,
   compact,
+  children,
+  colorOpen,
+  onColor,
 }: Props) {
   const entries = artworks.filter((artwork) => artwork.categoryId === workspace.categoryId);
   const [previews, setPreviews] = useState<PreviewImage[]>([]);
@@ -79,66 +90,13 @@ export function AssetLibrary({
       previousProject.current = editor.controller;
       scrollPositions.current = {};
       host.scrollTop = 0;
-      if (!compact && host.contains(document.activeElement))
-        host
-          .querySelector<HTMLElement>(".ds-tool-trigger[aria-expanded=true]")
-          ?.focus({ preventScroll: true });
     }
     if (compact && workspace.panel === "library" && workspace.section && toolScroll.current)
       toolScroll.current.scrollTop = scrollPositions.current[workspace.section] ?? 0;
   }, [compact, workspace.panel, workspace.section, editor.controller]);
-  useLayoutEffect(() => {
-    const host = toolScroll.current;
-    if (compact || !host || !workspace.section) return;
-    const trigger = host.querySelector<HTMLElement>(".ds-tool-trigger[aria-expanded=true]");
-    if (!trigger || trigger !== document.activeElement) return;
-    // The previous accordion may still be collapsing above this trigger.
-    const follow = () => {
-      if (document.activeElement !== trigger) return;
-      const y = trigger.offsetTop;
-      if (y < host.scrollTop || y + trigger.offsetHeight + 84 > host.scrollTop + host.clientHeight)
-        host.scrollTop = Math.max(0, y - 3);
-    };
-    follow();
-    const observer = new ResizeObserver(follow);
-    host.querySelectorAll(".ds-tool-content").forEach((panel) => observer.observe(panel));
-    const stop = () => observer.disconnect();
-    host.addEventListener("wheel", stop, { passive: true });
-    host.addEventListener("touchstart", stop, { passive: true });
-    return () => {
-      stop();
-      host.removeEventListener("wheel", stop);
-      host.removeEventListener("touchstart", stop);
-    };
-  }, [compact, workspace.section]);
   const firstAvailable = catalog.categories.find((category) =>
     artworks.some((artwork) => artwork.categoryId === category.id),
   );
-  const focusCategory = (id: string) => {
-    onCategory(id);
-    document.getElementById(`ds-category-${id}`)?.focus();
-  };
-  const navigateCategories = (event: KeyboardEvent<HTMLDivElement>) => {
-    const count = catalog.categories.length;
-    const current = catalog.categories.findIndex(
-      (category) => category.id === workspace.categoryId,
-    );
-    if (current < 0) return;
-    const forward = locale === "ar" ? "ArrowLeft" : "ArrowRight";
-    const backward = locale === "ar" ? "ArrowRight" : "ArrowLeft";
-    const next = {
-      [forward]: (current + 1) % count,
-      [backward]: (current + count - 1) % count,
-      ArrowDown: (current + 1) % count,
-      ArrowUp: (current + count - 1) % count,
-      Home: 0,
-      End: count - 1,
-    }[event.key];
-    if (next === undefined) return;
-    event.preventDefault();
-    event.stopPropagation();
-    focusCategory(catalog.categories[next]!.id);
-  };
   const previewArtwork = (artwork: CatalogArtwork) =>
     enqueuePreview({
       id: artwork.id,
@@ -147,28 +105,46 @@ export function AssetLibrary({
       width: artwork.source.originalWidth ?? artwork.source.width,
       height: artwork.source.originalHeight ?? artwork.source.height,
     });
-  const trigger = (section: LibrarySection) => (
-    <button
-      id={`ds-tool-${section}`}
-      className="ds-tool-trigger"
-      type="button"
-      aria-expanded={workspace.section === section}
-      aria-controls={`ds-tool-content-${section}`}
-      aria-label={copy.library[section]}
-      title={copy.library[section]}
-      onClick={() => onSection(workspace.section === section ? null : section)}
-    >
-      <ToolIcon section={section} />
-      <span className="ds-tool-label">{copy.library[section]}</span>
-      <span className="ds-tool-short" aria-hidden="true">
-        {copy.tools[section]}
-      </span>
-      <StudioIcon name="chevron" className="ds-chevron" />
-    </button>
-  );
+  const root = !compact && !workspace.section && !colorOpen;
+  const variant = catalog.products
+    .find((product) => product.id === editor.state.project.garment.productId)
+    ?.variants.find((item) => item.id === editor.state.project.garment.variantId);
+  const garment = editor.state.project.garment;
+  const swatch = garment.color ? hoodieSwatch(garment.color, garment) : variant?.swatch;
+  const colorName = garment.color
+    ? garmentPartCopy[locale].colors[garment.color]
+    : variant?.name[locale];
   return (
-    <div className="ds-library ds-surface">
-      <h2>{copy.library.title}</h2>
+    <div className="ds-library" data-library-home={root}>
+      {root && (
+        <nav className="ds-library-nav" aria-label={copy.library.tools}>
+          {[...sections, "garment" as const].map((section) => (
+            <button
+              key={section}
+              id={`ds-tool-${section}`}
+              className="ds-tool-trigger"
+              type="button"
+              onClick={() => (section === "garment" ? onColor() : onSection(section))}
+            >
+              <ToolIcon section={section} />
+              <span className="ds-tool-label">
+                {section === "garment" ? copy.properties.color : copy.library[section]}
+              </span>
+              {section === "garment" && swatch && (
+                <i
+                  className="ds-library-color"
+                  title={colorName}
+                  role="img"
+                  aria-label={colorName}
+                  style={{ backgroundColor: swatch }}
+                />
+              )}
+              <StudioIcon name="chevron" className="ds-chevron" />
+            </button>
+          ))}
+        </nav>
+      )}
+      {!compact && colorOpen && children}
       <div
         ref={toolScroll}
         className="ds-library-tools"
@@ -183,14 +159,13 @@ export function AssetLibrary({
             className="ds-tool-section"
             key={section}
             data-expanded={workspace.section === section}
+            hidden={!compact && workspace.section !== section}
           >
-            {!compact && <h3>{trigger(section)}</h3>}
             <div
               id={`ds-tool-content-${section}`}
               className="ds-tool-content"
               role="region"
-              aria-labelledby={compact ? undefined : `ds-tool-${section}`}
-              aria-label={compact ? copy.tools[section] : undefined}
+              aria-label={copy.library[section]}
               aria-hidden={workspace.section !== section}
               inert={workspace.section !== section}
             >
@@ -198,31 +173,13 @@ export function AssetLibrary({
                 <div className="ds-tool-inner">
                   {section === "artwork" ? (
                     <>
-                      <div
-                        className="ds-category-tabs"
-                        role="group"
-                        aria-label={copy.library.categories}
-                        onKeyDown={navigateCategories}
-                      >
-                        {catalog.categories.map((category) => (
-                          <button
-                            key={category.id}
-                            id={`ds-category-${category.id}`}
-                            type="button"
-                            aria-controls="ds-library-results"
-                            tabIndex={workspace.categoryId === category.id ? 0 : -1}
-                            aria-pressed={workspace.categoryId === category.id}
-                            onClick={() => onCategory(category.id)}
-                          >
-                            {category.id === "abstract" ? (
-                              <StudioIcon name="shapes" />
-                            ) : (
-                              <Icon name={category.id === "typography" ? "text" : "grid"} />
-                            )}
-                            {category.name[locale]}
-                          </button>
-                        ))}
-                      </div>
+                      <ArtworkCategories
+                        categories={catalog.categories}
+                        current={workspace.categoryId}
+                        onChange={onCategory}
+                        locale={locale}
+                        copy={copy}
+                      />
                       <div
                         id="ds-library-results"
                         className="ds-library-content"
@@ -237,7 +194,7 @@ export function AssetLibrary({
                               return (
                                 <article
                                   key={artwork.id}
-                                  className="ds-library-card"
+                                  className="ds-library-card ds-gallery-card"
                                   data-inspected={inspected}
                                 >
                                   <button
@@ -253,6 +210,7 @@ export function AssetLibrary({
                                   >
                                     <span className="ds-artwork-image">
                                       <Image
+                                        draggable={false}
                                         src={artwork.thumbnail.src}
                                         width={artwork.thumbnail.width}
                                         height={artwork.thumbnail.height}
@@ -273,12 +231,14 @@ export function AssetLibrary({
                                     aria-label={`${copy.imagePreview.open} · ${name}`}
                                     aria-haspopup="dialog"
                                     onClick={() => previewArtwork(artwork)}
+                                    title={copy.imagePreview.open}
                                   >
                                     <StudioIcon name="previewImage" />
                                   </button>
-                                  <button
+                                  <AddButton
+                                    compact
                                     className="ds-library-add"
-                                    type="button"
+
                                     onClick={(event) =>
                                       onPlace({ kind: "artwork", id: artwork.id }, side, event)
                                     }
@@ -286,9 +246,8 @@ export function AssetLibrary({
                                     aria-label={addLabel}
                                     aria-describedby="ds-library-rights"
                                   >
-                                    <StudioIcon name="plus" />
                                     <span>{copy.library.addShort}</span>
-                                  </button>
+                                  </AddButton>
                                 </article>
                               );
                             })}
@@ -302,7 +261,10 @@ export function AssetLibrary({
                               <button
                                 className="ds-text-button"
                                 type="button"
-                                onClick={() => focusCategory(firstAvailable.id)}
+                                onClick={() => {
+                                  onCategory(firstAvailable.id);
+                                  focusCategory(firstAvailable.id);
+                                }}
                               >
                                 {copy.library.back}
                               </button>

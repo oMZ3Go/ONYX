@@ -1,4 +1,4 @@
-import { selectMobileTab, showEditingTools } from "./studio-controls";
+import { toggleStudioSetting, selectMobileTab, showEditingTools } from "./studio-controls";
 import sharp from "sharp";
 import { expect, test, type Page } from "./browser-test";
 import en from "../messages/en.json";
@@ -40,25 +40,28 @@ test("docked column resize, stack split, relocation and restoration reveal the s
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/en/design-studio");
-  await page.locator(".ds-grid-toggle").click();
+  await toggleStudioSetting(page, "grid");
   const initial = await sampleGrid(page);
   const revision = await page.locator(".ds-page").getAttribute("data-document-revision");
   await page.locator(".ds-library-host .ds-panel-resizer").press("ArrowRight");
   expect(await sampleGrid(page)).toEqual(initial);
+  await page.locator("#ds-arrange-workspace").click();
+  await page.locator("[data-choice=stacked]").click();
+  await page.locator(".ds-arrange-done").click();
   await page.locator(".ds-inspector-divider").press("ArrowUp");
   expect(await sampleGrid(page)).toEqual(initial);
   await page.locator("#ds-desktop-library").click();
   expect(await sampleGrid(page)).toEqual(initial);
   await page.locator("#ds-desktop-library").click();
   await page.locator(".ds-arrange-trigger").click();
-  await page.locator('[data-layout-row="layers"] [data-layout-action="side"]').click();
+  await page.locator('[data-layout-action="side"]').click();
   await page
     .locator(".ds-arrange-dialog")
     .getByRole("button", { name: en.designStudio.arrangement.done, exact: true })
     .click();
   expect(await sampleGrid(page)).toEqual(initial);
   await page.reload();
-  await expect(page.locator(".ds-grid-toggle")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".ds-position-grid")).toHaveAttribute("data-visible", "true");
   expect(await sampleGrid(page)).toEqual(initial);
   await expect(page.locator(".ds-page")).toHaveAttribute("data-document-revision", revision!);
 });

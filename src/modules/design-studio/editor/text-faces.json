@@ -259,5 +259,221 @@
     "url": "/fonts/studio/aref-ruqaa-arabic-700-normal.woff2",
     "bytes": 45936,
     "sha256": "a2d18c431048642fd695211a9466364a3d7287942d701b4f21bce8969ed491ac"
+  },
+  {
+    "family": "cairo",
+    "script": "ar",
+    "style": "normal",
+    "weight": "200 1000",
+    "url": "/fonts/studio/cairo-arabic-wght-normal.woff2",
+    "bytes": 30896,
+    "sha256": "748022f50c427456ad66031e855349be3448ee1f05a5f1eb59574ebe0c686749"
+  },
+  {
+    "family": "cairo",
+    "script": "en",
+    "style": "normal",
+    "weight": "200 1000",
+    "url": "/fonts/studio/cairo-latin-wght-normal.woff2",
+    "bytes": 33820,
+    "sha256": "82c13cbd1352d76e97c3d335caa912ae68fecdc3949a43cf8d149eb892384c1b"
+  },
+  {
+    "family": "anton",
+    "script": "en",
+    "style": "normal",
+    "weight": "400",
+    "url": "/fonts/studio/anton-latin-400-normal.woff2",
+    "bytes": 18612,
+    "sha256": "d0fa07ff63dd60cbc0e2f58e29c802dca2a5ae0276c999f59c6111ab7bbaec3b"
+  },
+  {
+    "family": "changa",
+    "script": "ar",
+    "style": "normal",
+    "weight": "200 800",
+    "url": "/fonts/studio/changa-arabic-wght-normal.woff2",
+    "bytes": 23076,
+    "sha256": "19d8649a87ff19b7e69bf406122424c37e002a3a4cb9085e404132a7b9cb6bdf"
+  },
+  {
+    "family": "changa",
+    "script": "en",
+    "style": "normal",
+    "weight": "200 800",
+    "url": "/fonts/studio/changa-latin-wght-normal.woff2",
+    "bytes": 23064,
+    "sha256": "94ad0d2ec52cffbf72d65868475d87c68e4362c2e5b96c7a5304acf113c5709f"
+  },
+  {
+    "family": "bebas-neue",
+    "script": "en",
+    "style": "normal",
+    "weight": "400",
+    "url": "/fonts/studio/bebas-neue-latin-400-normal.woff2",
+    "bytes": 13768,
+    "sha256": "a7c90c89240c134f7fdd33d40c000ec90b79d675ea53e8cc5a6d423c073de412"
+  },
+  {
+    "family": "lemonada",
+    "script": "ar",
+    "style": "normal",
+    "weight": "300 700",
+    "url": "/fonts/studio/lemonada-arabic-wght-normal.woff2",
+    "bytes": 34440,
+    "sha256": "d0848697c17716c7e0bef6f0856989f01500c88f24dca66d67c1c5c6547e6413"
+  },
+  {
+    "family": "lemonada",
+    "script": "en",
+    "style": "normal",
+    "weight": "300 700",
+    "url": "/fonts/studio/lemonada-latin-wght-normal.woff2",
+    "bytes": 34928,
+    "sha256": "2256e26d6b5c6a584290fdcd7b45e8a430bcbe9afb29e9b4ca9a366e595bf0c7"
+  },
+  {
+    "family": "archivo-black",
+    "script": "en",
+    "style": "normal",
+    "weight": "400",
+    "url": "/fonts/studio/archivo-black-latin-400-normal.woff2",
+    "bytes": 18604,
+    "sha256": "25f33e61cf995abd6be62931cf03bf427286259177b43618cc410ee0157cfd30"
+  },
+  {
+    "family": "lalezar",
+    "script": "ar",
+    "style": "normal",
+    "weight": "400",
+    "url": "/fonts/studio/lalezar-arabic-400-normal.woff2",
+    "bytes": 52128,
+    "sha256": "661cc9e7a8587ed75167fb58907ee8a016b9c95fedf9a78d0fa94f6250116af7"
+  },
+  {
+    "family": "lalezar",
+    "script": "en",
+    "style": "normal",
+    "weight": "400",
+    "url": "/fonts/studio/lalezar-latin-400-normal.woff2",
+    "bytes": 16572,
+    "sha256": "226ae39f5275dcfee3c298317d16bdd20dbc81186b9935151c782ee6e354b6ae"
+  },
+  {
+    "family": "league-spartan",
+    "script": "en",
+    "style": "normal",
+    "weight": "100 900",
+    "url": "/fonts/studio/league-spartan-latin-wght-normal.woff2",
+    "bytes": 24020,
+    "sha256": "7d843a9fa4dcd050da68405d9093f8ab8298f8f60a97155e85ab84c9ed3040e2"
+  },
+  {
+    "family": "el-messiri",
+    "script": "ar",
+    "style": "normal",
+    "weight": "400 700",
+    "url": "/fonts/studio/el-messiri-arabic-wght-normal.woff2",
+    "bytes": 22280,
+    "sha256": "970b721e9b094fe85c6b9049e0e53ee27cd27ec6d3b7b324c8e731a574343132"
+  },
+  {
+    "family": "el-messiri",
+    "script": "en",
+    "style": "normal",
+    "weight": "400 700",
+    "url": "/fonts/studio/el-messiri-latin-wght-normal.woff2",
+    "bytes": 23632,
+    "sha256": "1a859701b2de3899c0a4bd329cdae9555e2d3548ef389277ec8a55a8c2680c4b"
+  },
+  {
+    "family": "cinzel",
+    "script": "en",
+    "style": "normal",
+    "weight": "400 900",
+    "url": "/fonts/studio/cinzel-latin-wght-normal.woff2",
+    "bytes": 25904,
+    "sha256": "09941fb1c169c38fd414536b37690057fc01b3117a5c63dd6571186540c8f370"
+  },
+  {
+    "family": "noto-kufi-arabic",
+    "script": "ar",
+    "style": "normal",
+    "weight": "100 900",
+    "url": "/fonts/studio/noto-kufi-arabic-arabic-wght-normal.woff2",
+    "bytes": 123688,
+    "sha256": "01290c72f7179c551d8eef0b5e190615b082a5876e3abacca88e341e0e1fafe9"
+  },
+  {
+    "family": "noto-kufi-arabic",
+    "script": "en",
+    "style": "normal",
+    "weight": "100 900",
+    "url": "/fonts/studio/noto-kufi-arabic-latin-wght-normal.woff2",
+    "bytes": 30724,
+    "sha256": "61b046636e1d155cb7b48d924fad2299e0099efaca67a50b4d3cc3b7a07e9b86"
+  },
+  {
+    "family": "unbounded",
+    "script": "en",
+    "style": "normal",
+    "weight": "200 900",
+    "url": "/fonts/studio/unbounded-latin-wght-normal.woff2",
+    "bytes": 50904,
+    "sha256": "22f9b928aa3928a896340422b54d690fbb5875c30eae4c106f029c61f2289fd6"
+  },
+  {
+    "family": "noto-naskh-arabic",
+    "script": "ar",
+    "style": "normal",
+    "weight": "400 700",
+    "url": "/fonts/studio/noto-naskh-arabic-arabic-wght-normal.woff2",
+    "bytes": 94032,
+    "sha256": "2a10d33e1f7129ab2b6ec76666e82ac5b509fbcfa7b4a3a1289bff42d2d64cd7"
+  },
+  {
+    "family": "noto-naskh-arabic",
+    "script": "en",
+    "style": "normal",
+    "weight": "400 700",
+    "url": "/fonts/studio/noto-naskh-arabic-latin-wght-normal.woff2",
+    "bytes": 19696,
+    "sha256": "2a30d48ddf0a75254b40b236fcfe789aed180526224ccb5089fd0b49999e0ec0"
+  },
+  {
+    "family": "bungee",
+    "script": "en",
+    "style": "normal",
+    "weight": "400",
+    "url": "/fonts/studio/bungee-latin-400-normal.woff2",
+    "bytes": 14344,
+    "sha256": "126eec706b7931682dbcf6c6efc274132c603f181fbf912678e6cfeb341e721b"
+  },
+  {
+    "family": "pacifico",
+    "script": "en",
+    "style": "normal",
+    "weight": "400",
+    "url": "/fonts/studio/pacifico-latin-400-normal.woff2",
+    "bytes": 32280,
+    "sha256": "99ec044ad9040a708e38f90ebd5984ca03fc46afeee26d5c77c4769c66ed89e2"
+  },
+  {
+    "family": "kalam",
+    "script": "en",
+    "style": "normal",
+    "weight": "400",
+    "url": "/fonts/studio/kalam-latin-400-normal.woff2",
+    "bytes": 22336,
+    "sha256": "954410601a823f37e219f7930b7446f86afa15621326a7078d56fb9c910135cb"
+  },
+  {
+    "family": "kalam",
+    "script": "en",
+    "style": "normal",
+    "weight": "700",
+    "url": "/fonts/studio/kalam-latin-700-normal.woff2",
+    "bytes": 22144,
+    "sha256": "252063af6ade8b9a744cde4ddad0fc21ea53b8ba711eed121a0c2e8610ea9c93"
   }
 ]

@@ -14,7 +14,7 @@ type PartCopy = {
   destination: string;
   recover: string;
   original: string;
-  experimental: string;
+  previewColors: string;
   colors: Record<HoodieColor, string>;
   parts: Record<GarmentPart, string>;
 };
@@ -34,7 +34,7 @@ export const garmentPartCopy: Record<"en" | "ar", PartCopy> = {
     destination: "Choose a destination for front-only parts",
     recover: "Move into selected area",
     original: "Original cut",
-    experimental: "Experimental preview colors",
+    previewColors: "Colors shown are for preview.",
     colors: { black: "Black", white: "White", blue: "Blue" },
     parts: {
       "torso-full": "Torso",
@@ -66,7 +66,7 @@ export const garmentPartCopy: Record<"en" | "ar", PartCopy> = {
     destination: "اختر وجهة للقطع الموجودة في الأمام فقط",
     recover: "نقل إلى المنطقة المحددة",
     original: "القصّة الأصلية",
-    experimental: "ألوان تجريبية للمعاينة",
+    previewColors: "الألوان المعروضة للمعاينة.",
     colors: { black: "أسود", white: "أبيض", blue: "أزرق" },
     parts: {
       "torso-full": "الجذع",

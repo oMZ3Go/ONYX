@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   useEffect,
   useEffectEvent,
+  useLayoutEffect,
   useRef,
   useState,
   type CSSProperties,
@@ -13,11 +14,10 @@ import {
 import { initializeLogoMotion } from "@/modules/landing/motion/logo-motion";
 import { usePanelPreferences } from "./use-panel-preferences";
 import { useDesktopLayout } from "./use-desktop-layout";
-import type { DockSide, DesktopPanel } from "./desktop-layout";
-import { DesktopStack } from "./components/desktop-stack";
+import { DesktopPanels } from "./components/desktop-panels";
+import { usePerformance } from "./use-performance";
 import { ArrangeWorkspace } from "./components/arrange-workspace";
-import { panelWidths, sheetSizes } from "./panel-layout";
-import { PanelResizeHandle } from "./components/panel-resize-handle";
+import { sheetSizes } from "./panel-layout";
 import { initialCamera, type Camera } from "./camera";
 import { useWorkspaceTheme } from "./use-workspace-theme";
 import { Icon } from "@/components/icon";
@@ -31,7 +31,7 @@ import { notifyStudio, resolveStudioNotice } from "./components/studio-toast";
 import { insertDraft, placementFailure, type PlaceDraft } from "./components/placement-draft";
 import { vectorName } from "./editor/vector-catalog";
 import type { Transform } from "./editor/document";
-import { AssetLibrary } from "./components/asset-library";
+import { AssetLibrary, ToolIcon } from "./components/asset-library";
 import { Inspector } from "./components/inspector";
 import { usePresentedVariant } from "./components/garment-presentation";
 import type { LibraryInspection } from "./components/placement-inspector";
@@ -40,32 +40,47 @@ import { ReviewScreen } from "./review/review-screen";
 import { useReviewStep } from "./review/use-review-step";
 import { WorkflowBar } from "./components/workflow-bar";
 import { StudioIcon } from "./components/studio-icon";
-import { ResponsivePanel, MobileTools, useCompactLayout } from "./components/responsive-panel";
+import { MobileTools, useCompactLayout } from "./components/responsive-panel";
 import { MobileTabMenu, type MobileTab } from "./components/mobile-panel-tabs";
 import { SaveStatus } from "./components/save-status";
 import { useProjectWorkspace } from "./projects/use-project-workspace";
 import { ProjectDialog } from "./projects/project-dialog";
 import { ProjectFeedback } from "./projects/project-feedback";
 import { AppearanceControl } from "./components/appearance-control";
-import { workspaceAssets } from "./catalog/assets";
-import type { GarmentProduct, Panel, StudioCatalog, WorkspaceState, WorkspaceTheme } from "./types";
+import { StudioBackground } from "./components/studio-background";
+import { rememberView } from "./preferences";
+import { useStudioFileDrops } from "./components/use-studio-file-drops";
+import type {
+  GarmentProduct,
+  Panel,
+  StudioCatalog,
+  WorkspaceState,
+  WorkspaceTheme,
+  ViewMode,
+} from "./types";
+
+const holdCamera = () => {};
 
 export function StudioShell({
   catalog,
   product,
   dictionaries,
   initialTheme,
+  initialView,
 }: {
   dictionaries: StudioDictionaries;
   catalog: StudioCatalog;
   product: GarmentProduct;
   initialTheme: WorkspaceTheme;
+  initialView: ViewMode;
 }) {
   const { locale, copy, toggle } = useStudioLanguage(dictionaries);
+  useStudioFileDrops();
   const compact = useCompactLayout();
   const { reviewing, review, edit } = useReviewStep();
   const [gridHost, setGridHost] = useState<HTMLDivElement | null>(null);
-  const [liveColumn, setLiveColumn] = useState<{ side: DockSide; width: number } | null>(null);
+  const { mode, quality, setMode } = usePerformance();
+  const [colorOpen, setColorOpen] = useState(false);
   const [arranging, setArranging] = useState(false);
   const [arrangePresent, setArrangePresent] = useState(false);
   if (compact && arranging) setArranging(false);
@@ -84,7 +99,10 @@ export function StudioShell({
     260,
     Math.min(320, Math.round(mainSize.viewportWidth * 0.26)),
   );
-  const [desktop, setDesktop] = useDesktopLayout(defaultColumnWidth);
+  const [desktop, setDesktop, firstVisit, previewDesktop, savedDesktop] = useDesktopLayout(
+    defaultColumnWidth,
+    locale,
+  );
   const [resizing, setResizing] = useState(false);
   const [sheetResizing, setSheetResizing] = useState(false);
   const sheetRelease = useRef(0);
@@ -147,22 +165,6 @@ export function StudioShell({
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
-  const visible = {
-    left: desktop.columns.left.filter((id) => !desktop.hidden.includes(id)),
-    right: desktop.columns.right.filter((id) => !desktop.hidden.includes(id)),
-  };
-  const collapsed = {
-    library: desktop.collapsed.left || !visible.left.length,
-    inspector: desktop.collapsed.right || !visible.right.length,
-  };
-  const widths = panelWidths(
-    mainSize.width,
-    {
-      library: liveColumn?.side === "left" ? liveColumn.width : desktop.widths.left,
-      inspector: liveColumn?.side === "right" ? liveColumn.width : desktop.widths.right,
-    },
-    collapsed,
-  );
   const [camera, setCamera] = useState<Camera>(initialCamera);
   const previousCamera = useRef(initialCamera);
   const revealPlacement = useRef<((transform: Transform, ensureVisible?: boolean) => void) | null>(
@@ -172,15 +174,37 @@ export function StudioShell({
   const lastTrigger = useRef<{ button: HTMLButtonElement; at: number } | null>(null);
   const studioRoot = useRef<HTMLDivElement>(null);
   const [theme, setTheme] = useWorkspaceTheme(initialTheme, studioRoot);
+  useEffect(() => {
+    const sync = () => studioRoot.current?.toggleAttribute("data-inactive", document.hidden);
+    sync();
+    document.addEventListener("visibilitychange", sync);
+    return () => document.removeEventListener("visibilitychange", sync);
+  }, []);
   useEffect(() => initializeLogoMotion(), []);
   const variants = availableVariants(product);
-  const editor = useEditor(catalog, product.id, variants[0]!.id);
+  const session = useEditor(catalog, product.id, variants[0]!.id, initialView);
+  const [workspaceState, setWorkspace] = useState<WorkspaceState>(() =>
+    initialWorkspace(catalog.categories[0]?.id ?? ""),
+  );
+  const [extraInspection, setExtraInspection] = useState<LibraryInspection | null>(null);
+  const [actionDock, setActionDock] = useState<HTMLDivElement | null>(null);
+  // Insertion and layer commands may select objects without navigating away from Layers.
+  // Only deliberate canvas, layer and Edit activations request the element form.
+  const editor = {
+    ...session,
+    inspectSelection() {
+      const { selection, activeSide } = session.controller.getSnapshot();
+      if (!selection[activeSide].length) return;
+      setExtraInspection(null);
+      setWorkspace((current) =>
+        current.inspectorTab === "element" && !current.inspectedArtworkId
+          ? current
+          : { ...current, inspectedArtworkId: null, inspectorTab: "element" },
+      );
+    },
+  };
   const project = editor.state.project;
   const selectedIds = editor.state.selection[editor.state.activeSide].join(",");
-  const [workspaceState, setWorkspace] = useState<WorkspaceState>(() => ({
-    ...initialWorkspace(catalog.categories[0]?.id ?? ""),
-    inspectorTab: selectedIds ? ("element" as const) : ("garment" as const),
-  }));
   const workspace = { ...workspaceState, view: editor.state.view };
   // Short portrait screens need enough garment height to keep its action rail narrow.
   const shortPortrait =
@@ -195,23 +219,8 @@ export function StudioShell({
       : (workspace.section ?? "artwork");
   const expanded = panelSize === "expanded";
   const snaps = sheetSizes(mainSize.viewportHeight, mainSize.height);
-  const [extraInspection, setExtraInspection] = useState<LibraryInspection | null>(null);
-  const [previousSelection, setPreviousSelection] = useState(selectedIds);
-  if (selectedIds !== previousSelection) {
-    setPreviousSelection(selectedIds);
-    if (selectedIds) {
-      // A placed selection takes ownership of Properties. Later deselection
-      // should reveal the hoodie, not resurrect that object's placement form.
-      if (compact) setExtraInspection(null);
-      setWorkspace((current) => ({
-        ...current,
-        inspectedArtworkId: compact ? null : current.inspectedArtworkId,
-        inspectorTab:
-          compact && current.panel === "inspector" && current.inspectorTab === "layers"
-            ? "layers"
-            : "element",
-      }));
-    }
+  if (!selectedIds && workspace.inspectorTab === "element") {
+    setWorkspace({ ...workspaceState, inspectorTab: compact ? "garment" : "layers" });
   }
   const restorePanelFocus = useRef<string | null>(null);
   useEffect(() => {
@@ -262,19 +271,16 @@ export function StudioShell({
       restorePanelFocus.current = `ds-toggle-${panel}`;
       update({ panel });
     } else {
-      const id = panel === "library" ? "library" : "properties";
-      setDesktop((current) => {
-        const side = current.columns.left.includes(id) ? "left" : "right";
-        if (!current.collapsed[side] && !current.hidden.includes(id)) return current;
-        return {
-          ...current,
-          collapsed: { ...current.collapsed, [side]: false },
-          hidden: current.hidden.filter((p) => p !== id),
-        };
-      });
+      const id = panel === "library" ? "library" : "layers";
+      setDesktop((current) =>
+        current.collapsed[id]
+          ? { ...current, collapsed: { ...current.collapsed, [id]: false } }
+          : current,
+      );
     }
   };
   const selectMobileTab = (tab: MobileTab) => {
+    setColorOpen(false);
     if (tab === "properties" || tab === "layers") {
       restorePanelFocus.current = "ds-toggle-inspector";
       update({
@@ -282,9 +288,11 @@ export function StudioShell({
         inspectorTab:
           tab === "layers"
             ? "layers"
-            : selectedObject || artwork || extraInspection
-              ? "element"
-              : "garment",
+            : workspace.inspectorTab === "placement" && (artwork || extraInspection)
+              ? "placement"
+              : selectedObject
+                ? "element"
+                : "garment",
       });
     } else {
       restorePanelFocus.current = "ds-toggle-library";
@@ -310,8 +318,42 @@ export function StudioShell({
     },
   );
   useEffect(() => () => editor.controller.cancelTextEdit(), [editor.controller]);
+  // Fit and restore synchronously. Animate only the chrome and the registered
+  // composition, leaving the measured viewport and its pointer mapping intact.
+  const lastFocus = useRef(focus);
+  useLayoutEffect(() => {
+    if (lastFocus.current === focus) return;
+    lastFocus.current = focus;
+    const root = studioRoot.current;
+    if (
+      !root ||
+      document.hidden ||
+      quality === "low" ||
+      matchMedia("(prefers-reduced-motion: reduce)").matches
+    )
+      return;
+    const options = {
+      duration: quality === "high" ? 230 : 160,
+      easing: "cubic-bezier(.2,.8,.25,1)",
+    };
+    const animations = Array.from(
+      root.querySelectorAll(
+        ".ds-workspace-actions,.ds-command-bank,.ds-context-toolbar,.ds-header,.ds-workflow,.ds-panel-host",
+      ),
+      (node) =>
+        node.animate(
+          [
+            { opacity: 0.42, translate: "0 4px" },
+            { opacity: 1, translate: "0 0" },
+          ],
+          options,
+        ),
+    );
+    const garment = root.querySelector(".ds-garments");
+    if (garment) animations.push(garment.animate([{ opacity: 0.83 }, { opacity: 1 }], options));
+    return () => animations.forEach((animation) => animation.cancel());
+  }, [focus, quality]);
   const toggleFocus = () => {
-    editor.controller.cancelTextEdit();
     if (!focus) previousCamera.current = camera;
     setCamera(focus ? previousCamera.current : initialCamera);
     setFocus(!focus);
@@ -359,18 +401,21 @@ export function StudioShell({
       event.stopImmediatePropagation();
       exitFocus();
     };
+    const nativeExit = () => {
+      if (!document.fullscreenElement) exitFocus();
+    };
+    document.addEventListener("fullscreenchange", nativeExit);
     document.addEventListener("keydown", escape, true);
     return () => {
       document.body.style.overflow = previousOverflow;
+      document.removeEventListener("fullscreenchange", nativeExit);
       document.removeEventListener("keydown", escape, true);
       document.getElementById("ds-fullscreen")?.focus({ preventScroll: true });
     };
   }, [focus, editor.controller]);
   function inspectLibraryItem(item: LibraryInspection, showProperties: boolean) {
-    if (editor.state.selection[editor.state.activeSide].length)
-      editor.controller.select(editor.state.activeSide, []);
     setExtraInspection(item);
-    update({ inspectedArtworkId: null, inspectorTab: "element" });
+    update({ inspectedArtworkId: null, inspectorTab: "placement" });
     if (showProperties) openPanel("inspector");
   }
   const placeDraft: PlaceDraft = (draft, side, activation) => {
@@ -393,8 +438,8 @@ export function StudioShell({
       else if (compact || draft.kind !== "artwork") revealPlacement.current?.(object.transform);
       setExtraInspection(null);
       update({
-        inspectedArtworkId: !compact && draft.kind === "artwork" ? draft.id : null,
-        inspectorTab: "element",
+        inspectedArtworkId: null,
+        inspectorTab: "layers",
         ...(compact && !pinned && { panel: null }),
       });
       const name =
@@ -412,6 +457,11 @@ export function StudioShell({
       return reason;
     }
   };
+  const showColor = () => {
+    openPanel("library");
+    setColorOpen(true);
+    update({ section: null });
+  };
   const library = (
     <AssetLibrary
       projects={projects}
@@ -424,12 +474,15 @@ export function StudioShell({
       workspace={workspace}
       side={editor.state.activeSide}
       onCategory={(categoryId) => update({ categoryId, section: "artwork" })}
-      onSection={(section) => update({ section })}
+      colorOpen={!compact && colorOpen}
+      onColor={showColor}
+      onSection={(section) => {
+        setColorOpen(false);
+        update({ section });
+      }}
       onInspect={(inspectedArtworkId) => {
         setExtraInspection(null);
-        if (editor.state.selection[editor.state.activeSide].length)
-          editor.controller.select(editor.state.activeSide, []);
-        update({ inspectedArtworkId, inspectorTab: "element" });
+        update({ inspectedArtworkId, inspectorTab: "placement" });
         openPanel("inspector");
       }}
       onInspectUpload={(id) => inspectLibraryItem({ kind: "upload", id }, true)}
@@ -444,127 +497,98 @@ export function StudioShell({
         });
       }}
       onPlace={placeDraft}
-    />
+    >
+      {!compact && colorOpen && inspector("garment")}
+    </AssetLibrary>
   );
-  const inspector = (section?: "properties" | "layers") => (
-    <Inspector
-      onPlace={placeDraft}
-      editor={editor}
-      compact={compact}
-      section={section}
-      locale={locale}
-      copy={copy}
-      product={product}
-      variants={variants}
-      variant={variant}
-      artwork={artwork}
-      category={
-        catalog.categories.find((category) => category.id === artwork?.categoryId)?.name[locale]
-      }
-      extraInspection={extraInspection}
-      tab={
-        compact &&
-        workspace.inspectorTab !== "layers" &&
-        !selectedObject &&
-        !artwork &&
-        !extraInspection
-          ? "garment"
-          : workspace.inspectorTab
-      }
-      onTab={(inspectorTab) => update({ inspectorTab })}
-      onVariant={(variantId) => {
-        if (
-          variantId !== project.garment.variantId &&
-          variants.some((item) => item.id === variantId)
-        ) {
-          // Variant changes need reviewed registration/compatibility migration before enabling.
-          update({ inspectedArtworkId: null });
-        }
-      }}
-    />
-  );
-  const column = (side: DockSide) => {
-    const left = side === "left";
-    const host = left ? "library" : "inspector";
-    const ids = visible[side];
-    const names: Record<DesktopPanel, string> = {
-      library: copy.library.title,
-      properties: copy.arrangement.properties,
-      layers: copy.layers.title,
-    };
-    const defaultInspector = ids.join() === "properties,layers";
-    const title = defaultInspector
-      ? copy.properties.title
-      : ids.length
-        ? ids.map((id) => names[id]).join(" · ")
-        : copy.arrangement[side];
-    const resizeTitle =
-      ids.join() === "library" && left
-        ? copy.resizeLibrary
-        : defaultInspector && !left
-          ? copy.resizeInspector
-          : left
-            ? copy.arrangement.resizeLeft
-            : copy.arrangement.resizeRight;
+  function inspector(section?: "properties" | "layers" | "garment") {
     return (
-      <ResponsivePanel
-        id={host}
-        dockLabel={copy.arrangement[side]}
-        empty={!ids.length}
-        leading={
-          ids[0] === "library" ? (
-            <Icon name="image" />
-          ) : ids[0] === "properties" ? (
-            <Icon name="adjustments" />
-          ) : (
-            <StudioIcon name={ids.length ? "layers" : left ? "dockLeft" : "dockRight"} />
-          )
-        }
+      <Inspector
+        onPlace={placeDraft}
+        editor={editor}
+        compact={compact}
+        section={section}
+        actionDock={actionDock}
         locale={locale}
-        title={title}
-        collapseLabel={copy.collapsePanel}
-        collapsed={collapsed[host]}
-        onToggle={() => {
-          setDesktop((cur) => ({
-            ...cur,
-            collapsed: { ...cur.collapsed, [side]: !cur.collapsed[side] },
-          }));
-        }}
-        resize={
-          !collapsed[host] && (
-            <PanelResizeHandle
-              side={host}
-              label={resizeTitle}
-              width={widths[host]}
-              maximum={left ? widths.libraryMaximum : widths.inspectorMaximum}
-              onPreview={(width) => setLiveColumn(width === null ? null : { side, width })}
-              onResize={(width) =>
-                setDesktop((cur) => ({ ...cur, widths: { ...cur.widths, [side]: width } }))
-              }
-              onDragging={setResizing}
-            />
-          )
+        copy={copy}
+        product={product}
+        variants={variants}
+        variant={variant}
+        artwork={artwork}
+        category={
+          catalog.categories.find((category) => category.id === artwork?.categoryId)?.name[locale]
         }
-      >
-        <DesktopStack
-          ids={ids}
-          layout={desktop}
-          sections={{ library, properties: inspector("properties"), layers: inspector("layers") }}
-          label={(above, below) =>
-            defaultInspector
-              ? copy.resizeSplit
-              : `${copy.arrangement.separator} · ${names[above]} / ${names[below]}`
+        extraInspection={extraInspection}
+        tab={
+          compact &&
+          workspace.inspectorTab !== "layers" &&
+          !selectedObject &&
+          !artwork &&
+          !extraInspection
+            ? "garment"
+            : workspace.inspectorTab
+        }
+        onVariant={(variantId) => {
+          if (
+            variantId !== project.garment.variantId &&
+            variants.some((item) => item.id === variantId)
+          ) {
+            // Variant changes need reviewed registration/compatibility migration before enabling.
+            update({ inspectedArtworkId: null });
           }
-          onWeights={(weights) =>
-            setDesktop((cur) => ({ ...cur, weights: { ...cur.weights, ...weights } }))
-          }
-        />
-      </ResponsivePanel>
+        }}
+      />
     );
-  };
+  }
+  const tool = colorOpen ? "garment" : workspace.section;
+  const editing = workspace.inspectorTab === "element" && !!selectedIds;
+  const inspecting = workspace.inspectorTab === "placement" && !!(artwork || extraInspection);
+  const inspectionTitle =
+    extraInspection?.kind === "upload"
+      ? copy.imagePreview.title
+      : copy.imagePreview[extraInspection?.kind ?? "artwork"];
+  function inspectorTitle() {
+    if (selectedIds.includes(",")) return copy.navigation.multiple;
+    switch (selectedObject?.kind) {
+      case "text":
+        return copy.library.text;
+      case "sticker":
+      case "shape":
+        return vectorName(selectedObject, locale);
+      case "artwork":
+        return (
+          artworks.find((item) => item.id === selectedObject.artwork.id)?.name[locale] ??
+          selectedObject.name
+        );
+      default:
+        return selectedObject?.name || artwork?.name[locale] || copy.navigation.edit;
+    }
+  }
   return (
     <div
       className="ds-page"
+      onClickCapture={(event) => {
+        // WebKit can activate a button without focusing it. Register the actual
+        // launcher before showModal() stores the element to focus on dismissal.
+        const target = event.target;
+        if (target instanceof Element) {
+          target
+            .closest<HTMLButtonElement>('button[aria-haspopup="dialog"]')
+            ?.focus({ preventScroll: true });
+        }
+      }}
+      onDragStartCapture={(event) => {
+        const el = event.target;
+        if (
+          el instanceof Element &&
+          el.closest("img, svg, a") &&
+          !el.closest('[draggable="true"], [contenteditable], [data-copyable]')
+        )
+          event.preventDefault();
+      }}
+      data-layout={desktop.preset}
+      data-performance-mode={mode}
+      data-performance={quality}
       ref={studioRoot}
       data-review={reviewing}
       data-document-revision={project.revision}
@@ -573,33 +597,21 @@ export function StudioShell({
       data-focus={focus}
       data-resizing={resizing}
       data-panel-dock="bottom"
-      data-library-collapsed={collapsed.library}
-      data-inspector-collapsed={collapsed.inspector}
+      data-library-collapsed={desktop.collapsed.library}
+      data-inspector-collapsed={desktop.collapsed.layers}
       data-panel-expanded={expanded}
       data-locale={locale}
       data-theme={theme}
       data-panel-open={workspace.panel !== null}
     >
-      {(["dark", "light"] as const).map((theme) => (
-        <Image
-          key={theme}
-          src={workspaceAssets[theme].src}
-          width={workspaceAssets[theme].width}
-          height={workspaceAssets[theme].height}
-          alt=""
-          className={`ds-environment ds-environment-${theme}`}
-          sizes="100vw"
-          loading="eager"
-          unoptimized
-          aria-hidden="true"
-        />
-      ))}
+      <StudioBackground theme={theme} />
       <header className="ds-header" inert={!reviewing && panelFullscreen}>
         <div className="ds-header-start">
           <div className="ds-brand">
             <Link className="brand-logo" href={`/${locale}`} aria-label={copy.home}>
               <Image
-                {...assets.logo[theme === "dark" ? "light" : "navy"]}
+                draggable={false}
+                {...assets.logo[theme === "light" ? "navy" : "light"]}
                 alt="ONYX"
                 sizes="88px"
                 loading="eager"
@@ -619,7 +631,7 @@ export function StudioShell({
             title={copy.backHome}
           >
             <Icon name="home" />
-            <span>{copy.backHome}</span>
+            <span>{copy.navigation.home}</span>
           </Link>
           {!compact && !reviewing && (
             <button
@@ -630,13 +642,15 @@ export function StudioShell({
               aria-haspopup="dialog"
               aria-controls={arrangePresent ? "ds-arrange-dialog" : undefined}
               aria-label={copy.arrangement.title}
-              onClick={() => {
+              onClick={(event) => {
+                // WebKit pointer clicks leave the previous control focused. Remember this opener.
+                event.currentTarget.focus({ preventScroll: true });
                 setArrangePresent(true);
                 setArranging(!arranging);
               }}
             >
               <StudioIcon name="panel" />
-              <span>{copy.arrangement.title}</span>
+              <span>{copy.navigation.arrange}</span>
             </button>
           )}
         </div>
@@ -673,14 +687,52 @@ export function StudioShell({
         onTransitionEnd={compact ? trackSheetResize : undefined}
         style={
           {
-            "--ds-left-width": `${widths.library}px`,
-            "--ds-right-width": `${widths.inspector}px`,
             "--ds-sheet-height": `${snaps[panelSize]}px`,
           } as CSSProperties
         }
       >
         <div className="ds-grid-plane" ref={setGridHost} aria-hidden="true" />
-        {!compact && column("left")}
+        {!compact && (
+          <DesktopPanels
+            controller={editor.controller}
+            locale={locale}
+            copy={copy}
+            layout={desktop}
+            onChange={setDesktop}
+            onResizing={setResizing}
+            width={mainSize.viewportWidth}
+            height={mainSize.height}
+            library={{
+              title:
+                tool === "garment"
+                  ? copy.properties.color
+                  : tool
+                    ? copy.library[tool]
+                    : copy.library.title,
+              icon: tool ? <ToolIcon section={tool} /> : <Icon name="image" />,
+              scrollKey: tool ?? "home",
+              back: tool
+                ? () => {
+                    setColorOpen(false);
+                    update({ section: null });
+                  }
+                : undefined,
+              content: library,
+            }}
+            layers={{
+              title: editing ? inspectorTitle() : inspecting ? inspectionTitle : copy.layers.title,
+              icon: editing ? (
+                <Icon name="adjustments" />
+              ) : (
+                <StudioIcon name={inspecting ? "previewImage" : "layers"} />
+              ),
+              scrollKey: editing ? selectedIds : inspecting ? "inspect" : "list",
+              back: editing || inspecting ? () => update({ inspectorTab: "layers" }) : undefined,
+              content: inspector(editing || inspecting ? "properties" : "layers"),
+              footer: editing ? <div className="ds-action-dock" ref={setActionDock} /> : undefined,
+            }}
+          />
+        )}
         <div
           className="ds-center"
           inert={panelFullscreen}
@@ -690,6 +742,8 @@ export function StudioShell({
           aria-label={focus ? copy.fullscreen : undefined}
         >
           <Workspace
+            layout={desktop.preset}
+            dockSide={desktop.side}
             onCanvasTap={
               compact && workspace.panel && !focus && !pinned && !fullscreen
                 ? () => {
@@ -709,13 +763,16 @@ export function StudioShell({
             variant={variant}
             workspace={workspace}
             theme={theme}
-            onView={(view) => editor.controller.setView(view)}
+            onView={(view) => {
+              editor.controller.setView(view);
+              rememberView(view);
+            }}
             camera={camera}
-            onCamera={setCamera}
+            onCamera={arrangePresent || firstVisit ? holdCamera : setCamera}
             revealPlacement={revealPlacement}
           />
         </div>
-        {!compact && column("right")}
+
         {compact && (
           <MobileTools
             locale={locale}
@@ -734,19 +791,18 @@ export function StudioShell({
           />
         )}
       </main>
-      {!compact && arrangePresent && (
+      {!compact && !reviewing && (arrangePresent || firstVisit) && (
         <ArrangeWorkspace
-          view={workspace.view}
-          columnWidths={[
-            widths.library,
-            mainSize.width - widths.library - widths.inspector,
-            widths.inspector,
-          ]}
-          onView={(view) => editor.controller.setView(view)}
-          onFit={() => setCamera(initialCamera)}
-          open={arranging}
+          open={arranging || firstVisit}
+          onboarding={firstVisit}
+          clip={editor.state.clipGarment}
+          onClip={(v) => editor.controller.setClip(v)}
+          performanceMode={mode}
+          performanceQuality={quality}
+          onPerformanceMode={setMode}
           onClosed={() => setArrangePresent(false)}
-          layout={desktop}
+          layout={savedDesktop}
+          onPreview={previewDesktop}
           onChange={setDesktop}
           locale={locale}
           copy={copy}
@@ -778,7 +834,10 @@ export function StudioShell({
           onEdit={(side, id) => {
             if (side) {
               editor.controller.setView(side);
-              if (id) editor.controller.select(side, [id]);
+              if (id) {
+                editor.controller.select(side, [id]);
+                editor.inspectSelection();
+              }
             }
             edit();
           }}
@@ -803,6 +862,7 @@ export function StudioShell({
           if (compact) selectMobileTab("saved");
           else {
             openPanel("library");
+            setColorOpen(false);
             update({ section: "saved" });
           }
         }}

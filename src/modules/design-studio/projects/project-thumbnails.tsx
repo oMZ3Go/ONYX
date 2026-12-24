@@ -35,7 +35,15 @@ function Thumbnail({
       </span>
     );
   return src ? (
-    <Image unoptimized src={src} alt={title} width={192} height={96} onError={() => setSrc("")} />
+    <Image
+      draggable={false}
+      unoptimized
+      src={src}
+      alt={title}
+      width={192}
+      height={96}
+      onError={() => setSrc("")}
+    />
   ) : null;
 }
 export function ProjectThumbnails({

@@ -252,6 +252,22 @@
   .ds-page[data-focus="false"] .ds-workflow-actions {
     grid-column: 3;
   }
+  /* Keep the steps and actions on separate tracks on short phones. */
+  @media (max-width: 629px) {
+    .ds-page[data-focus="false"] .ds-workflow {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+    .ds-page[data-focus="false"] .ds-workflow-product {
+      display: none;
+    }
+    .ds-page[data-focus="false"] .ds-workflow .ds-steps {
+      grid-column: 1;
+      justify-self: start;
+    }
+    .ds-page[data-focus="false"] .ds-workflow-actions {
+      grid-column: 2;
+    }
+  }
   .ds-page .ds-mobile-sheet .ds-editor-layers:has(.ds-layer-list) {
     display: grid;
     grid-template-columns: minmax(145px, 32%) minmax(0, 1fr);

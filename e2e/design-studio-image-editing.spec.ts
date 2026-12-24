@@ -1,3 +1,4 @@
+import { editSelection, openTool } from "./studio-panels";
 import sharp from "sharp";
 import { test, expect, type Page } from "./browser-test";
 import { setStudioTheme, setStudioView, selectMobileTab } from "./studio-controls";
@@ -29,7 +30,7 @@ async function preview(page: Page, mobile = false) {
   if (mobile) {
     await setStudioTheme(page, "light");
     await selectMobileTab(page, "upload");
-  } else await page.locator("#ds-tool-upload").click();
+  } else await openTool(page, "upload");
   const file = await fixture();
   await page.locator(".ds-upload-library:visible input[type=file]").setInputFiles(file);
   const edit = page.locator(".ds-image-preview:modal .ds-image-edit");
@@ -75,6 +76,7 @@ test("a cropped, panned circular upload preserves the original and registered pi
   await expect(hit).toHaveCount(1);
   const state = page.locator(".ds-page");
   await expect(state).toHaveAttribute("data-undo-count", "1");
+  await editSelection(page);
   const edit = page.locator(".ds-transform-controls:visible .ds-image-edit");
   await edit.click();
   await expect(modal.locator('[data-mask="circle"]')).toHaveAttribute("aria-pressed", "true");

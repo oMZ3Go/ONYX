@@ -105,3 +105,45 @@
     }
   }
 }
+
+/* Scroll mechanics stay native. Only replace a space-consuming vertical track
+   in the Studio with a passive ink indicator. Leave OS overlays alone. */
+@media (forced-colors: none) {
+  html[data-scroll-gutter="classic"]
+    .ds-page
+    :is(
+      .ds-panel-body,
+      .ds-library-tools,
+      .ds-inspector,
+      .ds-review-scroll,
+      .ds-project-dialog-body,
+      .ds-arrange-body,
+      .ds-preview-body
+    ) {
+    --onyx-overlay-track: 1;
+    scrollbar-width: none;
+    scrollbar-gutter: auto;
+    &::-webkit-scrollbar {
+      width: 0;
+      height: 0;
+    }
+  }
+}
+.onyx-scroll-indicator {
+  position: fixed;
+  inset: 0 auto auto 0;
+  z-index: 1000;
+  width: 3px;
+  max-height: none;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  border-radius: 4px;
+  background: var(--onyx-indicator-ink);
+  pointer-events: none;
+  opacity: 0.85;
+}
+.onyx-scroll-indicator::backdrop {
+  pointer-events: none;
+  background: transparent;
+}

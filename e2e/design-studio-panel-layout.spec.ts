@@ -1,6 +1,13 @@
+import { editSelection, openTool, showLayers } from "./studio-panels";
 import { expect, test, type Page } from "./browser-test";
 import { studioImagesReady } from "./studio-images";
-import { selectMobileTab, showEditingTools, setStudioTheme } from "./studio-controls";
+import {
+  openStudioSettings,
+  confirmStudioSettings,
+  selectMobileTab,
+  showEditingTools,
+  setStudioTheme,
+} from "./studio-controls";
 import en from "../messages/en.json";
 import ar from "../messages/ar.json";
 
@@ -8,7 +15,7 @@ async function geometry(page: Page) {
   return page.locator(".ds-canvas").evaluate((canvas) => {
     const rect = (selector: string) => canvas.querySelector(selector)!.getBoundingClientRect();
     const bottom = rect(".ds-canvas-bottom");
-    const clip = rect(".ds-mobile-commands #ds-tools-menu, .ds-clip-toggle");
+    const clip = rect(".ds-mobile-commands #ds-tools-menu, .ds-smart-toggle");
     return {
       previewHeight: rect(".ds-viewport").height,
       bottomHeight: bottom.height,
@@ -64,7 +71,7 @@ for (const [locale, theme, width, height] of [
     await studioImagesReady(page);
     await page.evaluate(() => document.fonts.ready.then(() => true));
     const compact = await page.locator("#ds-toggle-library").isVisible();
-    if (compact) await selectMobileTab(page, "artwork");
+    await openTool(page, "artwork");
     const screenshot = async (panel: string) => {
       await studioImagesReady(page);
       await info.attach(`${width}-${locale}-${theme}-${panel}`, {
@@ -94,6 +101,7 @@ for (const [locale, theme, width, height] of [
         .locator(".ds-properties")
         .getByRole("button", { name: copy.properties.add, exact: true })
         .click();
+      await editSelection(page);
     };
     await place(0);
     await expect(page.locator(".ds-transform-controls")).toBeVisible();
@@ -113,7 +121,7 @@ for (const [locale, theme, width, height] of [
     await screenshot("element");
     if (compact) await selectMobileTab(page, "artwork");
     await place(1);
-    if (compact) await selectMobileTab(page, "layers");
+    await showLayers(page);
     await expect(page.locator(".ds-editor-layer")).toHaveCount(2);
     await page.locator(".ds-editor-layer").last().scrollIntoViewIfNeeded();
     await screenshot("layers");
@@ -143,12 +151,15 @@ for (const locale of ["en", "ar"] as const) {
         await page.setViewportSize({ width, height });
         await studioImagesReady(page);
         for (const mode of ["normal", "fullscreen"] as const) {
-          if (mode === "fullscreen") await page.locator("#ds-fullscreen").click();
           const mobile = width < 1000;
+          if (mode === "fullscreen" && mobile) await page.locator("#ds-fullscreen").click();
           const control = page.locator(
-            mobile ? "#ds-tools-menu-menu [data-item=clip]" : ".ds-clip-toggle",
+            mobile
+              ? "#ds-tools-menu-menu [data-item=clip]"
+              : ".ds-arrange-settings [data-setting=clip]",
           );
           if (mobile) await showEditingTools(page);
+          else await openStudioSettings(page);
           const revision = await page.locator(".ds-page").getAttribute("data-document-revision");
           const history = await page.locator(".ds-page").getAttribute("data-undo-count");
           await expect(page.locator(".ds-tools-trigger")).toHaveCount(0);
@@ -156,8 +167,9 @@ for (const locale of ["en", "ar"] as const) {
           const withControl = await geometry(page);
           const style = await page.addStyleTag({
             content:
-              (mobile ? "#ds-tools-menu-menu [data-item=clip]" : ".ds-clip-toggle") +
-              "{display:none !important}",
+              (mobile
+                ? "#ds-tools-menu-menu [data-item=clip]"
+                : ".ds-arrange-settings [data-setting=clip]") + "{display:none !important}",
           });
           const withoutControl = await geometry(page);
           await style.evaluate((el) => el.parentNode?.removeChild(el));
@@ -185,8 +197,30 @@ for (const locale of ["en", "ar"] as const) {
           if (mobile) await showEditingTools(page);
           await control.click();
           await expect(control).toHaveAttribute(mobile ? "aria-checked" : "aria-pressed", "false");
-          await control.click();
-          await expect(control).toHaveAttribute(mobile ? "aria-checked" : "aria-pressed", "true");
+          if (!mobile) {
+            await confirmStudioSettings(page);
+            if (mode === "fullscreen") await page.locator("#ds-fullscreen").click();
+            await expect(page.locator("[data-clipped]").first()).toHaveAttribute(
+              "data-clipped",
+              "false",
+            );
+            const withoutClip = await geometry(page);
+            if (mode === "fullscreen") await page.locator("#ds-fullscreen").click();
+            await openStudioSettings(page);
+            await control.click();
+            await confirmStudioSettings(page);
+            if (mode === "fullscreen") await page.locator("#ds-fullscreen").click();
+            await expect(page.locator("[data-clipped]").first()).toHaveAttribute(
+              "data-clipped",
+              "true",
+            );
+            const withClip = await geometry(page);
+            expect(withClip.bottomHeight).toBeCloseTo(withoutClip.bottomHeight, 1);
+            expect(withClip.previewHeight).toBeCloseTo(withoutClip.previewHeight, 1);
+          } else {
+            await control.click();
+            await expect(control).toHaveAttribute("aria-checked", "true");
+          }
           if (mobile) await page.keyboard.press("Escape");
           await expect(page.locator(".ds-page")).toHaveAttribute(
             "data-document-revision",
@@ -209,6 +243,8 @@ test("the mobile sheet keeps a live garment bitmap through resize, reversal and 
 }) => {
   await page.setViewportSize({ width: 844, height: 390 });
   await page.emulateMedia({ reducedMotion: "no-preference" });
+  // Inspect the full motion track independently of Auto adapting under test load.
+  await page.addInitScript(() => localStorage.setItem("onyx-studio-performance-v1", "high"));
   await page.goto("/en/design-studio");
   await selectMobileTab(page, "artwork");
   await page.locator(".ds-library-add").first().click();

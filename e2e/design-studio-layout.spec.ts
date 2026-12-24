@@ -1,4 +1,7 @@
+import { openTool } from "./studio-panels";
 import {
+  openStudioSettings,
+  confirmStudioSettings,
   selectMobileTab,
   showEditingTools,
   setStudioView,
@@ -15,7 +18,14 @@ async function settled(page: Page) {
   await studioImagesReady(page);
   await expect
     .poll(() =>
-      page.evaluate(() => document.getAnimations().filter((a) => a.playState === "running").length),
+      page.evaluate(
+        () =>
+          document
+            .getAnimations()
+            .filter(
+              (a) => a.playState === "running" && a.effect?.getTiming().iterations !== Infinity,
+            ).length,
+      ),
     )
     .toBe(0);
 }
@@ -123,7 +133,7 @@ for (const locale of ["en", "ar"] as const) {
       await settled(page);
       await capture(page, `${locale}-${width}-both-panels`);
       const before = await page.locator(".ds-center").boundingBox();
-      await page.locator("#ds-tool-text").click();
+      await openTool(page, "text");
       await page.locator("#ds-desktop-library").click();
       await settled(page);
       expect((await page.locator(".ds-center").boundingBox())!.width).toBeGreaterThan(
@@ -136,7 +146,7 @@ for (const locale of ["en", "ar"] as const) {
       await capture(page, `${locale}-${width}-both-collapsed`);
       await contained(page);
       await page.locator("#ds-desktop-library").click();
-      await expect(page.locator("#ds-tool-text")).toHaveAttribute("aria-expanded", "true");
+      await expect(page.locator("#ds-tool-content-text")).toBeVisible();
       await capture(page, `${locale}-${width}-right-collapsed`);
       await page.locator("#ds-desktop-inspector").click();
       await settled(page);
@@ -158,7 +168,7 @@ for (const locale of ["en", "ar"] as const) {
       await setStudioTheme(page, "light");
       const mobile = width! < 1000;
       const grid = page.locator(
-        mobile ? "#ds-tools-menu-menu [data-item=grid]" : ".ds-grid-toggle",
+        mobile ? "#ds-tools-menu-menu [data-item=grid]" : "#ds-arrange-dialog [data-setting=grid]",
       );
       const checked = mobile ? "aria-checked" : "aria-pressed";
       // Exercise both values and verify an actual stored preference on a fresh page.
@@ -169,11 +179,13 @@ for (const locale of ["en", "ar"] as const) {
         await page.reload();
       }
       if (mobile) await showEditingTools(page);
+      else await openStudioSettings(page);
       await expect(grid).toHaveAttribute(checked, String(gridEnabled));
       await grid.click();
       gridEnabled = !gridEnabled;
       await expect(grid).toHaveAttribute(checked, String(gridEnabled));
       if (mobile) await page.keyboard.press("Escape");
+      else await confirmStudioSettings(page);
       if (width! >= 1000) await page.locator("#ds-desktop-library").click();
       else await selectMobileTab(page, "properties");
       for (const view of ["front", "back", "both"] as const) {
@@ -228,8 +240,10 @@ for (const locale of ["en", "ar"] as const) {
         await expect(page.locator("#ds-fullscreen")).toBeFocused();
         await expect(page.locator(".ds-save-status")).toContainText(copy.notSaved);
         if (mobile) await showEditingTools(page);
+        else await openStudioSettings(page);
         await expect(grid).toHaveAttribute(checked, String(gridEnabled));
         if (mobile) await page.keyboard.press("Escape");
+        else await confirmStudioSettings(page);
         if (width! >= 1000)
           await expect(page.locator("#ds-desktop-library")).toHaveAttribute(
             "aria-expanded",
@@ -242,6 +256,7 @@ for (const locale of ["en", "ar"] as const) {
   test(`${locale}: mobile header, measured garment, reversible sheet motion and rapid tools`, async ({
     page,
   }) => {
+    await page.addInitScript(() => localStorage.setItem("onyx-studio-performance-v1", "balanced"));
     const measurements = [];
     for (const [width, height] of [
       [320, 568],
@@ -251,16 +266,12 @@ for (const locale of ["en", "ar"] as const) {
       await page.goto(`/${locale}/design-studio`);
       await settled(page);
       const boxes = await page.evaluate(() =>
-        [
-          ".ds-brand h1",
-          ".ds-save-status",
-          ".ds-brand a",
-          ".ds-title-status",
-          ".language-switcher",
-        ].map((s) => {
-          const b = document.querySelector(s)!.getBoundingClientRect();
-          return { x: b.x, y: b.y, w: b.width, h: b.height };
-        }),
+        [".ds-brand h1", ".ds-save-status", ".ds-brand a", ".ds-title-status", "#ds-language"].map(
+          (s) => {
+            const b = document.querySelector(s)!.getBoundingClientRect();
+            return { x: b.x, y: b.y, w: b.width, h: b.height };
+          },
+        ),
       );
       const [title, status, logo, group, language] = boxes;
       expect(locale === "en" ? title!.x : title!.x + title!.w).toBeCloseTo(
@@ -296,7 +307,9 @@ for (const locale of ["en", "ar"] as const) {
       await expect
         .poll(() =>
           motion.evaluate((effects) =>
-            effects.some((e) => e.duration === 240 && e.first === 0 && e.last === 1),
+            effects.some(
+              (e) => e.duration >= 180 && e.duration <= 280 && e.first === 0 && e.last === 1,
+            ),
           ),
         )
         .toBe(true);

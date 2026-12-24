@@ -1,3 +1,4 @@
+import { AddButton } from "./add-button";
 import { useId, useRef, useState } from "react";
 import {
   shapeCatalog,
@@ -370,17 +371,15 @@ export function VectorLibrary({
               <StudioIcon name="previewImage" />
               {labels.inspect}
             </button>
-            <button
-              type="button"
+            <AddButton
               className="ds-add-reference ds-vector-add"
               aria-label={`${copy.properties.add} · ${name} · ${copy.workspace[side]}`}
               onClick={(event) =>
                 onPlace({ ...selection, garmentPart: draftPlacement.value }, side, event)
               }
             >
-              <StudioIcon name="plus" />
               {copy.properties.add}
-            </button>
+            </AddButton>
           </div>
         </div>
       )}
@@ -432,7 +431,7 @@ export function VectorLibrary({
             return (
               <article
                 key={item.id}
-                className="ds-library-card ds-sticker-card"
+                className="ds-library-card ds-gallery-card ds-sticker-card"
                 data-inspected={inspected}
               >
                 <button
@@ -479,16 +478,15 @@ export function VectorLibrary({
                   <StudioIcon name="previewImage" />
                   <span>{labels.inspect}</span>
                 </button>
-                <button
-                  type="button"
+                <AddButton
+                  compact
                   className="ds-library-add"
                   aria-label={addLabel}
                   title={addLabel}
                   onClick={(event) => onPlace(selection, side, event)}
                 >
-                  <StudioIcon name="plus" />
                   <span>{copy.library.addShort}</span>
-                </button>
+                </AddButton>
               </article>
             );
           })}

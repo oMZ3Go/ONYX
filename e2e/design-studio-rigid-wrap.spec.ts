@@ -1,3 +1,5 @@
+import { editSelection, openTool } from "./studio-panels";
+import { setStudioView } from "./studio-controls";
 import sharp from "sharp";
 import { mkdir, writeFile } from "node:fs/promises";
 import { test, expect, type Page } from "./browser-test";
@@ -18,17 +20,18 @@ async function spin(page: Page, name: string, value: number) {
 }
 async function place(page: Page, kind: Kind) {
   if (kind === "catalog") {
+    await openTool(page, "artwork");
     await page.locator(".ds-artwork").first().click();
     await page
       .locator(".ds-properties")
       .getByRole("button", { name: copy.properties.add, exact: true })
       .click();
   } else if (kind === "text") {
-    await page.locator("#ds-tool-text").click();
+    await openTool(page, "text");
     await page.locator(".ds-text-library:visible textarea").fill("يمين / R7\nONYX");
     await page.locator(".ds-text-library:visible .ds-text-add").click();
   } else if (kind === "ring" || kind === "sticker") {
-    await page.locator("#ds-tool-shapes").click();
+    await openTool(page, "shapes");
     const library = page.locator(".ds-vector-library:visible");
     if (kind === "sticker")
       await library.getByRole("button", { name: copy.vectors.stickers, exact: true }).click();
@@ -37,7 +40,7 @@ async function place(page: Page, kind: Kind) {
       .click();
     await library.locator(".ds-vector-add").click();
   } else {
-    await page.locator("#ds-tool-upload").click();
+    await openTool(page, "upload");
     const input = page.locator(".ds-upload-library:visible input[type=file]");
     await input.setInputFiles({
       name: "registered." + kind,
@@ -105,9 +108,9 @@ for (const [kind, dpr, side] of cases)
           );
         }
         await page.goto("/en/design-studio");
-        const views = page.locator(".ds-view-control button");
-        await views.nth(side === "front" ? 0 : 1).click();
+        await setStudioView(page, side);
         await place(page, kind);
+        await editSelection(page);
         if (kind === "text") {
           await spin(page, copy.textTools.size, 110);
           await expect(page.locator(".ds-text-inspector .ds-type-details")).toHaveJSProperty(
@@ -132,7 +135,7 @@ for (const [kind, dpr, side] of cases)
             await inks.nth(i).press("Enter");
           }
         }
-        await views.nth(2).click();
+        await setStudioView(page, "both");
         if (dpr > 1)
           await page.getByRole("button", { name: copy.workspace.zoomIn, exact: true }).click();
         // Full-size letter stems leave a solid interior beyond the eight 4px
@@ -148,12 +151,12 @@ for (const [kind, dpr, side] of cases)
         await spin(page, copy.editor.rotationDeg, 19);
         if (kind !== "ring")
           await page
-            .locator(".ds-properties")
+            .locator(".ds-element-actions")
             .getByRole("button", { name: copy.elementPanel.flipX, exact: true })
             .click();
         if (kind === "png" || kind === "sticker")
           await page
-            .locator(".ds-properties")
+            .locator(".ds-element-actions")
             .getByRole("button", { name: copy.elementPanel.flipY, exact: true })
             .click();
         await spin(page, copy.elementPanel.opacity, 73);
@@ -284,10 +287,10 @@ test.describe("native sleeve ruler", () => {
         );
         await page.emulateMedia({ reducedMotion: "reduce" });
         await page.goto("/en/design-studio");
-        const views = page.locator(".ds-view-control button");
-        await views.nth(side === "front" ? 0 : 1).click();
+        await setStudioView(page, side);
         await place(page, "catalog");
-        await views.nth(2).click();
+        await editSelection(page);
+        await setStudioView(page, "both");
         await spin(page, copy.editor.width, 320);
         await spin(page, copy.editor.centerX, 440);
         await spin(page, copy.editor.centerY, 335);

@@ -1,6 +1,6 @@
 import { rasterLayer } from "./raster-source";
-import Image from "next/image";
-import { useEffect, useId, useRef, useState, type PointerEvent } from "react";
+import { getImageProps } from "next/image";
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from "react";
 import { Icon } from "@/components/icon";
 import { StudioIcon } from "../components/studio-icon";
 import { EditedThumbnail } from "../components/image-editor";
@@ -21,6 +21,9 @@ interface Drag {
   pointer: number;
   startedAt: number;
   startY: number;
+  index: number;
+  touch: boolean;
+  width: number;
   x: number;
   y: number;
   handle: HTMLButtonElement;
@@ -47,15 +50,37 @@ function interactive(handle: HTMLElement) {
 
 function insertion(list: HTMLOListElement, drag: Drag) {
   if (!list.contains(document.elementFromPoint(drag.x, drag.y))) return null;
-  const rows = [...list.children].filter((el) => (el as HTMLElement).dataset.layerId !== drag.id);
-  const index = rows.findIndex((el) => {
-    const { top, height } = el.getBoundingClientRect();
-    return drag.y < top + height / 2;
-  });
-  return index === -1 ? rows.length : index;
+  // Compare row midpoints in viewport coordinates. Exclude the placeholder
+  // from the insertion index, but keep its height in the native scroller.
+  let low = 0,
+    high = list.children.length;
+  while (low < high) {
+    const mid = (low + high) >>> 1;
+    const { top, height } = list.children[mid]!.getBoundingClientRect();
+    if (drag.y < top + height / 2) high = mid;
+    else low = mid + 1;
+  }
+  return low > drag.index ? low - 1 : low;
 }
 
-export function LayerControls({ editor, locale, copy }: { editor: Editor } & LocalizedStudioProps) {
+function positionPreview(node: HTMLElement, active: Drag) {
+  const width = Math.min(active.width, 210, window.innerWidth - 16);
+  const left = Math.max(8, Math.min(active.x - width / 2, window.innerWidth - width - 8));
+  const offset = active.touch ? 94 : 62;
+  const top = active.y >= offset + 8 ? active.y - offset : active.y + offset - 46;
+  node.style.width = width + "px";
+  node.style.transform = `translate3d(${left}px, ${top}px, 0)`;
+}
+
+export function LayerControls({
+  editor,
+  locale,
+  copy,
+  onInspect,
+}: {
+  editor: Editor;
+  onInspect?: () => void;
+} & LocalizedStudioProps) {
   const { state, controller } = editor;
   const side = state.activeSide;
   const doc = state.project.sides[side];
@@ -63,18 +88,18 @@ export function LayerControls({ editor, locale, copy }: { editor: Editor } & Loc
   const rows = [...doc.layerOrder].reverse();
   const { incoming } = seamScene(state.project, side, state.transient);
   const list = useRef<HTMLOListElement>(null);
+  const preview = useRef<HTMLDivElement>(null);
   const drag = useRef<Drag | null>(null);
   const scrollFrame = useRef(0);
   const [marker, setMarker] = useState<{ id: string; index: number | null } | null>(null);
   const [status, setStatus] = useState("");
-  const [showOrder, setShowOrder] = useState(false);
-  const orderId = useId();
   const endDrag = () => {
     const active = drag.current;
     if (!active) return;
     drag.current = null;
     active.scope.disconnect();
     cancelAnimationFrame(scrollFrame.current);
+    scrollFrame.current = 0;
     if (active.handle.hasPointerCapture(active.pointer))
       active.handle.releasePointerCapture(active.pointer);
     setMarker(null);
@@ -89,31 +114,53 @@ export function LayerControls({ editor, locale, copy }: { editor: Editor } & Loc
     const hide = () => {
       if (document.hidden) endDrag();
     };
+    const takeover = (event: globalThis.PointerEvent) => {
+      if (drag.current && event.pointerId !== drag.current.pointer) endDrag();
+    };
     window.addEventListener("blur", endDrag);
+    window.addEventListener("pointerdown", takeover, true);
     window.addEventListener("keydown", escape, true);
     document.addEventListener("visibilitychange", hide);
     return () => {
       window.removeEventListener("blur", endDrag);
+      window.removeEventListener("pointerdown", takeover, true);
       window.removeEventListener("keydown", escape, true);
       document.removeEventListener("visibilitychange", hide);
       endDrag();
     };
   }, [side, state.view, state.project.revision]);
 
+  // A manual top-layer popover can follow the pointer outside a clipped
+  // scroller, including inside the native mobile dialog, without capturing input.
+  useLayoutEffect(() => {
+    const node = preview.current;
+    if (!node || !drag.current) return;
+    positionPreview(node, drag.current);
+    node.showPopover();
+    return () => node.hidePopover();
+  }, [marker?.id]);
+
   const track = (active: Drag) => {
+    scrollFrame.current = 0;
     if (drag.current !== active || !list.current) return;
     const index = insertion(list.current, active);
+    const el = active.scroller;
+    let step = 0;
+    if (el && index !== null) {
+      const { top, bottom } = el.getBoundingClientRect();
+      const edge = Math.min(32, el.clientHeight / 4);
+      const delta = active.y < top + edge ? -8 : active.y > bottom - edge ? 8 : 0;
+      const remaining = el.scrollHeight - el.clientHeight - el.scrollTop;
+      step = Math.max(-el.scrollTop, Math.min(delta, remaining));
+    }
+    if (preview.current) positionPreview(preview.current, active);
     setMarker((old) =>
       old?.id === active.id && old.index === index ? old : { id: active.id, index },
     );
-    const el = active.scroller;
-    if (!el || index === null) return;
-    const { top, bottom } = el.getBoundingClientRect();
-    const edge = Math.min(32, el.clientHeight / 4);
-    const dy = active.y < top + edge ? -8 : active.y > bottom - edge ? 8 : 0;
-    const previous = el.scrollTop;
-    if (dy) el.scrollBy(0, dy);
-    if (el.scrollTop !== previous) scrollFrame.current = requestAnimationFrame(() => track(active));
+    if (el && Math.abs(step) >= 0.5) {
+      el.scrollBy({ top: step, behavior: "instant" });
+      scrollFrame.current = requestAnimationFrame(() => track(active));
+    }
   };
   const start = (event: PointerEvent<HTMLButtonElement>, id: string) => {
     if (event.button !== 0 || !event.isPrimary || drag.current || !list.current) return;
@@ -136,6 +183,9 @@ export function LayerControls({ editor, locale, copy }: { editor: Editor } & Loc
       side,
       revision: state.project.revision,
       pointer: event.pointerId,
+      index: rows.indexOf(id),
+      touch: event.pointerType === "touch",
+      width: list.current.clientWidth,
       startedAt: event.timeStamp,
       startY: event.clientY,
       x: event.clientX,
@@ -161,8 +211,7 @@ export function LayerControls({ editor, locale, copy }: { editor: Editor } & Loc
     active.moving = true;
     active.x = event.clientX;
     active.y = event.clientY;
-    cancelAnimationFrame(scrollFrame.current);
-    track(active);
+    if (!scrollFrame.current) scrollFrame.current = requestAnimationFrame(() => track(active));
   };
   const announce = (id: string) => {
     const stack = controller.getSnapshot().project.sides[side].layerOrder;
@@ -186,6 +235,13 @@ export function LayerControls({ editor, locale, copy }: { editor: Editor } & Loc
     ) {
       announce(active.id);
     }
+  };
+  const inspect = () => {
+    onInspect?.();
+    requestAnimationFrame(() => {
+      if (document.activeElement === document.body)
+        document.querySelector<HTMLElement>(".ds-element-summary")?.focus({ preventScroll: true });
+    });
   };
   const others = marker ? rows.filter((id) => id !== marker.id) : [];
   const actions = [
@@ -217,34 +273,31 @@ export function LayerControls({ editor, locale, copy }: { editor: Editor } & Loc
   return (
     <div className="ds-editor-layers">
       <header className="ds-layer-heading">
-        <h2 id="ds-layers-title">
+        <h2 id="ds-layers-title" className={onInspect ? "ds-accessible-help" : undefined}>
           <StudioIcon className="ds-label-icon" name="layers" />
           {copy.layers.title} <span>({rows.length.toLocaleString(locale)})</span>
-          {!!rows.length && <small className="ds-layer-direction">{copy.layers.topFirst}</small>}
         </h2>
-        {(rows.length > 0 ||
+        {(!!onInspect ||
+          rows.length > 0 ||
           state.project.sides[side === "back" ? "front" : "back"].layerOrder.length > 0) && (
           <SideTarget editor={editor} copy={copy} locale={locale} label={copy.editor.layerSide} />
         )}
-        {!!rows.length && (
+        {onInspect && !!state.selection[side].length && (
           <button
+            className="ds-layer-edit ds-layer-button"
             type="button"
-            className="ds-layer-order-toggle ds-layer-button"
-            aria-expanded={showOrder}
-            aria-label={copy.layers.order}
-            title={copy.layers.order}
-            aria-controls={orderId}
-            onClick={() => setShowOrder(!showOrder)}
+            onClick={inspect}
+            title={copy.properties.element}
+            aria-label={copy.properties.element}
           >
-            <StudioIcon name="toFront" />
+            <StudioIcon name="pencil" /> {state.selection[side].length.toLocaleString(locale)}
           </button>
         )}
       </header>
       {rows.length ? (
         <>
-          <div className="ds-layer-order-tools" id={orderId} data-expanded={showOrder}>
-            <span title={copy.layers.topFirst}>{copy.layers.topFirst}</span>
-            <div role="group" aria-label={copy.layers.order}>
+          <div className="ds-layer-order-tools" hidden={!state.selection[side].length}>
+            <div role="group" title={copy.layers.topFirst} aria-label={copy.layers.order}>
               {actions.map(({ icon, label, direction, run }) => (
                 <button
                   key={icon}
@@ -277,6 +330,39 @@ export function LayerControls({ editor, locale, copy }: { editor: Editor } & Loc
               const raster = rasterLayer(editor, object);
               const upload =
                 object.kind === "image" ? controller.uploads.resolve(object.assetId) : undefined;
+              const thumb = (
+                <>
+                  {vector ? (
+                    <VectorPreview
+                      object={vector}
+                      className="ds-vector-thumb"
+                      title={copy.vectors[vector.kind]}
+                    />
+                  ) : raster?.edited ? (
+                    <EditedThumbnail
+                      source={raster.source}
+                      draft={raster.draft}
+                      title={copy.uploads.type}
+                    />
+                  ) : upload || artwork ? (
+                    // Next supplies the same responsive URLs. The native thumbnail
+                    // needs no load callback or explicit decode on each return to Layers.
+                    <img
+                      {...getImageProps({
+                        src: upload?.thumbnail ?? artwork!.thumbnail.src,
+                        unoptimized: !!upload,
+                        sizes: upload ? undefined : "32px",
+                        width: 36,
+                        height: 36,
+                        alt: upload ? copy.uploads.type : "",
+                        draggable: false,
+                      }).props}
+                    />
+                  ) : (
+                    <Icon name={object.kind === "text" ? "text" : "image"} />
+                  )}
+                </>
+              );
               const selected = state.selection[side].includes(id);
               const lock = `${object.locked ? copy.editor.unlock : copy.editor.lock} · ${name}`;
               const visibility = `${object.visible ? copy.editor.hide : copy.editor.show} · ${name}`;
@@ -288,6 +374,14 @@ export function LayerControls({ editor, locale, copy }: { editor: Editor } & Loc
                   key={id}
                   className="ds-editor-layer"
                   data-layer-id={id}
+                  onClick={(event) => {
+                    if (event.target === event.currentTarget)
+                      controller.select(
+                        side,
+                        [id],
+                        event.shiftKey || event.metaKey || event.ctrlKey,
+                      );
+                  }}
                   data-garment-part={object.garmentPart}
                   data-selected={selected}
                   data-visible={object.visible}
@@ -295,48 +389,43 @@ export function LayerControls({ editor, locale, copy }: { editor: Editor } & Loc
                   data-dragging={marker?.id === id}
                   data-insert={dropBefore ? "before" : dropAfter ? "after" : undefined}
                 >
-                  <label className="ds-layer-name" title={`${copy.editor.select} · ${name}`}>
+                  {marker?.id === id && (
+                    <div
+                      ref={preview}
+                      aria-hidden="true"
+                      popover="manual"
+                      className="ds-layer-ghost"
+                    >
+                      <span className="ds-layer-thumbnail">{thumb}</span>
+                      <bdi>{name}</bdi>
+                      <StudioIcon name="grip" />
+                    </div>
+                  )}
+                  <label className="ds-layer-select" title={copy.editor.multiHint}>
                     <input
                       type="checkbox"
                       checked={selected}
                       aria-label={`${copy.editor.select}: ${name}`}
-                      onChange={() => controller.select(side, [id], true)}
+                      onChange={() => {
+                        controller.select(side, [id], true);
+                      }}
                     />
-                    <span className="ds-layer-thumbnail">
-                      {vector ? (
-                        <VectorPreview
-                          object={vector}
-                          className="ds-vector-thumb"
-                          title={copy.vectors[vector.kind]}
-                        />
-                      ) : raster?.edited ? (
-                        <EditedThumbnail
-                          source={raster.source}
-                          draft={raster.draft}
-                          title={copy.uploads.type}
-                        />
-                      ) : upload ? (
-                        <Image
-                          unoptimized
-                          src={upload.thumbnail}
-                          width={36}
-                          height={36}
-                          alt={copy.uploads.type}
-                          draggable={false}
-                        />
-                      ) : artwork ? (
-                        <Image
-                          src={artwork.thumbnail.src}
-                          width={36}
-                          height={36}
-                          sizes="32px"
-                          alt=""
-                          draggable={false}
-                        />
-                      ) : (
-                        <Icon name={object.kind === "text" ? "text" : "image"} />
-                      )}
-                    </span>
+                  </label>
+                  <button
+                    type="button"
+                    className="ds-layer-name"
+                    title={`${copy.editor.select} · ${name}`}
+                    aria-label={name}
+                    aria-pressed={selected}
+                    onClick={(event) =>
+                      controller.select(
+                        side,
+                        [id],
+                        event.shiftKey || event.metaKey || event.ctrlKey,
+                      )
+                    }
+                  >
+                    <span className="ds-layer-thumbnail">{thumb}</span>
                     <span className="ds-layer-text">
                       <bdi>{name}</bdi>
                       {object.garmentPart && (
@@ -355,7 +444,7 @@ export function LayerControls({ editor, locale, copy }: { editor: Editor } & Loc
                         </span>
                       )}
                     </span>
-                  </label>
+                  </button>
                   <button
                     className="ds-layer-button"
                     type="button"
@@ -407,6 +496,7 @@ export function LayerControls({ editor, locale, copy }: { editor: Editor } & Loc
                       if (!Object.hasOwn(destinations, e.key)) return;
                       e.preventDefault();
                       e.stopPropagation();
+                      if (drag.current) return;
                       const next = destinations[e.key as keyof typeof destinations];
                       if (controller.moveLayer(side, id, rows.length - 1 - next)) announce(id);
                     }}

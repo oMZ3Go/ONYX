@@ -6,22 +6,23 @@ import type { LocalizedStudioProps } from "../types";
 import type { Editor } from "./use-editor";
 import { bounds } from "./controller";
 import { apply, documentToClient, type SurfaceGeometry } from "./coordinates";
-import { toolbarPosition } from "./render-quality";
+import { toolbarLayout } from "./render-quality";
 import { hasSeamRegistration, otherSide } from "./seam-mapping";
 import { hasPartOnSide } from "./garment-parts";
 import { garmentPartCopy } from "../components/garment-part-copy";
-import { rotationHandleOffset, selectionFrame } from "./resize";
-import { shapeHandles } from "./shape-handles";
+import { rotationHandleOffset } from "./resize";
 
 export function ContextToolbar({
   editor,
   compactColumns,
+  availableLength,
   geometry,
   copy,
   locale,
 }: LocalizedStudioProps & {
   editor: Editor;
   compactColumns?: number;
+  availableLength: number;
   geometry: SurfaceGeometry;
 }) {
   const [placementOpen, setPlacementOpen] = useState(false);
@@ -36,7 +37,7 @@ export function ContextToolbar({
     state.selection[side].length === 1 && selected.length === 1 ? selected[0] : undefined;
   const text = single?.kind === "text" ? single : undefined;
   const compact = compactColumns !== undefined;
-  const position = compact ? null : floatingPosition();
+
   function mobilePosition(columns: number) {
     // 44px commands, 2px gaps and a 3px inset including the border.
     const extent = (items: number) => items * 44 + (items - 1) * 2 + 6;
@@ -57,54 +58,6 @@ export function ContextToolbar({
     if (above >= 0 && (below > last || center - above < below - center)) return above;
     if (below <= last) return below;
     return -above < below - last ? 0 : last;
-  }
-  function floatingPosition() {
-    const transform = (o: (typeof selected)[number]) => state.transient[o.id] ?? o.transform;
-    const b = bounds(selected.map(transform)),
-      mapping = documentToClient(geometry);
-    const a = apply(mapping, { x: b.left, y: b.top }),
-      z = apply(mapping, { x: b.right, y: b.bottom });
-    const unlocked = selected.filter((o) => !o.locked);
-    let rotationControlY = a.y;
-    if (unlocked.length) {
-      const frame = selectionFrame(unlocked.map(transform));
-      const axis = (frame.rotationDeg * Math.PI) / 180;
-      const topCenter = apply(mapping, {
-        x: frame.centerX + (Math.sin(axis) * frame.height) / 2,
-        y: frame.centerY - (Math.cos(axis) * frame.height) / 2,
-      });
-      rotationControlY = topCenter.y - rotationHandleOffset * Math.cos(axis);
-    }
-    let top = Math.min(a.y, rotationControlY),
-      bottom = Math.max(z.y, rotationControlY);
-    if (single?.kind === "shape" && !single.locked) {
-      const shape =
-        state.vectorPreview?.kind === "shape" && state.vectorPreview.id === single.id
-          ? state.vectorPreview
-          : single;
-      const t = transform(single),
-        center = apply(mapping, { x: t.centerX, y: t.centerY });
-      const w = t.width * Math.hypot(mapping.a, mapping.b),
-        h = t.height * Math.hypot(mapping.c, mapping.d);
-      const radians = (t.rotationDeg * Math.PI) / 180;
-      for (const handle of shapeHandles({ ...shape, transform: t }, w, h)) {
-        const x = (handle.position.x - 0.5) * w + handle.inset.x,
-          y = (handle.position.y - 0.5) * h + handle.inset.y;
-        const screenY = center.y + x * Math.sin(radians) + y * Math.cos(radians);
-        top = Math.min(top, screenY - 16);
-        bottom = Math.max(bottom, screenY + 16);
-      }
-    }
-    return toolbarPosition(
-      {
-        left: a.x,
-        top,
-        right: z.x,
-        bottom,
-      },
-      geometry.viewport,
-      text ? 9 : 8,
-    );
   }
   const editable = selected.every((o) => !o.locked);
   const canPlace =
@@ -170,6 +123,7 @@ export function ContextToolbar({
       disabled: !editable,
     },
   ] as const;
+  const layout = compact ? null : toolbarLayout(availableLength, actions.length + 1);
   type Action =
     | (typeof actions)[number]
     | {
@@ -193,7 +147,6 @@ export function ContextToolbar({
       }
       disabled={action.disabled}
       aria-pressed={action.icon === "seamWrap" ? wrapped : undefined}
-      style={position ? { width: position.target, height: position.target } : undefined}
       onClick={(event) => {
         if (action.icon === "delete")
           event.currentTarget
@@ -273,15 +226,12 @@ export function ContextToolbar({
         aria-label={copy.editor.contextActions}
         dir={locale === "ar" ? "rtl" : "ltr"}
         style={
-          position
+          layout
             ? {
-                left: position.left,
-                top: position.top,
-                width: position.width,
-                minHeight: position.height,
-                gap: position.gap,
-                padding: position.padding,
-                justifyContent: "center",
+                gap: layout.gap,
+                padding: layout.padding,
+                gridTemplateColumns:
+                  layout.rows > 1 ? `repeat(${layout.columns},${layout.target}px)` : undefined,
               }
             : compactColumns
               ? { alignSelf: "start", top: mobilePosition(compactColumns) }
@@ -297,7 +247,6 @@ export function ContextToolbar({
             aria-haspopup="dialog"
             disabled={!canPlace}
             onClick={() => setPlacementOpen(true)}
-            style={position ? { width: position.target, height: position.target } : undefined}
           >
             <StudioIcon name="more" />
           </button>

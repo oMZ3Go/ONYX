@@ -5,7 +5,7 @@ import type { DisplayPrice, LocalizedText, ProductDisplay } from "@/modules/cata
 export type StudioCopy = Messages["designStudio"];
 export type Side = "front" | "back";
 export type ViewMode = Side | "both";
-export type WorkspaceTheme = "dark" | "light";
+export type WorkspaceTheme = "main" | "dark" | "light";
 export type LibrarySection = "artwork" | "upload" | "text" | "shapes" | "saved";
 export type Panel = "library" | "inspector" | null;
 
@@ -55,6 +55,7 @@ export interface GarmentProduct {
   readonly variants: readonly GarmentVariant[];
 }
 export interface ArtworkCategory {
+  readonly icon?: "grid" | "shapes" | "text";
   readonly id: string;
   readonly name: LocalizedText;
 }
@@ -100,7 +101,7 @@ export interface WorkspaceState {
   categoryId: string;
   section: LibrarySection | null;
   inspectedArtworkId: string | null;
-  inspectorTab: "element" | "garment" | "layers";
+  inspectorTab: "element" | "garment" | "layers" | "placement";
   panel: Panel;
 }
 export interface LocalizedStudioProps {

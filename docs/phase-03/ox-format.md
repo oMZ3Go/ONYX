@@ -12,9 +12,15 @@ The v1 writer keeps `application` equal to `ONYX Studio Phase 03.2` across these
 | [Blue Atelier](../spikes/evidence/studio-vector/blue-atelier.ox)                                                                          | `registration: "onyx-hoodie-svg-v1"`, `color: "blue"`, no `material` | Original registered SVG shading             | No size, one item |
 | [Dawn](../spikes/evidence/studio-refinement/dawn.ox)                                                                                      | Same registration and color with `material: "cotton-v1"`             | Registered cotton WebPs                     | L, two items      |
 
-The required feature list starts with `["ONYX document v2", "studio-preview-1", "ZIP32 STORE", "embedded OFL fonts"]`. Append `cotton-v1` exactly when the garment has this material, then `imageEdit v1` exactly when an image layer on either side has an edit record. The two features are independent. Size and quantity do not add a marker. Import checks the exact array, including order.
+The required feature list starts with `["ONYX document v2", "studio-preview-1", "ZIP32 STORE", "embedded OFL fonts"]`. Append `cotton-v1` when the garment has this material, then `imageEdit v1` when an image layer has an edit record, then `textScale v1` when a text layer has either scale field. Check both sides, including hidden layers. Size and quantity do not add a marker. Import checks the exact array, including order.
 
 Both registered profiles carry the same six SVGs and support black, white and blue. Cotton also supplies `garment/materials/{front,back}-{black,white,blue}.webp` for offline color changes. Use the pair for the selected color in place of SVG shading. Preserve an absent material field on earlier designs so reopening or re-exporting them retains their original appearance. Registration, garment cuts and artwork coordinates stay fixed across dyes.
+
+## Editable text proportions
+
+Text layers may store `typography.scaleX` and `typography.scaleY` independently as finite percentages between 10 and 500 inclusive. Each missing axis defaults to 100. Resetting proportions omits both fields. Existing documents need no migration. Older readers that lack `textScale v1` cannot open files using that feature.
+
+Shape complete lines at the original `typography.layoutWidth`, including the original line breaks, padding and text effects. For measured dimensions `W × H`, let `x = scaleX / 100` and `y = scaleY / 100`. Fit the result inside the stored local transform frame using `f = min(width / (W × x), height / (H × y))`. Paint at `(f × x, f × y)` with the original top and horizontal center alignment. Then apply mirroring, rotation, placement and registered clipping. Handle mode and the link between numeric inputs are editor preferences and stay outside the archive.
 
 ## Editable image masks
 

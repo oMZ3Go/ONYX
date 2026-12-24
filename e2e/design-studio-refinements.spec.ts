@@ -17,7 +17,14 @@ async function settle(page: Page) {
   await studioImagesReady(page);
   await expect
     .poll(() =>
-      page.evaluate(() => document.getAnimations().filter((a) => a.playState === "running").length),
+      page.evaluate(
+        () =>
+          document
+            .getAnimations()
+            .filter(
+              (a) => a.playState === "running" && a.effect?.getTiming().iterations !== Infinity,
+            ).length,
+      ),
     )
     .toBe(0);
 }
@@ -83,10 +90,11 @@ for (const locale of ["en", "ar"] as const) {
       await expect(page.locator(".ds-page")).toHaveAttribute("data-undo-count", "0");
     }
   });
-  test(`${locale}: transition frames stay below glass and header through rapid high-zoom view changes`, async ({
+  test(`${locale}: transition frames stay below panels and header through rapid high-zoom view changes`, async ({
     page,
   }) => {
     test.setTimeout(90_000);
+    await page.addInitScript(() => localStorage.setItem("onyx-studio-performance-v1", "balanced"));
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(`/${locale}/design-studio`);
     await settle(page);
@@ -109,7 +117,11 @@ for (const locale of ["en", "ar"] as const) {
           // Pause the actual running crossfade on its first frame, never a
           // recreated mock. Screenshots below sample its real compositor state.
           await page.evaluate(async (index) => {
-            document.querySelectorAll<HTMLButtonElement>(".ds-view-control button")[index]!.click();
+            document.querySelector<HTMLButtonElement>("#ds-view-menu")!.click();
+            const items = document.querySelectorAll<HTMLButtonElement>(
+              "#ds-view-menu-menu [role=menuitemradio]",
+            );
+            items[index]!.click();
             await new Promise<void>((resolve) => {
               const pause = () => {
                 const animations = document
@@ -158,7 +170,8 @@ for (const locale of ["en", "ar"] as const) {
                     (a) =>
                       !!(a.effect as KeyframeEffect).pseudoElement?.includes("view-transition"),
                   ),
-                blur: getComputedStyle(document.querySelector(".ds-properties")!).backdropFilter,
+                blur: getComputedStyle(document.querySelector(".ds-inspector-host")!)
+                  .backdropFilter,
               };
             });
             expect(layers.opacity).toBeGreaterThan(0);
@@ -166,7 +179,11 @@ for (const locale of ["en", "ar"] as const) {
             expect(layers.panels).toEqual([true, true]);
             expect(layers.header).toBe(true);
             expect(layers.native).toBe(false);
-            expect(layers.blur).toContain("blur");
+            expect(layers.blur).toBe(
+              (
+                { low: "none", balanced: "blur(6px)", high: "blur(18px)" } as Record<string, string>
+              )[(await page.locator(".ds-page").getAttribute("data-performance"))!],
+            );
             await capture(
               page,
               `${locale}-${theme}-${collapsed ? "collapsed" : "panels"}-${view}-${time}ms`,
@@ -182,7 +199,11 @@ for (const locale of ["en", "ar"] as const) {
     }
     await page.evaluate(async () => {
       for (const index of [0, 2, 1, 2, 0, 1, 2]) {
-        document.querySelectorAll<HTMLButtonElement>(".ds-view-control button")[index]!.click();
+        document.querySelector<HTMLButtonElement>("#ds-view-menu")!.click();
+        const items = document.querySelectorAll<HTMLButtonElement>(
+          "#ds-view-menu-menu [role=menuitemradio]",
+        );
+        items[index]!.click();
         await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
         if (document.querySelectorAll(".ds-garments-exit").length > 1)
           throw new Error("Stale outgoing scene");

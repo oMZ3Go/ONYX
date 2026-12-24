@@ -1,0 +1,74 @@
+.ds-font-picker .ds-font-browser {
+  container: font-panel / inline-size;
+  border: none;
+}
+.ds-font-picker .ds-font-browser-content {
+  grid-template-columns: minmax(0, 1fr);
+  padding: 8px 0 0;
+  gap: 8px;
+}
+.ds-font-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+.ds-font-filters .ds-text-segments {
+  grid-column: 1/-1;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+@container font-panel (min-width:255px) {
+  .ds-font-filters {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  }
+}
+.ds-font-browser .ds-font-results {
+  grid-template-columns: minmax(0, 1fr);
+  max-height: clamp(176px, 35dvh, 310px);
+  gap: 2px;
+  padding: 2px;
+  border-top: 1px solid var(--ds-card-edge);
+}
+.ds-font-browser .ds-font-results button {
+  position: relative;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 7px 8px;
+  border: 1px solid transparent;
+  background: transparent;
+}
+.ds-font-browser .ds-font-results button:enabled:hover {
+  background: var(--ds-hover);
+}
+.ds-font-browser .ds-font-results button[aria-pressed="true"] {
+  border-color: var(--ds-selection-line);
+  background: var(--ds-selection-fill);
+}
+.ds-font-browser .ds-font-results strong {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  line-height: 1.45;
+  font-size: var(--ds-label);
+  gap: 4px;
+}
+.ds-font-browser .ds-font-results strong svg {
+  color: var(--ds-accent);
+  width: 16px;
+  height: 16px;
+}
+.ds-font-browser .ds-font-results small {
+  line-height: 1.4;
+  font-size: var(--ds-caption);
+}
+.ds-font-results .ds-font-example {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  height: 40px;
+  line-height: 40px;
+}
+@media (pointer: coarse) {
+  .ds-font-browser .ds-font-filters :is(button, input, select) {
+    min-height: 44px;
+  }
+}

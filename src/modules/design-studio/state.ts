@@ -2,9 +2,9 @@ import type { ProjectDocument, WorkspaceState } from "./types";
 
 export function initialWorkspace(categoryId: string): WorkspaceState {
   return {
-    view: "back",
+    view: "front",
     categoryId,
-    section: "artwork",
+    section: null,
     inspectedArtworkId: null,
     inspectorTab: "garment",
     panel: null,

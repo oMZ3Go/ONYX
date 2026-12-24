@@ -3,6 +3,7 @@ import { Shape } from "react-konva";
 import type { EditorProject, TextObject, Transform } from "./document";
 import { loadTextFont, textFontReady, verifiedTextFont } from "./text-fonts";
 import { textSettings } from "./text-model";
+import { textPaintScale } from "./text-stretch";
 import { availableTextLayout, drawText } from "./text-layout";
 
 /** Plan original and projected text together. Wrapped strips share the source's layout. */
@@ -97,17 +98,16 @@ export function TextPaint({
             : settings.shadow,
       }
     : settings;
-  // Historical documents may contain explicit frames shorter than newly measured glyphs.
-  const scale = Math.min(transform.width / layout.width, transform.height / layout.height);
+  const scale = textPaintScale(layout, settings, transform);
   return (
     <Shape
       x={transform.centerX}
       y={transform.centerY}
       offsetX={layout.width / 2}
-      offsetY={transform.height / scale / 2}
+      offsetY={transform.height / scale.y / 2}
       rotation={transform.rotationDeg}
-      scaleX={scale * (transform.flipX ? -1 : 1)}
-      scaleY={scale * (transform.flipY ? -1 : 1)}
+      scaleX={scale.x * (transform.flipX ? -1 : 1)}
+      scaleY={scale.y * (transform.flipY ? -1 : 1)}
       opacity={object.opacity}
       listening={false}
       perfectDrawEnabled={false}

@@ -1,7 +1,14 @@
-import { selectMobileTab } from "./studio-controls";
+import { openTool } from "./studio-panels";
 import sharp from "sharp";
 import { expect, test, type Page } from "./browser-test";
-import { setStudioTheme, observeBrush, type MotionProbe } from "./studio-controls";
+import {
+  setStudioView,
+  openStudioSettings,
+  selectMobileTab,
+  setStudioTheme,
+  observeBrush,
+  type MotionProbe,
+} from "./studio-controls";
 
 type CanvasProbe = {
   canvases: HTMLCanvasElement[];
@@ -22,6 +29,7 @@ test("successive native overlays keep their own focus and leave the garment canv
   page,
 }) => {
   await page.goto("/en/design-studio");
+  await openTool(page, "artwork");
   await page.locator(".ds-library-add").first().click();
   await expect(page.locator(".ds-object-hit")).toHaveCount(1);
   const before = await documentState(page);
@@ -114,14 +122,22 @@ test("successive native overlays keep their own focus and leave the garment canv
 test("the brush progressively reveals and retracts the live artwork window across its full height", async ({
   page,
 }, info) => {
+  // Inspect the full motion track independently of Auto adapting under test load.
+  await page.addInitScript(() => localStorage.setItem("onyx-studio-performance-v1", "high"));
   await page.goto("/en/design-studio");
   await observeBrush(page);
+  await openTool(page, "artwork");
   const opener = page.locator(".ds-library-preview").first();
   await opener.press("Enter");
   const dialog = page.locator("dialog.ds-image-preview:modal");
   await expect(dialog).toHaveAttribute("data-brushing", "true");
   expect(await dialog.evaluate((el) => getComputedStyle(el, "::backdrop").backdropFilter)).toBe(
-    "none",
+    await page.evaluate(() =>
+      matchMedia("(pointer: fine) and (prefers-reduced-transparency: no-preference)").matches &&
+      CSS.supports("backdrop-filter: blur(3px)")
+        ? "blur(3px)"
+        : "none",
+    ),
   );
   await dialog.locator("img").evaluate((image: HTMLImageElement) => image.decode());
   const bounds = (await dialog.boundingBox())!;
@@ -137,8 +153,8 @@ test("the brush progressively reveals and retracts the live artwork window acros
     return page.screenshot({ clip: bounds });
   };
   const blank = await sample(0);
-  const middle = await sample(117);
-  const revealed = await sample(289);
+  const middle = await sample(173);
+  const revealed = await sample(399);
   await info.attach("opening-brush", { body: middle, contentType: "image/png" });
   const [a, b, c] = await Promise.all(
     [blank, middle, revealed].map((buffer) =>
@@ -207,9 +223,9 @@ test("the brush progressively reveals and retracts the live artwork window acros
   await expect(dialog).toHaveAttribute("data-brushing", "true");
   await expect(dialog).toHaveJSProperty("inert", true);
   expect(await dialog.evaluate((el: MotionProbe) => el.brush!.playbackRate)).toBeCloseTo(
-    -290 / 200,
+    -400 / 300,
   );
-  const closing = await sample(117);
+  const closing = await sample(173);
   await info.attach("closing-brush", { body: closing, contentType: "image/png" });
   await dialog.evaluate((el: MotionProbe) => el.brush!.play());
   await expect(dialog).toHaveCount(0);
@@ -222,6 +238,7 @@ test("native fullscreen keeps the preview, its footer and the return to its open
   await page.setViewportSize({ width: 1024, height: 640 });
   await page.goto("/en/design-studio");
   await page.evaluate(() => document.documentElement.requestFullscreen());
+  await openTool(page, "artwork");
   const opener = page.locator(".ds-library-preview").first();
   await opener.press("Enter");
   const dialog = page.locator(".ds-overlay:modal");
@@ -242,21 +259,24 @@ test("Arrange settings operate the same canvas preferences and keep the layout r
   page,
 }) => {
   await page.goto("/en/design-studio");
-  const arrange = page.locator("#ds-arrange-workspace");
-  await arrange.click();
+  await setStudioView(page, "both");
+  await page.locator(".ds-fit").click();
+  await openStudioSettings(page);
   const dialog = page.locator(".ds-arrange-dialog");
-  await dialog.getByLabel("Hoodie view").selectOption("both");
+  await expect(dialog.locator("[data-setting=snap]")).toBeDisabled();
   await dialog.getByRole("button", { name: "Show grid" }).click();
+  await expect(dialog.locator("[data-setting=outline]")).toHaveAttribute("aria-pressed", "true");
   await dialog.getByRole("button", { name: "Show Hoodie Outline" }).click();
-  await dialog.getByRole("button", { name: "Fit to screen" }).click();
+  await expect(dialog.locator("[data-setting=snap]")).toBeEnabled();
   await dialog.getByRole("button", { name: "Restore default layout" }).click();
   await dialog.getByRole("button", { name: "Done" }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(page.locator(".ds-view-control button").nth(2)).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
-  await expect(page.locator(".ds-outline-toggle")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".ds-garments")).toHaveAttribute("data-view", "both");
+  await expect(page.locator(".ds-position-grid")).toHaveAttribute("data-visible", "true");
+  await expect(page.locator(".ds-page")).toHaveAttribute("data-layout", "stacked");
+  await openStudioSettings(page);
+  await expect(page.locator("[data-setting=outline]")).toHaveAttribute("aria-pressed", "false");
+  await page.keyboard.press("Escape");
   await expect(page.locator(".ds-page")).toHaveAttribute("data-undo-count", "0");
 });
 
@@ -313,6 +333,8 @@ test.describe("touch previews", () => {
     page,
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
+    // Inspect the full motion track independently of Auto adapting under test load.
+    await page.addInitScript(() => localStorage.setItem("onyx-studio-performance-v1", "high"));
     await page.goto("/ar/design-studio");
     await selectMobileTab(page, "artwork");
     const sheet = page.locator(".ds-mobile-sheet[open]");
@@ -324,10 +346,10 @@ test.describe("touch previews", () => {
     await expect(dialog.locator(".ds-overlay-close")).toBeFocused();
     await expect(dialog).toHaveCSS("mask-image", /svg/);
     expect(await dialog.evaluate((el: MotionProbe) => el.brush!.effect!.getTiming().duration)).toBe(
-      290,
+      400,
     );
     // Stop the real reverse animation at its first committed frame. A round
-    // trip to the runner can outlast the remaining fraction of the 200ms exit.
+    // trip to the runner can outlast the remaining fraction of the 300ms exit.
     await dialog.evaluate((surface: MotionProbe) => {
       const observer = new MutationObserver(() => {
         if (surface.inert && surface.brush) {
@@ -340,7 +362,7 @@ test.describe("touch previews", () => {
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveJSProperty("inert", true);
     expect(await dialog.evaluate((el: MotionProbe) => el.brush!.playbackRate)).toBeCloseTo(
-      -290 / 200,
+      -400 / 300,
     );
     await dialog.evaluate((el: MotionProbe) => el.brush!.play());
     await expect(dialog).toHaveCount(0);

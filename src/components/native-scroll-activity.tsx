@@ -4,6 +4,59 @@ import { useEffect } from "react";
 
 const idleDelay = 160;
 
+// Only mounted during an active native scroll burst. The indicator lives above
+// clipping and modal surfaces without entering their tab or pointer order.
+function overlayFor(owner: HTMLElement) {
+  if (!owner.closest(".ds-page") || owner.scrollHeight <= owner.clientHeight) return;
+  const style = getComputedStyle(owner);
+  if (style.getPropertyValue("--onyx-overlay-track").trim() !== "1") return;
+  const rail = document.createElement("div");
+  rail.className = "onyx-scroll-indicator";
+  rail.setAttribute("aria-hidden", "true");
+  rail.style.setProperty("--onyx-indicator-ink", style.getPropertyValue("--onyx-scroll-ink"));
+  const rtl = style.direction === "rtl";
+  rail.popover = "manual";
+  document.body.append(rail);
+  rail.showPopover?.();
+  let frame = 0;
+  const draw = () => {
+    frame = 0;
+    const rect = owner.getBoundingClientRect();
+    const track = owner.clientHeight - 8;
+    const range = owner.scrollHeight - owner.clientHeight;
+    if (!owner.isConnected || track <= 0 || range <= 0) {
+      rail.remove();
+      return;
+    }
+    const length = Math.min(track, Math.max(22, (track * owner.clientHeight) / owner.scrollHeight));
+    const y =
+      rect.top +
+      owner.clientTop +
+      4 +
+      (track - length) * Math.min(1, Math.max(0, owner.scrollTop / range));
+    rail.style.height = length + "px";
+    rail.style.transform = `translate(${rtl ? rect.left + 2 : rect.right - 5}px,${y}px)`;
+  };
+  draw();
+  return {
+    move() {
+      if (!frame) frame = requestAnimationFrame(draw);
+    },
+    end(fade: boolean) {
+      cancelAnimationFrame(frame);
+      if (!fade || !rail.isConnected) {
+        rail.remove();
+        return;
+      }
+      const animation = rail.animate([{ opacity: 0.85 }, { opacity: 0 }], {
+        duration: 150,
+        easing: "ease-out",
+      });
+      animation.onfinish = animation.oncancel = () => rail.remove();
+    },
+  };
+}
+
 export function NativeScrollActivity() {
   useEffect(() => {
     const root = document.documentElement;
@@ -22,7 +75,10 @@ export function NativeScrollActivity() {
       } else root.dataset.scrollGutter = "overlay";
     }
 
-    const active = new Map<HTMLElement, { last: number; timer: number }>();
+    const active = new Map<
+      HTMLElement,
+      { last: number; timer: number; overlay: ReturnType<typeof overlayFor> }
+    >();
     const fades = new Map<HTMLElement, Animation>();
     const motion = matchMedia("(prefers-reduced-motion: no-preference) and (forced-colors: none)");
     const canFade = () => motion.matches && root.dataset.motionPaused !== "true";
@@ -39,11 +95,12 @@ export function NativeScrollActivity() {
       const current = active.get(owner);
       if (current) {
         current.last = now;
+        current.overlay?.move();
         return;
       }
       fades.get(owner)?.cancel();
       owner.dataset.scrollActivity = "scrolling";
-      const burst = { last: now, timer: 0 };
+      const burst = { last: now, timer: 0, overlay: overlayFor(owner) };
       const settle = () => {
         const remaining = idleDelay - (performance.now() - burst.last);
         if (owner.isConnected && remaining > 1) {
@@ -52,7 +109,8 @@ export function NativeScrollActivity() {
         }
         active.delete(owner);
         owner.dataset.scrollActivity = "idle";
-        if (owner.isConnected && canFade()) {
+        burst.overlay?.end(canFade());
+        if (!burst.overlay && owner.isConnected && canFade()) {
           const fade = owner.animate(
             [
               { "--onyx-scroll-thumb": "var(--onyx-scroll-ink)" },
@@ -80,6 +138,7 @@ export function NativeScrollActivity() {
       document.removeEventListener("onyx-motion-change", motionChanged);
       motion.removeEventListener("change", motionChanged);
       for (const [owner, burst] of active) {
+        burst.overlay?.end(false);
         window.clearTimeout(burst.timer);
         delete owner.dataset.scrollActivity;
       }

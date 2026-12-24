@@ -92,7 +92,7 @@ export class UploadRepository {
     for (const [id, entry] of this.entries) this.release(id, entry.asset);
     this.publish();
   }
-  async importFile(file: File, signal: AbortSignal) {
+  async importFile(file: File, signal: AbortSignal, onDecoding?: () => void) {
     if (this.pending) throw new ImageImportError("budget");
     const pending = new AbortController();
     const abort = () => pending.abort();
@@ -133,6 +133,7 @@ export class UploadRepository {
         throw new ImageImportError("budget");
       const original = file.slice(0, file.size, info.mime);
       url = URL.createObjectURL(original);
+      onDecoding?.();
       const image = await decodeOriginal(url, pending.signal);
       check();
       const width = image.naturalWidth,

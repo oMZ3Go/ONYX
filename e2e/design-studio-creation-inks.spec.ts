@@ -1,3 +1,4 @@
+import { editSelection, openTool } from "./studio-panels";
 import { expect, test } from "./browser-test";
 import ar from "../messages/ar.json";
 import en from "../messages/en.json";
@@ -21,6 +22,7 @@ for (const kind of ["text", "shape"] as const) {
     await expect(
       library.getByRole("group", { name: "Recent colors", exact: true }).getByTitle("#3976aa"),
     ).toBeVisible();
+    await editSelection(page);
     if (text)
       await expect(
         page
@@ -57,7 +59,7 @@ for (const locale of ["en", "ar"] as const) {
     await page.goto(`/${locale}/design-studio`);
     const root = page.locator(".ds-page");
     expect(requested).toEqual([]);
-    await page.locator("#ds-tool-text").click();
+    await openTool(page, "text");
     const library = page.locator(".ds-text-library:visible");
     const recent = page.getByRole("group", { name: copy.textTools.recentColors, exact: true });
     const hex = library.getByRole("textbox", { name: copy.textTools.customColor + " · HEX" });
@@ -67,8 +69,8 @@ for (const locale of ["en", "ar"] as const) {
     const lettering = quick.getByRole("button", { name: copy.creativeTools.lettered, exact: true });
     await lettering.scrollIntoViewIfNeeded();
     await expect.poll(() => requested).toEqual([previewFile]);
-    await page.locator("#ds-tool-artwork").click();
-    await page.locator("#ds-tool-text").click();
+    await openTool(page, "artwork");
+    await openTool(page, "text");
     const field = library.locator("textarea");
     const plainFamily = await field.evaluate((el) => getComputedStyle(el).fontFamily);
     await lettering.click();
@@ -153,7 +155,7 @@ for (const locale of ["en", "ar"] as const) {
     ]);
     await expect(root).toHaveAttribute("data-undo-count", "0");
     await page.reload();
-    await page.locator("#ds-tool-shapes").click();
+    await openTool(page, "shapes");
     const vectors = page.locator(".ds-vector-library:visible");
     await vectors.getByRole("button", { name: copy.vectors.shapes, exact: true }).click();
     await vectors.locator('[data-vector-id="rounded-rectangle"]').click();
@@ -167,6 +169,7 @@ for (const locale of ["en", "ar"] as const) {
     await expect(path).toHaveAttribute("stroke", ink);
     await expect(root).toHaveAttribute("data-undo-count", "0");
     await dialog.locator(".ds-preview-add").click();
+    await editSelection(page);
     const inspector = page.locator(".ds-vector-inspector");
     await expect(
       inspector.getByRole("checkbox", { name: copy.vectors.fill, exact: true }),
@@ -205,6 +208,7 @@ for (const locale of ["en", "ar"] as const) {
     await dialog.press("Escape");
     await expect(root).toHaveAttribute("data-undo-count", "1");
     await card.locator(".ds-library-add").click();
+    await editSelection(page);
     await expect(inspector.getByLabel(sticker.colorLabels[1]![locale] + " · HEX")).toHaveValue(ink);
     await expect(inspector.getByLabel(sticker.colorLabels[0]![locale] + " · HEX")).toHaveValue(
       sticker.palette[0]!,

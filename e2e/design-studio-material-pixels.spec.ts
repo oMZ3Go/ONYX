@@ -1,3 +1,5 @@
+import { editSelection, openTool } from "./studio-panels";
+import { setStudioView, toggleStudioSetting } from "./studio-controls";
 import { mkdir } from "node:fs/promises";
 import { expect, test, type Page } from "./browser-test";
 import english from "../messages/en.json";
@@ -19,6 +21,7 @@ async function addRectangle(page: Page, color: string) {
   await lib.getByRole("button", { name: copy.vectors.shapes, exact: true }).click();
   await lib.locator('[data-vector-id="rectangle"]').click();
   await lib.locator(".ds-vector-add").click();
+  await editSelection(page);
   const inspector = page.locator(".ds-properties:visible");
   const lock = inspector.getByRole("button", { name: copy.elementPanel.proportional, exact: true });
   if ((await lock.getAttribute("aria-pressed")) === "true") await lock.click();
@@ -40,8 +43,8 @@ test("registered pocket and torso cuts paint and hit the same overlapping layers
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/en/design-studio");
-  await page.locator(".ds-view-control button").nth(0).click();
-  await page.locator("#ds-tool-shapes").click();
+  await setStudioView(page, "front");
+  await openTool(page, "shapes");
   const low = await addRectangle(page, "#186dd2");
   const upper = await addRectangle(page, "#f35c41");
   const surface = page.locator(front);
@@ -78,7 +81,7 @@ test("registered pocket and torso cuts paint and hit the same overlapping layers
   const topPixel = [243, 92, 65, 255],
     bottomPixel = [24, 109, 210, 255];
   for (const clipped of [true, false]) {
-    if (!clipped) await page.getByRole("button", { name: copy.editor.clip, exact: true }).click();
+    if (!clipped) await toggleStudioSetting(page, "clip");
     for (const part of ["pocket", "torso-full", ""]) {
       await select.selectOption(part);
       const observed = (onTop: boolean) => ({
@@ -113,19 +116,19 @@ test("one waistband layer continues on the opposing waistband for all garment co
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/en/design-studio");
-  await page.locator(".ds-view-control button").nth(0).click();
-  await page.locator("#ds-tool-shapes").click();
+  await setStudioView(page, "front");
+  await openTool(page, "shapes");
   const id = await addRectangle(page, "#f35c41");
   await setNumber(page, copy.editor.width, 180);
   await setNumber(page, copy.editor.height, 180);
   await setNumber(page, copy.editor.centerY, 878);
   await page.getByRole("combobox", { name: "Print area", exact: true }).selectOption("waistband");
   await page.getByRole("checkbox", { name: garmentPartCopy.en.continuePart, exact: true }).check();
-  await page.locator(".ds-view-control button").nth(2).click();
+  await setStudioView(page, "both");
   const opposite = page.locator('.ds-garments [data-editor-side="back"]');
   await expect(opposite.locator("[data-seam-source]")).toHaveAttribute("data-seam-source", id);
   await expect(opposite.locator("[data-object-id]")).toHaveCount(0);
-  await page.locator(".ds-property-tabs:visible button").nth(1).click();
+  await openTool(page, "garment");
   for (const color of ["black", "white", "blue"]) {
     await page.locator('[data-hoodie-color="' + color + '"]:visible').click();
     const sample = () =>

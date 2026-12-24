@@ -1,0 +1,24 @@
+# Studio visual restoration · December 20, 2026
+
+Started locally on `feat/studio-refinement-review-size` at `c219f34` with 123 pending restructuring files plus the machine-specific next.config.ts. The three user briefs are identical. Ignored .cache/restoration holds a checked reversible patch against HEAD, an exact copy of pending implementation files including untracked files, the separate config hash and an isolated production baseline. The prior reports are historical. Do not publish.
+
+The original approved canvas-dark.webp is the blue Main painting. The existing 33% opacity, flat panel overrides and grayscale Dark treatment need replacement. Restore the semantic palette and a separate neutral Dark painting. Preserve the current architecture and model. Next measure the baseline, integrate the requested UI and interaction work, then verify production and produce the comparison.
+
+## Integration · December 21
+
+The original palette and background are active. A reference-derived 1536 × 1024 charcoal painting is delivered as a 97 KB WebP. The appearance switch loads only the requested image and retains the previous image during the fade. Fresh sessions open on Front with the outline enabled. The primary view menu saves an explicit preference separately from project state. The earlier registration journeys start from an explicit Back cookie. Header, steps, timing, progressive notifications and a native-scroll indicator are integrated. Current unit run passed 308 tests. The isolated production control ran .cache/restoration/stress.cjs before with two profiles, recording before-stress.json.
+
+Next verify the miniature outline sizes, sticky actions, explicit edit targets, mobile drag behavior, dialog layout and notification interactions. Finish the browser test migrations, build and run the complete suite, repeat the measurements, produce the local gallery and leave production running. Tests and evidence from the prior restructuring are historical.
+
+## Production review · December 21
+
+- Independent stacking, the single width handle, the arrangement preview, explicit editing, layer previews, file drops and responsive category layouts are integrated. The editor action bar is a sibling of its scrollport, aligned to the physical panel edges. The composition stays registered while panels move. A width drag updates the guide locally and applies the expensive fit once on release.
+- The first integrated check completed formatting, ESLint, TypeScript, 309 unit tests and a build. Inspected 12 responsive configurations on Chromium with Arabic and English, three backgrounds and four performance modes. Local screenshots, recordings and measurements stay in the ignored restoration directory. No physical devices used.
+- The diagnostic browser runs identified outdated implicit-edit journeys, a moving toolbar hit target, a fullscreen control being reused for Redo at hydration, and a transparency media query unsupported in Firefox and WebKit. Corrected the action targets and the feature fallback. Explicit selection now persists through inspection and a dense tablet grid can expose its last sticker without scrolling. The focused set passed 22 Chromium tests on the candidate build.
+- The first Edge sample showed fewer layout calls on resize, but more explicit thumbnail decodes and higher switching latency. Reuse visited background images and render layer thumbnails from Next's responsive image properties. Verify the effect against the production baseline with separate menu and theme timings. The complete results and the final visual evidence will be recorded separately.
+
+## Final verification · December 21
+
+The first production Chromium run recorded 544 passes and nine failures out of 553. After the changes described above and a reversal regression, the new full run passed all 554 in 10.8 minutes, with no ERR_NO_BUFFER_SPACE. This was one complete run. The final npm check passed with 309 unit tests. The asset and upload subset passed 40, and focused Firefox and WebKit each passed 22 against the candidate build. The English and Arabic preview routes returned 200 and opened with the expected locale and direction. The review used browser emulation, without physical device verification.
+
+Paired Edge runs at 1366 × 768 and 4× CPU throttling with DPR 2 measured a 12-step panel width gesture on an 18-object design. Median time fell from 1193 to 509 ms. Median layout count went from 27 to 8. Explicit image decode calls across the entire scenario went from 45 to 30. Theme selection p95 measured 234 then 231 ms, and zoom p95 went from 79 to 98 ms. Each has only six or four samples respectively. The normal-speed measurements, separate blur and layer-drag probes, sample counts, mobile matrix, comparison gallery and Arabic report are in the ignored local restoration directory. The Vite development advisory and the transitive production semver advisory remain open. No dependency or publication changes.

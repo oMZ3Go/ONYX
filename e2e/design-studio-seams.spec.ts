@@ -1,7 +1,8 @@
+import { editSelection, openTool, showLayers } from "./studio-panels";
 import { vectorMaskURL } from "../src/modules/design-studio/editor/vector-hoodie";
 import { mkdir } from "node:fs/promises";
 import { expect, test, type Locator } from "./browser-test";
-import { setStudioTheme } from "./studio-controls";
+import { toggleStudioSetting, setStudioView, setStudioTheme } from "./studio-controls";
 import en from "../messages/en.json";
 import ar from "../messages/ar.json";
 
@@ -32,13 +33,14 @@ for (const locale of ["en", "ar"] as const) {
       await page.emulateMedia({ reducedMotion: "reduce" });
       await page.goto("/" + locale + "/design-studio");
       await setStudioTheme(page, locale === "en" ? "dark" : "light");
-      const views = page.locator(".ds-view-control button");
-      await views.nth(side === "front" ? 0 : 1).click();
+      await setStudioView(page, side);
+      await openTool(page, "artwork");
       await page.locator(".ds-artwork").first().click();
       await page
         .locator(".ds-properties")
         .getByRole("button", { name: copy.properties.add, exact: true })
         .click();
+      await editSelection(page);
       const controls = page.locator(".ds-properties .ds-transform-controls");
       async function number(label: string, value: string) {
         const input = controls.getByRole("spinbutton", { name: label, exact: true });
@@ -50,7 +52,7 @@ for (const locale of ["en", "ar"] as const) {
       await number(copy.editor.width, "192");
       await number(copy.editor.centerX, side === "back" ? "588" : "1189");
       await number(copy.editor.centerY, "660");
-      await views.nth(2).click();
+      await setStudioView(page, "both");
       const surface = (which: string) =>
         page.locator('.ds-garments [data-editor-side="' + which + '"]');
       const source = surface(side),
@@ -68,10 +70,12 @@ for (const locale of ["en", "ar"] as const) {
         side === "back" ? "left" : "right",
       );
       await expect(target.locator(".ds-object-hit")).toHaveCount(0);
+      await showLayers(page);
       await expect(page.locator(".ds-layers:visible .ds-editor-layer")).toHaveCount(1);
       await expect(page.locator(".ds-layers:visible .ds-seam-badge")).toHaveAccessibleName(
         copy.seams.enabled,
       );
+      await page.locator(".ds-layer-edit").click();
       await expect.poll(async () => (await ink(source)).alpha).toBeLessThan(ordinary * 0.9);
       await expect.poll(async () => (await ink(target)).alpha).toBeGreaterThan(1000);
       const transferred = await ink(target);
@@ -105,21 +109,23 @@ for (const locale of ["en", "ar"] as const) {
       await expect.poll(async () => (await ink(source)).alpha).toBe(ordinary);
       await redo.click();
       await expect(continuation).toHaveCount(1);
-      const clip = page.getByRole("button", { name: copy.editor.clip, exact: true });
-      await clip.click();
+      await toggleStudioSetting(page, "clip");
       for (const s of [source, target])
         await expect(s.locator(".ds-artwork-render")).toHaveAttribute("data-mask-active", "false");
       await expect(continuation).toHaveCount(1);
       await expect.poll(async () => (await ink(target)).alpha).toBeGreaterThan(1000);
       await save("both-unclipped");
-      await clip.click();
+      await toggleStudioSetting(page, "clip");
       await number(copy.editor.rotationDeg, "25");
-      await controls.getByRole("button", { name: copy.elementPanel.flipX, exact: true }).click();
+      await page
+        .locator(".ds-element-actions")
+        .getByRole("button", { name: copy.elementPanel.flipX, exact: true })
+        .click();
       await number(copy.elementPanel.opacity, "40");
       await expect
         .poll(async () => (await ink(target)).alpha)
         .toBeLessThan(transferred.alpha * 0.7);
-      await views.nth(dest === "front" ? 0 : 1).click();
+      await setStudioView(page, dest);
       await expect(page.locator(".ds-layers:visible .ds-editor-layer")).toHaveCount(0);
       await expect(
         page.locator(".ds-layers:visible .ds-linked-layers button"),
@@ -151,8 +157,11 @@ for (const locale of ["en", "ar"] as const) {
       await expect(source).toBeVisible();
       await expect(source).toHaveAttribute("data-selected", id);
       await expect(wrap).toBeChecked();
-      await views.nth(2).click();
-      await controls.getByRole("button", { name: copy.editor.delete, exact: true }).click();
+      await setStudioView(page, "both");
+      await page
+        .locator(".ds-element-actions")
+        .getByRole("button", { name: copy.editor.delete, exact: true })
+        .click();
       await expect(continuation).toHaveCount(0);
       await expect.poll(async () => (await ink(target)).alpha).toBe(0);
       await undo.click();

@@ -161,6 +161,13 @@ function manifest(
         (layer.imageEdit || (layer.kind === "artwork" && layer.crop)),
     ),
   );
+  const scaledText = Object.values(p.sides).some((side) =>
+    Object.values(side.objectsById).some(
+      (layer) =>
+        layer.kind === "text" &&
+        (layer.typography?.scaleX !== undefined || layer.typography?.scaleY !== undefined),
+    ),
+  );
   return {
     format: "onyx-editable-project",
     version: 1,
@@ -198,6 +205,7 @@ function manifest(
       "embedded OFL fonts",
       ...(p.garment.material ? [p.garment.material] : []),
       ...(editedImages ? ["imageEdit v1"] : []),
+      ...(scaledText ? ["textScale v1"] : []),
     ],
     ...metadata(content),
     files: [...files.keys()]

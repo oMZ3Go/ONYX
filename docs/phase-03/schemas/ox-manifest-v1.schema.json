@@ -126,7 +126,7 @@
       }
     },
     "requirements": {
-      "description": "Ordered feature list. The reader also checks imageEdit v1 against every image layer in design.json.",
+      "description": "Ordered feature list. The reader checks imageEdit v1 and textScale v1 against the layers in design.json.",
       "enum": [
         ["ONYX document v2", "studio-preview-1", "ZIP32 STORE", "embedded OFL fonts"],
         ["ONYX document v2", "studio-preview-1", "ZIP32 STORE", "embedded OFL fonts", "cotton-v1"],
@@ -144,6 +144,38 @@
           "ZIP32 STORE",
           "embedded OFL fonts",
           "imageEdit v1"
+        ],
+        [
+          "ONYX document v2",
+          "studio-preview-1",
+          "ZIP32 STORE",
+          "embedded OFL fonts",
+          "textScale v1"
+        ],
+        [
+          "ONYX document v2",
+          "studio-preview-1",
+          "ZIP32 STORE",
+          "embedded OFL fonts",
+          "cotton-v1",
+          "textScale v1"
+        ],
+        [
+          "ONYX document v2",
+          "studio-preview-1",
+          "ZIP32 STORE",
+          "embedded OFL fonts",
+          "imageEdit v1",
+          "textScale v1"
+        ],
+        [
+          "ONYX document v2",
+          "studio-preview-1",
+          "ZIP32 STORE",
+          "embedded OFL fonts",
+          "cotton-v1",
+          "imageEdit v1",
+          "textScale v1"
         ]
       ]
     },

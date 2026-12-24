@@ -102,12 +102,14 @@ ol {
   transition:
     background var(--onyx-duration),
     box-shadow var(--onyx-duration),
-    transform var(--onyx-duration);
+    border-color var(--motion-fast);
 }
 .button svg {
   width: 18px;
   height: 18px;
-  transition: transform var(--onyx-duration);
+  transition:
+    transform var(--onyx-duration),
+    scale var(--motion-press);
 }
 .button-primary {
   background: var(--onyx-blue);
@@ -121,8 +123,14 @@ ol {
   background: var(--onyx-accent-ink);
   color: var(--onyx-white);
 }
-.button:active {
-  transform: scale(0.97);
+.button:active:not(:disabled, [aria-disabled="true"], [aria-busy="true"]) {
+  box-shadow: inset 0 0 0 2px currentColor;
+  transition-duration: var(--motion-press);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .button:active:not(:disabled, [aria-disabled="true"], [aria-busy="true"]) > svg {
+    scale: 0.92;
+  }
 }
 [dir="rtl"] .directional {
   rotate: 180deg;
@@ -1331,4 +1339,36 @@ h2 em {
   height: 100%;
   width: auto;
   max-width: none;
+}
+
+/* Controls behave as a single target. Keep document, order and contact copy selectable. */
+:where(
+  button,
+  summary,
+  nav,
+  [role="toolbar"],
+  [role="menu"],
+  .ds-header,
+  .ds-workflow,
+  .ds-panel-host,
+  .ds-mobile-sheet,
+  .ds-overlay,
+  .ds-mobile-menu,
+  .ds-canvas,
+  .ds-review-progress
+) {
+  -webkit-user-select: none;
+  user-select: none;
+}
+:is(
+  input,
+  textarea,
+  [contenteditable]:not([contenteditable="false"]),
+  [data-copyable],
+  address,
+  a[href^="tel:"],
+  a[href^="mailto:"]
+) {
+  -webkit-user-select: text;
+  user-select: text;
 }

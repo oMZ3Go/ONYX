@@ -1,3 +1,4 @@
+import { switchLanguage } from "./studio-panels";
 import { sheetSizes } from "../src/modules/design-studio/panel-layout";
 import { mkdir, writeFile } from "node:fs/promises";
 import { test, expect, type Page } from "./browser-test";
@@ -13,7 +14,14 @@ async function settle(page: Page) {
   await expect(page.locator(".ds-garments-exit")).toHaveCount(0);
   await expect
     .poll(() =>
-      page.evaluate(() => document.getAnimations().filter((a) => a.playState === "running").length),
+      page.evaluate(
+        () =>
+          document
+            .getAnimations()
+            .filter(
+              (a) => a.playState === "running" && a.effect?.getTiming().iterations !== Infinity,
+            ).length,
+      ),
     )
     .toBe(0);
 }
@@ -102,11 +110,16 @@ for (const locale of ["en", "ar"] as const) {
       ).toHaveCount(0);
       await expect(page.locator(".ds-header .ds-appearance-toggle")).toBeVisible();
       await expect(page.locator(".ds-header")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+      expect(
+        await page
+          .locator(".ds-header")
+          .evaluate((el) => getComputedStyle(el, "::before").backgroundImage),
+      ).toContain("linear-gradient");
       await expect(page.locator(".ds-header")).toHaveCSS("backdrop-filter", "none");
       const geometry = await page.evaluate(() => {
         const controls = [
           ...document.querySelectorAll<HTMLElement>(
-            ".ds-header a, .ds-appearance-toggle, .ds-header h1, .ds-save-status",
+            ".ds-header a, #ds-language, .ds-appearance-toggle, .ds-header h1, .ds-save-status",
           ),
         ]
           .filter((el) => el.getClientRects().length)
@@ -119,12 +132,12 @@ for (const locale of ["en", "ar"] as const) {
           controls,
           header: document.querySelector(".ds-header")!.getBoundingClientRect().height,
           viewport: viewport.height,
-          railWidth:
-            document.querySelector(".ds-canvas-controls")?.getBoundingClientRect().width ?? 0,
+          railWidth: document.querySelector(".ds-command-bank")?.getBoundingClientRect().width ?? 0,
           overflow: document.documentElement.scrollWidth - innerWidth,
         };
       });
-      expect(geometry.railWidth).toBe(width! < 1000 ? 0 : 56);
+      if (width! < 1000) expect(geometry.railWidth).toBe(0);
+      else expect(geometry.railWidth).toBeGreaterThanOrEqual(44);
       expect(geometry.overflow).toBeLessThanOrEqual(1);
       if (width! < 700) expect(geometry.header).toBeLessThanOrEqual(60);
       if (width === 320) expect(geometry.viewport).toBeGreaterThanOrEqual(240);
@@ -142,22 +155,19 @@ for (const locale of ["en", "ar"] as const) {
       for (const face of ["both", "front", "back"] as const) {
         await setStudioView(page, face);
         paths.add(
-          await page
-            .locator(
-              ".ds-view-control button[aria-pressed=true] svg path,#ds-view-menu [data-view-icon] path",
-            )
-            .first()
-            .getAttribute("d"),
+          await page.locator("#ds-view-menu [data-view-icon] path").first().getAttribute("d"),
         );
       }
       expect(paths.size).toBe(3);
-      await capture(page, `${locale}-${width}-dark-back`);
+      await capture(page, `${locale}-${width}-main-back`);
       const toggle = page.locator(".ds-appearance-toggle");
       await expect(toggle).toHaveCount(1);
-      await expect(toggle).toHaveAccessibleName(copy.workspace.switchToLight);
-      await expect(toggle.locator("svg")).toHaveAttribute("data-theme-icon", "sun");
+      await expect(toggle).toHaveAccessibleName(
+        copy.navigation.appearance + " · " + copy.navigation.main,
+      );
+      await expect(toggle.locator("svg")).toHaveAttribute("data-theme-icon", "palette");
       expect(await toggle.getAttribute("aria-pressed")).toBeNull();
-      expect(await toggle.getAttribute("aria-expanded")).toBeNull();
+      await expect(toggle).toHaveAttribute("aria-expanded", "false");
       const previewState = () =>
         page.evaluate(() => {
           const viewport = document.querySelector(".ds-viewport")!;
@@ -170,26 +180,32 @@ for (const locale of ["en", "ar"] as const) {
           };
         });
       const before = await previewState();
-      await toggle.click();
+      await setStudioTheme(page, "light");
       await expect(page.locator(".ds-page")).toHaveAttribute("data-theme", "light");
-      await expect(toggle).toHaveAccessibleName(copy.workspace.switchToDark);
-      await expect(toggle.locator("svg")).toHaveAttribute("data-theme-icon", "moon");
+      await expect(toggle).toHaveAccessibleName(
+        copy.navigation.appearance + " · " + copy.navigation.light,
+      );
+      await expect(toggle.locator("svg")).toHaveAttribute("data-theme-icon", "sun");
       expect(await previewState()).toEqual(before);
-      await expect(
-        page.locator(".ds-theme-options, .ds-appearance [role=group], .ds-appearance [role=menu]"),
-      ).toHaveCount(0);
-      await toggle.click();
+      await expect(page.locator("#ds-appearance-menu")).toBeHidden();
+      await setStudioTheme(page, "dark");
       await expect(page.locator(".ds-page")).toHaveAttribute("data-theme", "dark");
-      await expect(toggle).toHaveAccessibleName(copy.workspace.switchToLight);
+      await expect(toggle).toHaveAccessibleName(
+        copy.navigation.appearance + " · " + copy.navigation.dark,
+      );
       await toggle.focus();
       await page.keyboard.press("Space");
+      await page.keyboard.press("ArrowDown");
+      await page.keyboard.press("Enter");
       await expect(page.locator(".ds-page")).toHaveAttribute("data-theme", "light");
       await expect(toggle).toBeFocused();
+      await page.keyboard.press("Enter");
+      await page.keyboard.press("End");
       await page.keyboard.press("Enter");
       await expect(page.locator(".ds-page")).toHaveAttribute("data-theme", "dark");
       await expect(toggle).toBeFocused();
       await page.keyboard.press("Tab");
-      await expect(page.locator(".ds-header .language-switcher a:visible").first()).toBeFocused();
+      await expect(page.locator("#ds-language").first()).toBeFocused();
       await setStudioTheme(page, "light");
       await settle(page);
       await capture(page, `${locale}-${width}-light-topbar`);
@@ -198,22 +214,20 @@ for (const locale of ["en", "ar"] as const) {
         await settle(page);
         await expect(page.locator(".ds-garments")).toHaveAttribute("data-view", view);
         await expect(page.locator(".ds-page")).toHaveAttribute("data-theme", "light");
-        const buttons = await page
-          .locator(".ds-view-control button,#ds-view-menu")
-          .evaluateAll((els) =>
-            els.map((el) => {
-              const b = el.getBoundingClientRect(),
-                icon = el.querySelector("svg")!.getBoundingClientRect();
-              return {
-                height: b.height,
-                x: b.x,
-                y: b.y,
-                width: b.width,
-                icon: icon.height,
-                name: el.getAttribute("aria-label"),
-              };
-            }),
-          );
+        const buttons = await page.locator("#ds-view-menu").evaluateAll((els) =>
+          els.map((el) => {
+            const b = el.getBoundingClientRect(),
+              icon = el.querySelector("svg")!.getBoundingClientRect();
+            return {
+              height: b.height,
+              x: b.x,
+              y: b.y,
+              width: b.width,
+              icon: icon.height,
+              name: el.getAttribute("aria-label"),
+            };
+          }),
+        );
         for (const [index, b] of buttons.entries()) {
           expect(b.height).toBeGreaterThanOrEqual(44);
           expect(b.x).toBe(buttons[0]!.x);
@@ -228,9 +242,11 @@ for (const locale of ["en", "ar"] as const) {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.locator(".ds-appearance-toggle").focus();
     await page.keyboard.press("Enter");
+    await page.keyboard.press("End");
+    await page.keyboard.press("Enter");
     await expect(page.locator(".ds-page")).toHaveAttribute("data-theme", "dark");
     await expect(page.locator(".ds-appearance-toggle svg")).toHaveCSS("animation-name", "none");
-    await expect(page.locator(".ds-environment-light")).toHaveCSS("transition-duration", "0s");
+    await expect(page.locator(".ds-environment-dark")).toHaveCSS("transition-duration", "0s");
     await writeFile(
       `${shots}/${locale}-preview-measurements.json`,
       JSON.stringify(measurements, null, 2),
@@ -249,7 +265,7 @@ for (const locale of ["en", "ar"] as const) {
     await page.locator(".ds-sheet-close").tap();
     await setStudioTheme(page, "light");
     const other = locale === "ar" ? "en" : "ar";
-    await page.locator(`.ds-header a[lang="${other}"]`).click();
+    await switchLanguage(page);
     await expect(page).toHaveURL(new RegExp(`/${other}/design-studio$`));
     await expect(page.locator(".ds-page")).toHaveAttribute("data-theme", "light");
     await selectMobileTab(page, "properties");

@@ -89,8 +89,10 @@ describe("session source ownership", () => {
   it("preserves original bytes, deduplicates by content, and releases both URLs on removal", async () => {
     const repo = new UploadRepository(() => false);
     const f = await file();
-    expect((await repo.importFile(f, signal())).status).toBe("imported");
-    expect((await repo.importFile(f, signal())).status).toBe("duplicate");
+    const onDecoding = vi.fn();
+    expect((await repo.importFile(f, signal(), onDecoding)).status).toBe("imported");
+    expect((await repo.importFile(f, signal(), onDecoding)).status).toBe("duplicate");
+    expect(onDecoding).toHaveBeenCalledTimes(1);
     const [asset] = repo.getSnapshot();
     expect(await asset!.original.arrayBuffer()).toEqual(await f.arrayBuffer());
     expect(asset!.record.source).toEqual({ kind: "local" });

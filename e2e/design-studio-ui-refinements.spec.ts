@@ -1,7 +1,15 @@
+import { editSelection, openTool } from "./studio-panels";
 import sharp from "sharp";
 import { createHash } from "node:crypto";
 import { test, expect, type Page } from "./browser-test";
-import { selectMobileTab, setStudioTheme, setStudioView } from "./studio-controls";
+import {
+  openStudioSettings,
+  confirmStudioSettings,
+  toggleStudioSetting,
+  selectMobileTab,
+  setStudioTheme,
+  setStudioView,
+} from "./studio-controls";
 import en from "../messages/en.json";
 import ar from "../messages/ar.json";
 
@@ -40,6 +48,7 @@ for (const locale of ["en", "ar"] as const) {
     locale + " catalog preview inspects the full original before an explicit side placement",
     async ({ page }, info) => {
       await studio(page, locale);
+      await openTool(page, "artwork");
       const shell = page.locator(".ds-page"),
         card = page.locator(".ds-library-card").nth(1),
         opener = card.locator(".ds-library-preview");
@@ -248,14 +257,17 @@ for (const locale of ["en", "ar"] as const) {
     locale + " outline retains silhouette coordinates and native checkbox interactions",
     async ({ page }, info) => {
       await studio(page, locale);
-      const checkbox = page.locator(".ds-outline-option input"),
+      await openStudioSettings(page);
+      const control = page.locator("[data-setting=outline]"),
         layers = page.locator(".ds-garments .ds-hoodie-outline");
-      await expect(checkbox).toHaveAccessibleName(copy.seams.outline);
-      await checkbox.focus();
-      await checkbox.press("Space");
-      await expect(checkbox).toBeChecked();
-      await expect(checkbox).toHaveCSS("appearance", "none");
-      await expect(checkbox).toHaveCSS("outline-width", "2px");
+      await expect(control).toHaveAccessibleName(copy.seams.outline);
+      await expect(control).toHaveAttribute("aria-pressed", "true");
+      await control.press("Space");
+      await expect(control).toHaveAttribute("aria-pressed", "false");
+      await control.press("Space");
+      await expect(control).toHaveAttribute("aria-pressed", "true");
+      await expect(control).toHaveCSS("outline-width", "2px");
+      await confirmStudioSettings(page);
       await setStudioView(page, "both");
       await expect(layers).toHaveCount(2);
       const shapes = await layers
@@ -274,12 +286,12 @@ for (const locale of ["en", "ar"] as const) {
         .removeAlpha()
         .raw()
         .toBuffer();
-      await checkbox.uncheck();
+      await toggleStudioSetting(page, "outline");
       const clear = await sharp(await stage.screenshot())
         .removeAlpha()
         .raw()
         .toBuffer();
-      await checkbox.check();
+      await toggleStudioSetting(page, "outline");
       expect(painted.length).toBe(clear.length);
       const linear = Array.from({ length: 256 }, (_, v) => {
         const x = v / 255;
@@ -314,6 +326,12 @@ for (const locale of ["en", "ar"] as const) {
         body: await page.screenshot(),
         contentType: "image/png",
       });
+      await page.setViewportSize({ width: 390, height: 844 });
+      await selectMobileTab(page, "properties");
+      const checkbox = page.locator(".ds-outline-option input");
+      await expect(checkbox).toHaveAccessibleName(copy.seams.outline);
+      await expect(checkbox).toBeChecked();
+      await expect(checkbox).toHaveCSS("appearance", "none");
       await page.emulateMedia({ forcedColors: "active" });
       await expect(checkbox).toHaveCSS("appearance", "auto");
       await checkbox.press("Space");
@@ -331,9 +349,13 @@ for (const locale of ["en", "ar"] as const) {
       await checkbox.evaluate((input: HTMLInputElement) => {
         input.indeterminate = false;
       });
+      await page.locator(".ds-sheet-close").click();
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await openTool(page, "artwork");
       await page.locator(".ds-library-add").first().click();
+      await editSelection(page);
       await page
-        .locator(".ds-transform-controls")
+        .locator(".ds-element-actions")
         .getByRole("button", { name: copy.editor.lock, exact: true })
         .click();
       await expect(page.locator(".ds-seam-control input")).toBeDisabled();
@@ -383,7 +405,9 @@ for (const locale of ["en", "ar"] as const) {
       await mobileLayers();
       await layerCoverage(0);
       await page.setViewportSize({ width: 1440, height: 900 });
+      await openTool(page, "artwork");
       await page.locator(".ds-library-add:visible").first().click();
+      await editSelection(page);
       await page.locator(".ds-seam-control input").check();
       await mobileLayers();
       await layerCoverage(1);
@@ -393,12 +417,12 @@ for (const locale of ["en", "ar"] as const) {
           .locator(".ds-library-add:visible")
           .nth(i % 4)
           .click();
-      await page.locator("#ds-tool-upload").click();
+      await openTool(page, "upload");
       await page
         .locator(".ds-upload-library:visible input[type=file]")
         .setInputFiles(await originalPng());
       await page.locator(".ds-image-preview:modal .ds-preview-add").click();
-      await page.locator("#ds-tool-text").click();
+      await openTool(page, "text");
       await page.locator(".ds-text-library textarea").fill("ONYX ألوان");
       await page.locator(".ds-text-add").click();
       await mobileLayers();

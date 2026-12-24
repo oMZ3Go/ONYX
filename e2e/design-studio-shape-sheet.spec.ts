@@ -235,6 +235,7 @@ for (const width of [999, 1000]) {
     await page.goto("/en/design-studio");
     const compact = width < 1000;
     if (compact) await selectMobileTab(page, "artwork");
+    else await page.locator("#ds-tool-artwork").tap();
     await page.locator(".ds-artwork:visible").first().tap();
     const modal = page.locator(".ds-image-preview:modal");
     if (compact) {

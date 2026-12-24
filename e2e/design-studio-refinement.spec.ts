@@ -1,3 +1,4 @@
+import { openTool, switchLanguage } from "./studio-panels";
 import { test, expect, type Locator } from "./browser-test";
 import { selectMobileTab, setStudioView } from "./studio-controls";
 import { projectCopy } from "../src/modules/design-studio/projects/project-copy";
@@ -21,7 +22,7 @@ for (const mobile of [false, true])
         const area = page.locator("#ds-tool-content-" + tab);
         if (!(await area.isVisible()) || (await area.getAttribute("aria-hidden")) !== "false") {
           if (mobile) await selectMobileTab(page, tab);
-          else await press(page.locator("#ds-tool-" + tab));
+          else await openTool(page, tab);
         }
         await expect(area).toHaveAttribute("aria-hidden", "false");
         await expect(area).toBeVisible();
@@ -30,10 +31,10 @@ for (const mobile of [false, true])
       }
       const modal = page.locator(".ds-project-dialog:modal");
       const field = page.locator(".ds-text-library textarea");
-      const list = page.locator(".ds-library-tools:visible");
+      const list = page.locator(mobile ? ".ds-library-tools:visible" : "#ds-library-panel");
       async function end() {
         await list.evaluate(async (node) => {
-          // A wheel gesture during the accordion transition only sees its
+          // A wheel gesture during the panel transition only sees its
           // intermediate extent. Measure the settled, expanded section.
           await Promise.allSettled(
             [...node.querySelectorAll(".ds-tool-content")].flatMap((e) =>
@@ -49,7 +50,7 @@ for (const mobile of [false, true])
         expect(
           await list.evaluate((e) => [
             e.parentElement!.scrollTop,
-            e.closest(".ds-library")!.querySelectorAll(".ds-tool-reveal").length,
+            e.querySelectorAll(".ds-tool-reveal").length,
           ]),
         ).toEqual([0, 5]);
       }
@@ -75,7 +76,7 @@ for (const mobile of [false, true])
         else {
           await expect(shelf.locator(".ds-project-current strong")).toHaveText(name);
           await expect(list).toHaveJSProperty("scrollTop", 0);
-          await expect(page.locator("#ds-tool-artwork")).toBeInViewport();
+          await expect(page.locator('[data-panel="library"] .ds-panel-back')).toBeInViewport();
         }
       };
       await select("text");
@@ -107,11 +108,11 @@ for (const mobile of [false, true])
         await select("text");
         await field.fill("مسودة ONYX " + locale);
         const other = locale === "ar" ? "en" : "ar";
-        await press(page.locator(".ds-language a"));
+        await switchLanguage(page);
         await expect(shell).toHaveAttribute("data-locale", other);
         await expect(field).toHaveValue("مسودة ONYX " + locale);
         await expect(shell.locator("h1")).toHaveText({ en, ar }[other].designStudio.title);
-        await expect(page.locator(".ds-language a")).toHaveCount(1);
+        await expect(page.locator("#ds-language")).toHaveCount(1);
         await expect(page.locator("html")).toHaveAttribute("dir", other === "ar" ? "rtl" : "ltr");
       }
       await open("Studio A", "en");
@@ -122,8 +123,9 @@ test("Save As shows current face pixels from the same immutable revision as its 
 }) => {
   await page.goto("/en/design-studio");
   const modal = page.locator(".ds-project-dialog:modal");
+  await openTool(page, "artwork");
   await page.locator(".ds-library-add").first().click();
-  await page.locator("#ds-tool-saved").click();
+  await openTool(page, "saved");
   const proof = modal.locator(".ds-project-side img");
   const samples = (images: Locator) =>
     images.evaluateAll(async (nodes) =>

@@ -16,27 +16,6 @@
   font-size: 0.77rem;
   line-height: 1.5;
 }
-.ds-upload-drop {
-  padding: 14px 10px;
-  border: 1px dashed var(--ds-selection-line);
-  border-radius: 10px;
-  background: var(--ds-panel-inset);
-  display: grid;
-  justify-items: center;
-  gap: 6px;
-  text-align: center;
-}
-.ds-upload-drop[data-dragging="true"],
-.ds-upload-drop:focus-within {
-  background: var(--ds-selection-fill);
-  outline: 2px solid var(--ds-selection-line);
-  outline-offset: -2px;
-}
-.ds-upload-drop > svg {
-  color: var(--ds-accent);
-  width: 24px;
-  height: 24px;
-}
 .ds-upload-library button {
   min-height: 40px;
   border: 1px solid var(--ds-line);
@@ -47,7 +26,6 @@
   cursor: pointer;
   font-weight: 650;
 }
-.ds-upload-library .ds-import-button,
 .ds-upload-library .ds-upload-add {
   border-color: var(--ds-selection-line);
   background: var(--ds-selection-fill);
@@ -58,6 +36,159 @@
 .ds-upload-library button:disabled {
   opacity: 0.55;
   cursor: default;
+}
+/* A single real button owns the entire file target, including the label and limits. */
+.ds-page .ds-upload-library .ds-upload-drop {
+  --drop-accent: var(--ds-selection-line);
+  --drop-fill: color-mix(in srgb, var(--drop-accent) 5%, transparent);
+  position: relative;
+  display: grid;
+  min-width: 0;
+  padding: 0;
+}
+.ds-page .ds-upload-drop .ds-import-button {
+  display: grid;
+  justify-items: center;
+  gap: 9px;
+  padding: 18px 12px 14px;
+  border-radius: 11px;
+  border: none;
+  font-size: 0.84rem;
+  line-height: 1.4;
+  background: var(--drop-fill);
+  text-align: center;
+  transition: background-color var(--ds-micro) var(--ds-ease);
+}
+.ds-import-button small {
+  font-weight: 450;
+  text-wrap: balance;
+}
+#ds-import-hint {
+  display: grid;
+  place-items: center;
+  min-block-size: 2lh;
+  text-wrap: balance;
+}
+.ds-upload-drop .ds-drop-border {
+  position: absolute;
+  inset: 1px;
+  width: calc(100% - 2px);
+  height: calc(100% - 2px);
+  pointer-events: none;
+  stroke: var(--drop-accent);
+  stroke-dasharray: 6 5;
+  stroke-width: 1.5;
+  overflow: visible;
+  stroke-linecap: round;
+}
+.ds-choose-label {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 14px;
+  min-height: 34px;
+  border: 1px solid var(--ds-line);
+  border-radius: var(--ds-control-radius);
+  background: var(--ds-secondary);
+  color: var(--ds-text);
+}
+.ds-import-button > svg:not(.ds-drop-border) {
+  width: 26px;
+  height: 26px;
+  color: var(--ds-accent);
+  transition: transform var(--ds-micro) var(--ds-ease);
+}
+.ds-page
+  .ds-upload-library
+  .ds-upload-drop:is([data-state="unsupported"], [data-state="batch"], [data-state="error"]) {
+  --drop-accent: var(--ds-danger);
+}
+.ds-upload-drop:is([data-state="unsupported"], [data-state="batch"]) #ds-import-hint {
+  color: var(--ds-danger);
+}
+.ds-page .ds-upload-library .ds-upload-drop:is(:focus-within, [data-dragging="true"]) {
+  --drop-fill: color-mix(in srgb, var(--drop-accent) 15%, transparent);
+}
+.ds-upload-drop:is([data-state="ready"], :focus-within) .ds-choose-label {
+  background: var(--ds-primary);
+  color: var(--ds-selected-ink);
+  border-color: transparent;
+}
+.ds-page .ds-upload-library .ds-import-button:disabled {
+  opacity: 1;
+  cursor: progress;
+}
+.ds-import-button:disabled .ds-choose-label {
+  opacity: 0.55;
+}
+.ds-import-button:focus-visible {
+  outline: 2px solid var(--ds-accent);
+  outline-offset: 2px;
+}
+@media (hover: hover) {
+  .ds-page .ds-upload-library .ds-upload-drop:hover {
+    --drop-fill: color-mix(in srgb, var(--drop-accent) 12%, transparent);
+  }
+  .ds-upload-drop .ds-import-button:hover .ds-choose-label {
+    border-color: var(--drop-accent);
+  }
+}
+.ds-drop-border rect:first-child {
+  opacity: 0.55;
+}
+.ds-drop-border .ds-drop-light {
+  opacity: 0;
+  stroke-dasharray: 13 87;
+  stroke-width: 2;
+}
+@keyframes ds-travel-dash {
+  to {
+    stroke-dashoffset: -100;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes ds-reject-file {
+    0%,
+    35% {
+      stroke: var(--ds-danger);
+    }
+    to {
+      stroke: var(--ds-selection-line);
+    }
+  }
+  .ds-page:not([data-performance="low"]) .ds-upload-drop[data-state="error"] .ds-drop-border {
+    animation: ds-reject-file 1.5s ease-out forwards;
+  }
+  .ds-page:not([data-performance="low"]) .ds-drop-light {
+    opacity: 0.9;
+    animation: ds-travel-dash 11s linear infinite paused;
+  }
+  .ds-page:not([data-inactive]):not(:has(dialog:modal)) .ds-drop-light[data-in-view] {
+    animation-play-state: running;
+  }
+  .ds-page[data-performance="high"] .ds-drop-light {
+    stroke: color-mix(in srgb, var(--drop-accent) 70%, var(--ds-text));
+    stroke-dasharray: 13 1.2 1.8 1.1 0.9 82;
+  }
+  .ds-page
+    .ds-upload-drop:is([data-state="ready"], [data-state="choosing"], [aria-busy="true"])
+    .ds-drop-light {
+    stroke-width: 2.5;
+    stroke: var(--ds-text);
+  }
+  .ds-page:not([data-performance="low"])
+    .ds-upload-drop[data-state="ready"]
+    .ds-import-button
+    > svg:not(.ds-drop-border) {
+    transform: translateY(-3px);
+  }
+}
+@media (forced-colors: active) {
+  .ds-drop-border rect {
+    stroke: ButtonText;
+  }
+  .ds-upload-drop[data-dragging="true"] .ds-import-button {
+    outline: 2px solid Highlight;
+  }
 }
 .ds-upload-feedback:empty {
   display: none;

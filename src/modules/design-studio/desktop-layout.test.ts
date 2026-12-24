@@ -2,13 +2,30 @@ import { describe, expect, it } from "vitest";
 import {
   defaultDesktopLayout,
   desktopPanels,
-  moveDesktopPanel,
+  panelTargets,
+  panelTargetAt,
+  placePanel,
+  dockWidths,
   readDesktopLayout,
   stackHeights,
 } from "./desktop-layout";
 import { artworkViewport, fitViewport } from "./viewport";
 
 describe("desktop workspace preferences", () => {
+  it("anchors the graphical drop regions to either panel and resists boundary jitter", () => {
+    for (const center of [100, 265, 530]) {
+      const targets = panelTargets(620, 160, center);
+      for (const box of targets) {
+        expect(
+          panelTargetAt(targets, box.left + box.width / 2, box.top + box.height / 2, null),
+        ).toBe(box.zone);
+      }
+      expect(panelTargetAt(targets, center, 20, null)).toBe("top");
+      expect(panelTargetAt(targets, center, 84, "top")).toBe("top");
+      expect(panelTargetAt(targets, center, 90, "top")).toBe("bottom");
+      expect(panelTargetAt(targets, -20, 80, "split-left")).toBeNull();
+    }
+  });
   it("migrates desktop dimensions without importing the mobile dock", () => {
     const legacy = JSON.stringify({
       library: 410,
@@ -17,10 +34,10 @@ describe("desktop workspace preferences", () => {
       dock: "floating",
       mobileWidth: 388,
     });
-    const result = readDesktopLayout(null, legacy);
-    expect(result.widths).toEqual({ left: 410, right: 276 });
-    expect(result.weights.properties).toBe(0.65);
-    expect(result.columns).toEqual({ left: ["library"], right: ["properties", "layers"] });
+    const result = readDesktopLayout(legacy);
+    expect(result.widths).toEqual({ library: 410, layers: 276 });
+    expect(result.split).toBe(0.65);
+    expect(result.preset).toBe("split");
     expect(result).not.toHaveProperty("dock");
   });
   it("recovers from bad JSON, unknown versions, duplicate or missing pane identities", () => {
@@ -34,44 +51,108 @@ describe("desktop workspace preferences", () => {
       expect(readDesktopLayout(raw)).toEqual(defaultDesktopLayout());
     }
   });
-  it("clamps individual preferences and accepts only known visibility flags", () => {
-    const layout = readDesktopLayout(
-      JSON.stringify({
-        ...defaultDesktopLayout(),
-        widths: { left: 1000, right: -100 },
-        hidden: ["library", "library", "invalid"],
-        weights: { library: -13, properties: "bad" },
-      }),
-    );
-    expect(layout.widths).toEqual({ left: 440, right: 260 });
-    expect(layout.hidden).toEqual(["library"]);
-    expect(layout.weights.library).toBeGreaterThan(0);
-    expect(layout.weights.properties).toBe(0.55);
+
+  it("merges v2 Properties into Layers and retains visible physical order and side", () => {
+    const old = {
+      version: 2,
+      columns: { left: ["layers"], right: ["properties", "library"] },
+      widths: { left: 300, right: 350 },
+      collapsed: { left: true, right: false },
+    };
+    expect(readDesktopLayout(JSON.stringify(old))).toMatchObject({
+      preset: "split",
+      first: "layers",
+      widths: { layers: 300, library: 350 },
+      collapsed: { library: false, layers: true },
+    });
+    expect(readDesktopLayout(JSON.stringify({ ...old, hidden: ["layers"] }))).toMatchObject({
+      preset: "stacked",
+      side: "right",
+      first: "layers",
+      stackWidth: 350,
+      collapsed: { library: false, layers: false },
+    });
   });
-  it("moves and swaps every pane without duplicating or modifying the input", () => {
-    const initial = defaultDesktopLayout();
-    const left = moveDesktopPanel(initial, "layers", "left", 0);
-    const right = moveDesktopPanel(left, "library", "right", 1);
-    expect(right.columns).toEqual({ left: ["layers"], right: ["properties", "library"] });
-    expect(moveDesktopPanel(right, "library", "right", 0).columns.right).toEqual([
-      "library",
-      "properties",
-    ]);
-    expect(moveDesktopPanel(right, "library", "right", 1)).toBe(right);
-    expect(initial).toEqual(defaultDesktopLayout());
+  it("clamps widths and split ratio and accepts only known boolean visibility flags", () => {
+    expect(
+      readDesktopLayout(
+        JSON.stringify({
+          ...defaultDesktopLayout(),
+          widths: { library: 1000, layers: -100 },
+          stackWidth: 0,
+          collapsed: { library: true, layers: "true", other: true },
+          split: 1.9,
+        }),
+      ),
+    ).toEqual({
+      ...defaultDesktopLayout(),
+      widths: { library: 440, layers: 260 },
+      stackWidth: 260,
+      collapsed: { library: true, layers: false },
+      split: 0.9,
+    });
   });
-  it("allocates every pixel with two or three rows and constrains extreme splits", () => {
+  it("places either pane relative to the other without mutating existing preferences", () => {
+    const layout = defaultDesktopLayout(315, "right");
+    for (const panel of desktopPanels) {
+      const other = panel === "library" ? "layers" : "library";
+      expect(placePanel(layout, panel, "top")).toMatchObject({
+        preset: "stacked",
+        side: "right",
+        first: panel,
+      });
+      expect(placePanel(layout, panel, "bottom")).toMatchObject({
+        preset: "stacked",
+        side: "right",
+        first: other,
+      });
+      expect(placePanel(layout, panel, "left")).toMatchObject({
+        preset: "adjacent",
+        side: "right",
+        first: panel,
+      });
+      expect(placePanel(layout, panel, "right")).toMatchObject({
+        preset: "adjacent",
+        side: "right",
+        first: other,
+      });
+      expect(placePanel(layout, panel, "split-left")).toMatchObject({
+        preset: "split",
+        first: panel,
+      });
+      expect(placePanel(layout, panel, "split-right")).toMatchObject({
+        preset: "split",
+        first: other,
+      });
+    }
+    expect(layout).toEqual(defaultDesktopLayout(315, "right"));
+  });
+  it("allocates every pixel and constrains extreme splits", () => {
     for (const height of [80, 250, 640, 1200])
-      for (const ids of [desktopPanels.slice(1), [...desktopPanels]]) {
-        const { pixels, minimum, available } = stackHeights(
-          ids,
-          { library: 0.001, properties: 4, layers: 0.1 },
+      for (const first of desktopPanels) {
+        const { start, minimum, available } = stackHeights(
+          { ...defaultDesktopLayout(), first, split: 0.001 },
           height,
         );
-        expect(Math.min(...pixels)).toBeGreaterThanOrEqual(minimum);
-        expect(pixels.reduce((a, b) => a + b, 0)).toBeCloseTo(available);
-        expect(available + 12 * (ids.length - 1)).toBe(height);
+        expect(Math.min(start, available - start)).toBeGreaterThanOrEqual(minimum);
+        expect(available + 12).toBe(height);
       }
+    expect(
+      stackHeights({ ...defaultDesktopLayout(), collapsed: { library: true, layers: false } }, 416)
+        .start,
+    ).toBe(46);
+  });
+  it("preserves the preferred widths across narrow desktop viewports and collapse", () => {
+    for (const preset of ["split", "adjacent"] as const) {
+      const layout = { ...defaultDesktopLayout(440), preset };
+      const small = dockWidths(layout, 1000);
+      expect(small.library + small.layers).toBeLessThanOrEqual(1000 - 420 - 56);
+      expect(Math.min(small.library, small.layers)).toBeGreaterThanOrEqual(260);
+      expect(
+        dockWidths({ ...layout, collapsed: { library: false, layers: true } }, 1000),
+      ).toMatchObject({ library: 440, layers: 44 });
+      expect(dockWidths(layout, 1536)).toMatchObject({ library: 440, layers: 440 });
+    }
   });
   it("registers both side canvases to the same camera while painting beneath the physical columns", () => {
     const image = { width: 1200, height: 800, src: "", originalSrc: "" };

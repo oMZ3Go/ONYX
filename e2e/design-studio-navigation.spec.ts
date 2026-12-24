@@ -1,3 +1,4 @@
+import { switchLanguage, openTool } from "./studio-panels";
 import { setStudioTheme, selectMobileTab, setStudioMode, setStudioView } from "./studio-controls";
 import { mkdir } from "node:fs/promises";
 import { test, expect, type Page } from "./browser-test";
@@ -13,7 +14,14 @@ async function settle(page: Page) {
   await studioImagesReady(page);
   await expect
     .poll(() =>
-      page.evaluate(() => document.getAnimations().filter((a) => a.playState === "running").length),
+      page.evaluate(
+        () =>
+          document
+            .getAnimations()
+            .filter(
+              (a) => a.playState === "running" && a.effect?.getTiming().iterations !== Infinity,
+            ).length,
+      ),
     )
     .toBe(0);
   // Entrance layout can select a larger responsive source after the first decode.
@@ -95,7 +103,7 @@ for (const locale of ["en", "ar"] as const) {
     await capture(page, `${locale}-camera-detail-light`);
     await page.locator(".ds-fit").click();
     await expect.poll(() => camera(page)).toEqual({ zoom: 100, x: 0, y: 0 });
-    await page.getByRole("button", { name: copy.workspace.both, exact: true }).click();
+    await setStudioView(page, "both");
     await settle(page);
     for (let i = 0; i < 8; i++)
       await page.getByRole("button", { name: copy.workspace.zoomIn, exact: true }).click();
@@ -155,12 +163,11 @@ for (const locale of ["en", "ar"] as const) {
     await page.locator("#ds-desktop-library").click();
     await page.locator("#ds-desktop-library").click();
     await expect(left).toHaveAttribute("aria-valuenow", "440");
-    await expect(page.locator("#ds-tool-text")).toHaveAttribute("aria-expanded", "true");
+    await expect(page.locator("#ds-tool-content-text")).toBeVisible();
     await capture(page, `${locale}-resized-panels`);
     await page.reload();
     await expect(left).toHaveAttribute("aria-valuenow", "440");
-    const other = locale === "en" ? "ar" : "en";
-    await page.locator(`.ds-header a[lang="${other}"]`).click();
+    await switchLanguage(page);
     await expect(page.locator(".ds-library-host > .ds-panel-resizer")).toHaveAttribute(
       "aria-valuenow",
       "440",
@@ -283,6 +290,7 @@ test("registered vector views retain native cotton materials across fullscreen a
   });
   await page.goto("/en/design-studio");
   await setStudioView(page, "both");
+  await openTool(page, "garment");
   const original = page.locator(".ds-garment img");
   await expect(original).toHaveCount(2);
   for (const color of ["black", "white", "blue"] as const) {
@@ -438,7 +446,7 @@ for (const dpr of [1, 2])
     await capture(page, `quality-dpr${dpr}-dark-300`);
     await page.keyboard.press("Escape");
     await setStudioTheme(page, "light");
-    await page.getByRole("button", { name: en.designStudio.workspace.front, exact: true }).click();
+    await setStudioView(page, "front");
     await settle(page);
     await page.locator("#ds-fullscreen").click();
     await expect(image).toHaveAttribute(

@@ -9,7 +9,7 @@ import {
 import { MobileTabIcon, MobileTabMenu, mobileTabLabel, type MobileTab } from "./mobile-panel-tabs";
 import { Icon } from "@/components/icon";
 import { StudioIcon } from "./studio-icon";
-import { direction, type Locale } from "@/i18n/config";
+import { direction } from "@/i18n/config";
 import type { LocalizedStudioProps, Panel } from "../types";
 
 const query = "(max-width: 999px)";
@@ -22,68 +22,6 @@ const snapshot = () => matchMedia(query).matches;
 const serverSnapshot = () => false;
 export function useCompactLayout() {
   return useSyncExternalStore(subscribe, snapshot, serverSnapshot);
-}
-
-export function ResponsivePanel({
-  id,
-  title,
-  collapseLabel,
-  locale,
-  collapsed,
-  onToggle,
-  children,
-  resize,
-  dockLabel,
-  empty,
-  leading,
-}: {
-  id: Exclude<Panel, null>;
-  title: string;
-  collapseLabel: string;
-  locale: Locale;
-  collapsed: boolean;
-  onToggle: () => void;
-  children: ReactNode;
-  resize?: ReactNode;
-  dockLabel: string;
-  empty: boolean;
-  leading: ReactNode;
-}) {
-  return (
-    <aside
-      className={`ds-panel-host ds-${id}-host`}
-      dir={direction(locale)}
-      data-collapsed={collapsed}
-      aria-label={dockLabel}
-    >
-      <div className="ds-column-heading">
-        <button
-          id={`ds-desktop-${id}`}
-          className="ds-desktop-toggle"
-          type="button"
-          onClick={onToggle}
-          disabled={empty}
-          aria-expanded={!collapsed}
-          aria-controls={`ds-${id}-panel`}
-          aria-label={collapsed ? title : `${collapseLabel}: ${title}`}
-          title={title}
-        >
-          {leading}
-          <span>{title}</span>
-          <StudioIcon name="chevron" />
-        </button>
-      </div>
-      <div
-        id={`ds-${id}-panel`}
-        className="ds-panel-body"
-        inert={collapsed}
-        aria-hidden={collapsed}
-      >
-        {children}
-      </div>
-      {resize}
-    </aside>
-  );
 }
 
 /** One nonmodal sheet keeps both editing contexts when switching destinations. */

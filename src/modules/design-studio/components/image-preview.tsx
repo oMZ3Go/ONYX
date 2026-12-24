@@ -1,3 +1,4 @@
+import { AddButton } from "./add-button";
 import { embeddedURL } from "../projects/active-resources";
 import Image from "next/image";
 import { Icon } from "@/components/icon";
@@ -149,6 +150,7 @@ export function ImagePreview({
               (graphic ??
               (image.src && (
                 <Image
+                  draggable={false}
                   unoptimized
                   loading="eager"
                   alt={image.name}
@@ -206,8 +208,7 @@ export function ImagePreview({
             <Icon name="arrow" />
             {copy.imagePreview.back}
           </button>
-          <button
-            type="button"
+          <AddButton
             className="ds-preview-add ds-overlay-primary"
             aria-label={`${copy.properties.add} · ${copy.workspace[target]}`}
             onClick={() => {
@@ -216,9 +217,8 @@ export function ImagePreview({
               dismiss();
             }}
           >
-            <StudioIcon name="plus" />
             {copy.properties.add}
-          </button>
+          </AddButton>
         </footer>
         {picking && (
           <PartPickerContent

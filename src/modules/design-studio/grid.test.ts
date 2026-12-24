@@ -87,17 +87,22 @@ it.each([0.25, 0.8, 2, 6])(
   },
 );
 it("defaults grid, magnet and outline independently and ignores invalid preference values", () => {
+  expect(readStudioGuides('{"version":1,"outline":false}').outline).toBe(false);
+  expect(readStudioGuides('{"version":1,"rotation":false}').rotation).toBe(false);
+  expect(readStudioGuides('{"version":1,"rotation":"false"}').rotation).toBe(true);
   for (const raw of ["", "null", "{", "[]", '{"version":2,"snap":true}'])
     expect(readStudioGuides(raw)).toEqual({
       grid: false,
       snap: false,
-      outline: false,
+      outline: true,
       smart: false,
+      rotation: true,
     });
   expect(readStudioGuides('{"version":1,"grid":false,"snap":true,"outline":"true"}')).toEqual({
     grid: false,
     snap: true,
-    outline: false,
+    outline: true,
     smart: false,
+    rotation: true,
   });
 });

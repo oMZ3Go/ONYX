@@ -1,4 +1,10 @@
-import { selectMobileTab, setStudioTheme } from "./studio-controls";
+import { openTool } from "./studio-panels";
+import {
+  confirmStudioSettings,
+  setStudioView,
+  selectMobileTab,
+  setStudioTheme,
+} from "./studio-controls";
 import { mkdir } from "node:fs/promises";
 import { test, expect, type Page } from "./browser-test";
 import { studioImagesReady } from "./studio-images";
@@ -11,7 +17,14 @@ async function settled(page: Page) {
   await studioImagesReady(page);
   await expect
     .poll(() =>
-      page.evaluate(() => document.getAnimations().filter((a) => a.playState === "running").length),
+      page.evaluate(
+        () =>
+          document
+            .getAnimations()
+            .filter(
+              (a) => a.playState === "running" && a.effect?.getTiming().iterations !== Infinity,
+            ).length,
+      ),
     )
     .toBe(0);
 }
@@ -53,7 +66,7 @@ async function drag(page: Page, selector: string, dx: number, dy: number) {
 }
 for (const locale of ["en", "ar"] as const) {
   const copy = { en, ar }[locale].designStudio;
-  test(`${locale}: continuous garment under glass, toolbar groups and accessible inspector split`, async ({
+  test(`${locale}: continuous garment under panels, toolbar groups and accessible stacked split`, async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -80,16 +93,25 @@ for (const locale of ["en", "ar"] as const) {
       await expect(page.locator(".ds-garment img")).toHaveCSS("filter", "none");
       expect(
         await page
-          .locator(".ds-library.ds-surface")
+          .locator(".ds-library-host")
           .evaluate((el) => getComputedStyle(el).backdropFilter),
-      ).toContain("blur");
+      ).toBe(
+        ({ low: "none", balanced: "blur(6px)", high: "blur(18px)" } as Record<string, string>)[
+          (await page.locator(".ds-page").getAttribute("data-performance"))!
+        ],
+      );
       // Real pointer hits on panels must win over the garment underneath.
-      await page.locator("#ds-tool-text").click();
-      await page.locator("#ds-tool-artwork").click();
+      await openTool(page, "text");
+      await openTool(page, "artwork");
       await capture(page, `${locale}-overlap-${zoom}`);
     }
     await setStudioTheme(page, "light");
     await capture(page, `${locale}-overlap-light`);
+    await page.locator("#ds-arrange-workspace").click();
+    await page.locator('[data-choice="stacked"]').click();
+    await confirmStudioSettings(page);
+    await settled(page);
+    await expect(page.locator(".ds-page")).toHaveAttribute("data-layout", "stacked");
     const split = page.getByRole("separator", { name: copy.resizeSplit, exact: true });
     const initial = Number(await split.getAttribute("aria-valuenow"));
     await drag(page, ".ds-inspector-divider", 0, -80);
@@ -118,20 +140,25 @@ for (const locale of ["en", "ar"] as const) {
     await expect(page.locator(".ds-save")).toBeEnabled();
     await expect(page.locator(".ds-continue")).toBeEnabled();
     await expect(page.locator(".ds-continue")).toHaveAccessibleDescription(copy.workflow.review);
+    await split.focus();
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("ArrowDown");
     for (const width of [1024, 1440, 1920]) {
       await page.setViewportSize({ width, height: 768 });
       await page.locator(".ds-fit").click();
-      await page.getByRole("button", { name: copy.workspace.both, exact: true }).click();
+      await setStudioView(page, "both");
       await settled(page);
-      const buttons = await page.locator(".ds-view-control button").evaluateAll((els) =>
-        els.map((el) => ({
-          height: el.getBoundingClientRect().height,
-          overflow: el.scrollWidth - el.clientWidth,
-        })),
-      );
+      const buttons = await page
+        .locator(".ds-command-bank button:not([data-item])")
+        .evaluateAll((els) =>
+          els.map((el) => ({
+            height: el.getBoundingClientRect().height,
+            overflow: el.scrollWidth - el.clientWidth,
+          })),
+        );
       expect(new Set(buttons.map((b) => b.height)).size).toBe(1);
       expect(buttons.every((b) => b.overflow <= 1)).toBe(true);
-      for (const selector of [".ds-properties", ".ds-layers"]) {
+      for (const selector of ["#ds-library-panel", "#ds-inspector-panel"]) {
         expect((await page.locator(selector).boundingBox())!.height).toBeGreaterThanOrEqual(139);
         await expect(page.locator(selector)).toHaveCSS("overflow-y", "auto");
       }

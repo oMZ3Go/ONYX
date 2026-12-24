@@ -155,7 +155,7 @@ export function VectorInspector({
               copy={copy}
               label={role[locale]}
               value={object.colors[i]!}
-              swatches
+              creationPalette={role[locale]}
               preview={(value) => color(i, value, true)}
               change={(value) => color(i, value, false)}
             />
@@ -336,7 +336,7 @@ export function VectorInspector({
                 copy={copy}
                 label={labels.fillColor}
                 value={fill.color}
-                swatches
+                creationPalette={labels.fillColor}
                 change={(color) => change({ fill: { ...fill, color } })}
                 preview={(color) => preview({ fill: { ...fill, color } })}
               />
@@ -370,6 +370,7 @@ export function VectorInspector({
           <Ink
             copy={copy}
             label={labels.strokeColor}
+            creationPalette={labels.strokeColor}
             value={stroke.color}
             change={(color) => change({ stroke: { ...stroke, color } })}
             preview={(color) => preview({ stroke: { ...stroke, color } })}

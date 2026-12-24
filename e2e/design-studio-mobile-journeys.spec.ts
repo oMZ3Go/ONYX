@@ -62,7 +62,10 @@ for (const locale of ["en", "ar"] as const) {
         const scroller = sheet.locator(".ds-library-tools");
         const cardBounds = (await card.boundingBox())!;
         const scrollBounds = (await scroller.boundingBox())!;
-        expect(cardBounds.y).toBeGreaterThan(scrollBounds.y + scrollBounds.height);
+        // At tablet width the denser sticker grid fits in full. Keep the
+        // offscreen return check for phones and verify the whole tablet row.
+        if (width === 768) await expect(card).toBeInViewport({ ratio: 0.99 });
+        else expect(cardBounds.y).toBeGreaterThan(scrollBounds.y + scrollBounds.height);
         await card.scrollIntoViewIfNeeded();
         const originalScroll = await scroller.evaluate((el) => el.scrollTop);
         await card.tap();

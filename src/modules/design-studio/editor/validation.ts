@@ -27,9 +27,10 @@ function record(value: unknown, path: string): RecordValue {
     fail(path);
   return value as RecordValue;
 }
-function exact(value: unknown, keys: string[], path: string) {
+function exact(value: unknown, keys: string[], path: string, optional: string[] = []) {
   const r = record(value, path);
-  if (Object.keys(r).length !== keys.length || keys.some((k) => !Object.hasOwn(r, k)))
+  const expected = keys.length + optional.filter((k) => Object.hasOwn(r, k)).length;
+  if (Object.keys(r).length !== expected || keys.some((k) => !Object.hasOwn(r, k)))
     fail(`${path}.keys`);
   return r;
 }
@@ -312,7 +313,11 @@ export function parseEditorProject(input: unknown): EditorProject {
             o.typography,
             ["layoutWidth", "letterSpacing", "underline", "strike", "stroke", "shadow"],
             "text.typography",
+            ["scaleX", "scaleY"],
           );
+          for (const key of ["scaleX", "scaleY"])
+            if (Object.hasOwn(a, key))
+              number(a[key], "text." + key, textLimits.scale.min, textLimits.scale.max);
           number(
             a.layoutWidth,
             "text.layoutWidth",

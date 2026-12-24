@@ -1,3 +1,4 @@
+import { openTool, showLayers } from "./studio-panels";
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import {
@@ -68,6 +69,7 @@ test("a bilingual two-sided design keeps its editable sources and registered ren
   test.setTimeout(210_000);
   await page.emulateMedia({ reducedMotion: "reduce" });
   const original = await composePortableDesign(page);
+  await showLayers(page);
   await expect(page.locator(".ds-editor-layer")).toHaveCount(6);
   await namedSave(page, name);
   await page.reload();
@@ -78,6 +80,7 @@ test("a bilingual two-sided design keeps its editable sources and registered ren
     .click();
   await expect(page.locator(".ds-save-status")).toHaveText("Saved");
   await expect(page.locator(".ds-page")).toHaveAttribute("data-undo-count", "0");
+  await showLayers(page);
   await expect(page.locator(".ds-editor-layer")).toHaveCount(6);
   const samplePath = info.outputPath("atelier-032.ox");
   const files = await exportFile(page, samplePath);
@@ -172,6 +175,7 @@ test("a bilingual two-sided design keeps its editable sources and registered ren
         if (!object.visible || object.locked || editedKinds.has(object.kind)) continue;
         const layer = clean.locator(`.ds-editor-layer[data-layer-id="${id}"] .ds-layer-name`);
         await layer.click();
+        await clean.locator(".ds-layer-edit").click();
         const value = object.transform.centerX + 7;
         const position = clean.getByRole("spinbutton", {
           name: english.designStudio.editor.centerX,
@@ -185,7 +189,8 @@ test("a bilingual two-sided design keeps its editable sources and registered ren
         await expect
           .poll(async () => JSON.parse((await hit.getAttribute("data-transform"))!))
           .toEqual(transform);
-        await layer.click();
+        await showLayers(clean);
+        await layer.locator("..").getByRole("checkbox").uncheck();
         editedKinds.add(object.kind);
       }
     }
@@ -211,9 +216,11 @@ test("a bilingual two-sided design keeps its editable sources and registered ren
     ).toBeFalsy();
     await clean.mouse.click(point.x, point.y);
     await expect(backSurface).toHaveAttribute("data-selected", "");
+    await showLayers(clean);
     await clean.locator('.ds-editor-layer[data-layer-id="' + clipped.id + '"] input').check();
     await expect(backSurface.locator(".ds-selection-recovery")).toBeVisible();
     await expect(backSurface).toHaveAttribute("data-selected", clipped.id);
+    await clean.locator(".ds-layer-edit").click();
     await clean
       .locator(".ds-properties")
       .getByRole("button", { name: "Design Placement", exact: true })
@@ -232,10 +239,11 @@ test("a bilingual two-sided design keeps its editable sources and registered ren
       .poll(async () => JSON.parse((await restoredHit.getAttribute("data-transform"))!))
       .toEqual(mirrored);
     await setStudioView(clean, "front");
-    await clean.locator("#ds-tool-shapes").click();
+    await openTool(clean, "shapes");
     const vector = clean.locator(".ds-vector-library:visible");
     await vector.locator('[data-vector-id="ring"]').click();
     await vector.locator(".ds-vector-add").click();
+    await showLayers(clean);
     await expect(rows).toHaveCount(6);
     await namedSave(clean, name + " · II");
     const edited = await exportFile(clean, info.outputPath("edited.ox"));

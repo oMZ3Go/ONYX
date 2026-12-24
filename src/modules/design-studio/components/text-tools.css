@@ -109,13 +109,31 @@
   overflow-wrap: anywhere;
 }
 .ds-ink-fields[data-creation="true"] {
+  position: relative;
   display: grid;
   gap: 4px;
   min-width: 0;
 }
-.ds-ink-fields[data-creation="true"] > legend {
+/* A hidden fieldset caption still participates in scroll overflow, particularly
+   in RTL. Keep it within the field and name each editable sticker region. */
+.ds-page .ds-ink-fields[data-creation="true"] > legend {
   position: absolute;
+  inset: 0 auto auto 0;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  margin: 0;
   clip-path: inset(50%);
+}
+.ds-page .ds-vector-inspector .ds-ink-fields[data-creation="true"] > legend {
+  position: static;
+  inline-size: auto;
+  block-size: auto;
+  clip-path: none;
+  padding-block: 4px;
+  color: var(--ds-text);
 }
 .ds-ink-fields[data-creation="true"] .ds-ink-palette {
   display: grid;

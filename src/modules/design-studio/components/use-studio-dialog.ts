@@ -17,15 +17,23 @@ export function useStudioBrush(
   useLayoutEffect(() => {
     if (!present) return;
     const element = ref.current!;
+    delete element.dataset.concealed;
     const reduced = matchMedia("(prefers-reduced-motion: reduce), (forced-colors: active)");
     let current = true;
     const finish = () => {
       if (!current) return;
       current = false;
+      // A completed exit must stay masked until React actually removes the dialog.
+      // Cancelling the fill here exposes one unmasked frame before the next commit.
+      if (!open) {
+        element.dataset.concealed = "true";
+        closed();
+        return;
+      }
       track.current?.cancel();
       track.current = null;
       delete element.dataset.brushing;
-      if (!open) closed();
+      delete element.dataset.ink;
     };
     const preferenceChanged = () => {
       if (reduced.matches) finish();
@@ -37,11 +45,20 @@ export function useStudioBrush(
     const style = getComputedStyle(element);
     const duration = durationInMilliseconds(style.getPropertyValue("--ds-overlay-enter"));
     const exitDuration = durationInMilliseconds(style.getPropertyValue("--ds-overlay-exit"));
+    // Effects can drop to zero while a dialog is open. Finish without reversing a zero-duration track.
+    if (!(duration > 0 && exitDuration > 0)) {
+      finish();
+      return;
+    }
     if (!track.current) {
       element.dataset.brushing = "true";
-      const frames = CSS.supports("mask-position", "100% 0")
-        ? [{ maskPosition: "100% 0%" }, { maskPosition: "0% 0%" }]
-        : [{ opacity: 0 }, { opacity: 1 }];
+      const simple = element.closest('.ds-page[data-performance="low"]');
+      if (!simple && CSS.supports("mask-position", "100% 0")) element.dataset.ink = "true";
+      const frames = simple
+        ? [{ clipPath: "inset(0 100% 0 0)" }, { clipPath: "inset(0 0% 0 0)" }]
+        : CSS.supports("mask-position", "100% 0")
+          ? [{ maskPosition: "100% 0%" }, { maskPosition: "0% 0%" }]
+          : [{ opacity: 0 }, { opacity: 1 }];
       track.current = element.animate(frames, {
         duration,
         easing: style.getPropertyValue("--ds-overlay-ease").trim(),
@@ -80,7 +97,11 @@ export function useStudioBrush(
     return () => {
       track.current?.cancel();
       track.current = null;
-      if (element) delete element.dataset.brushing;
+      if (element) {
+        delete element.dataset.brushing;
+        delete element.dataset.concealed;
+        delete element.dataset.ink;
+      }
     };
   }, [ref, present]);
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
-import type { StudioCatalog } from "../types";
+import type { StudioCatalog, ViewMode } from "../types";
 import { createEditorProject } from "./migration";
 import { EditorController } from "./controller";
 import { projectId } from "./document";
@@ -28,7 +28,12 @@ function observeSession(controller: EditorController) {
     window.removeEventListener("pagehide", end);
   };
 }
-export function useEditor(catalog: StudioCatalog, productId: string, variantId: string) {
+export function useEditor(
+  catalog: StudioCatalog,
+  productId: string,
+  variantId: string,
+  initialView: ViewMode = "front",
+) {
   const [controller, setController] = useState(() => {
     if (
       typeof window !== "undefined" &&
@@ -43,6 +48,7 @@ export function useEditor(catalog: StudioCatalog, productId: string, variantId: 
       }),
       catalog,
     );
+    created.setView(initialView);
     if (typeof window !== "undefined") {
       releaseSessionListeners?.();
       releaseSessionListeners = undefined;
@@ -158,4 +164,7 @@ export function useEditor(catalog: StudioCatalog, productId: string, variantId: 
   }, []);
   return { controller, state, catalog, install };
 }
-export type Editor = Omit<ReturnType<typeof useEditor>, "install">;
+export type Editor = Omit<ReturnType<typeof useEditor>, "install"> & {
+  /** Request editing from a deliberate canvas, linked fragment or layer activation. */
+  inspectSelection?: () => void;
+};

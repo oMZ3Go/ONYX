@@ -1,4 +1,5 @@
-import { selectMobileTab } from "./studio-controls";
+import { editSelection, showLayers, openTool } from "./studio-panels";
+import { setStudioView, selectMobileTab } from "./studio-controls";
 import { mkdir, writeFile } from "node:fs/promises";
 import { test, expect, type Page, type Locator } from "./browser-test";
 import en from "../messages/en.json";
@@ -87,12 +88,11 @@ for (const locale of ["ar", "en"] as const)
       await page.emulateMedia({ reducedMotion: "reduce" });
       await page.goto(`/${locale}/design-studio`);
       await setStudioTheme(page, locale === "en" ? "dark" : "light");
-      await page
-        .locator(".ds-view-control")
-        .getByRole("button", { name: copy.workspace[side], exact: true })
-        .click();
+      await setStudioView(page, side);
+      await openTool(page, "artwork");
       await page.locator(".ds-artwork").nth(1).click();
       await page.getByRole("button", { name: copy.properties.add, exact: true }).click();
+      await editSelection(page);
       const surface = surfaceFor(page, side),
         controls = page.locator(".ds-transform-controls");
       const pageState = page.locator(".ds-page");
@@ -114,7 +114,7 @@ for (const locale of ["ar", "en"] as const)
       if (side === "back")
         await page.getByRole("button", { name: copy.workspace.zoomIn, exact: true }).click();
       await expect(surface.locator(".ds-transform-handle")).toHaveCount(9);
-      const mirror = controls.getByRole("button", {
+      const mirror = page.locator(".ds-element-actions").getByRole("button", {
         name: side === "front" ? copy.elementPanel.flipX : copy.elementPanel.flipY,
         exact: true,
       });
@@ -251,46 +251,63 @@ for (const locale of ["ar", "en"] as const)
 test("Both keeps mirror on the active garment, honors lock, and explains a mixed-axis selection", async ({
   page,
 }) => {
-  const copy = en.designStudio,
-    views = page.locator(".ds-view-control");
+  const copy = en.designStudio;
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/en/design-studio");
+  await openTool(page, "artwork");
   await page.locator(".ds-artwork").nth(1).click();
   await page.getByRole("button", { name: copy.properties.add, exact: true }).click();
-  await views.getByRole("button", { name: copy.workspace.front, exact: true }).click();
+  await setStudioView(page, "front");
+  await openTool(page, "artwork");
   await page.locator(".ds-artwork").first().click();
   await page.getByRole("button", { name: copy.properties.add, exact: true }).click();
+  await editSelection(page);
   const controls = page.locator(".ds-transform-controls");
   await number(page, copy.editor.rotationDeg, 45);
-  await views.getByRole("button", { name: copy.workspace.both, exact: true }).click();
+  await setStudioView(page, "both");
   const front = surfaceFor(page, "front"),
     back = surfaceFor(page, "back");
   const frontBefore = await current(front),
     backBefore = await current(back);
-  const mirror = controls.getByRole("button", { name: copy.elementPanel.flipX, exact: true });
+  const mirror = page
+    .locator(".ds-element-actions")
+    .getByRole("button", { name: copy.elementPanel.flipX, exact: true });
   await mirror.click();
   expect(await current(front)).toEqual({ ...frontBefore, flipX: true });
   expect(await current(back)).toEqual(backBefore);
-  await controls.getByRole("button", { name: copy.editor.lock, exact: true }).click();
+  await page
+    .locator(".ds-element-actions")
+    .getByRole("button", { name: copy.editor.lock, exact: true })
+    .click();
   await expect(mirror).toBeDisabled();
   await expect(front.locator(".ds-transform-handle")).toHaveCount(0);
-  await controls.getByRole("button", { name: copy.editor.unlock, exact: true }).click();
-  await controls.getByRole("button", { name: copy.editor.duplicate, exact: true }).click();
+  await page
+    .locator(".ds-element-actions")
+    .getByRole("button", { name: copy.editor.unlock, exact: true })
+    .click();
+  await page
+    .locator(".ds-element-actions")
+    .getByRole("button", { name: copy.editor.duplicate, exact: true })
+    .click();
   await number(page, copy.editor.rotationDeg, 10);
+  await showLayers(page);
   await page.locator(".ds-editor-layer input").last().check();
+  await page.locator(".ds-layer-edit").click();
   await expect(controls.getByText(copy.elementPanel.mixedAxes, { exact: true })).toBeVisible();
   await expect(front.locator(".ds-transform-handle")).toHaveCount(5);
   await expect(front.locator('[data-handle="n"]')).toHaveCount(0);
 });
 
-test("the rotation grip remains reachable at quarter and half turns on both sides of the context bar", async ({
+test("the rotation grip remains reachable at quarter and half turns near the selection controls", async ({
   page,
 }) => {
   const copy = en.designStudio;
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/en/design-studio");
+  await openTool(page, "artwork");
   await page.locator(".ds-artwork").first().click();
   await page.getByRole("button", { name: copy.properties.add, exact: true }).click();
+  await editSelection(page);
   const surface = surfaceFor(page, "back");
   await expect(page.locator(".ds-context-toolbar button")).toHaveCount(8);
   for (const degrees of [90, 180, -90, 0]) {
@@ -308,7 +325,9 @@ test("the rotation grip remains reachable at quarter and half turns on both side
     const handle = surface.locator('[data-handle="rotate"]');
     const position = await center(handle);
     if (degrees === 0)
-      expect((await page.locator(".ds-context-toolbar").boundingBox())!.y).toBeLessThan(position.y);
+      expect((await page.locator(".ds-context-toolbar").boundingBox())!.x).toBeGreaterThan(
+        position.x,
+      );
     expect(
       await handle.evaluate((node, p) => document.elementFromPoint(p.x, p.y) === node, position),
       `rotation handle reachable at ${degrees}°`,
@@ -325,8 +344,10 @@ test("physical grip centers own their drag at minimum zoom and on thin rotated a
   const copy = en.designStudio;
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/en/design-studio");
+  await openTool(page, "artwork");
   await page.locator(".ds-artwork").first().click();
   await page.getByRole("button", { name: copy.properties.add, exact: true }).click();
+  await editSelection(page);
   const surface = surfaceFor(page, "back"),
     undo = page.getByRole("button", { name: copy.workspace.undo, exact: true });
   const zoomOut = page.getByRole("button", { name: copy.workspace.zoomOut, exact: true });

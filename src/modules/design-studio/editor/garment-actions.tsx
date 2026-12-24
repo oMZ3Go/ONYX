@@ -58,7 +58,8 @@ export function GarmentActions({
   copy,
   locale,
   onClose,
-}: LocalizedStudioProps & { editor: Editor; onClose: () => void }) {
+  startPosition = false,
+}: LocalizedStudioProps & { editor: Editor; onClose: () => void; startPosition?: boolean }) {
   const [open, setOpen] = useState(true);
   const [preserve, setPreserve] = useState(false);
   const [error, setError] = useState(false);
@@ -77,7 +78,7 @@ export function GarmentActions({
   const single = selected.length === 1 ? selected[0] : undefined;
   const [part, setPart] = useState(single?.garmentPart);
   const [wrap, setWrap] = useState(!!single?.seamWrap);
-  const [position, setPosition] = useState(!single);
+  const [position, setPosition] = useState(startPosition || !single);
   const [picking, setPicking] = useState(false);
   const opener = useRef<HTMLButtonElement | null>(null);
   const vector = project.garment.registration === vectorRegistration;

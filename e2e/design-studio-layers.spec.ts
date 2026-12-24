@@ -1,4 +1,5 @@
-import { selectMobileTab } from "./studio-controls";
+import { showLayers, openTool } from "./studio-panels";
+import { setStudioView, selectMobileTab } from "./studio-controls";
 import sharp from "sharp";
 import { test, expect, type Page, type Locator } from "./browser-test";
 import { studioImagesReady } from "./studio-images";
@@ -11,8 +12,10 @@ const rows = (page: Page) => page.locator(".ds-layer-list > li");
 const order = (page: Page) =>
   rows(page).evaluateAll((items) => items.map((el) => (el as HTMLElement).dataset.layerId!));
 async function add(page: Page, locale: Locale, index: number) {
+  await openTool(page, "artwork");
   await page.locator(".ds-artwork").nth(index).click();
   await page.getByRole("button", { name: copies[locale].properties.add, exact: true }).click();
+  await showLayers(page);
   await expect(rows(page).first().getByRole("checkbox")).toBeChecked();
 }
 async function pixels(page: Page) {
@@ -115,8 +118,17 @@ for (const locale of ["en", "ar"] as const) {
     await dragTo(page, bottom, top, 0.2);
     await expect(top).toHaveAttribute("data-insert", "before");
     await expect(bottom).toHaveAttribute("data-dragging", "true");
+    const ghost = page.locator(".ds-layer-ghost:popover-open");
+    await expect(ghost).toBeVisible();
+    await expect(ghost).toHaveCSS("pointer-events", "none");
+    await expect(ghost.locator(".ds-layer-thumbnail img")).toBeVisible();
+    await expect(ghost.locator("bdi")).toHaveText(
+      await bottom.locator(".ds-layer-text bdi").innerText(),
+    );
+    await expect(page.locator(".ds-transform-controls")).toBeHidden();
     await page.keyboard.press("Escape");
     await page.mouse.up();
+    await expect(ghost).toHaveCount(0);
     expect(await order(page)).toEqual(initial);
     await expect(page.locator(".ds-page")).toHaveAttribute("data-document-revision", revision!);
     await dragTo(page, bottom, bottom, 0.7);
@@ -125,6 +137,8 @@ for (const locale of ["en", "ar"] as const) {
     await dragTo(page, bottom, top, 0.2);
     await page.mouse.up();
     await expect.poll(() => order(page)).toEqual([...initial].reverse());
+    await expect(ghost).toHaveCount(0);
+    await expect(page.locator(".ds-transform-controls")).toBeHidden();
     await expect(page.locator(".ds-page")).toHaveAttribute("data-undo-count", String(history + 1));
     await expect(top.getByRole("checkbox")).toBeChecked();
     await expect(bottom.getByRole("checkbox")).not.toBeChecked();
@@ -145,6 +159,7 @@ for (const locale of ["en", "ar"] as const) {
     expect(await order(page)).toEqual(initial);
     await page.getByRole("button", { name: copy.workspace.redo, exact: true }).click();
     expect(await order(page)).toEqual([...initial].reverse());
+    await expect(page.locator(".ds-layer-order-toggle")).toHaveCount(0);
     const up = page.getByRole("button", { name: copy.layers.up, exact: true });
     await up.focus();
     await up.press("Enter");
@@ -166,12 +181,13 @@ for (const locale of ["en", "ar"] as const) {
     await expect(down).toBeDisabled();
     await top.locator(".ds-layer-button").nth(1).click();
     await expect(down).toBeEnabled();
-    await page.getByRole("button", { name: copy.workspace.front, exact: true }).click();
+    await setStudioView(page, "front");
     await expect(rows(page)).toHaveCount(0);
     await add(page, locale, 2);
     const front = await order(page);
+    await expect(page.locator(".ds-layer-order-toggle")).toHaveCount(0);
     await expect(page.getByRole("button", { name: copy.layers.front, exact: true })).toBeDisabled();
-    await page.getByRole("button", { name: copy.workspace.both, exact: true }).click();
+    await setStudioView(page, "both");
     const targets = page.locator(".ds-editor-layers .ds-editor-side");
     await targets
       .getByRole("button", {
@@ -179,7 +195,9 @@ for (const locale of ["en", "ar"] as const) {
         exact: true,
       })
       .click();
+    await showLayers(page);
     expect(await order(page)).toEqual(initial);
+    await expect(page.locator(".ds-layer-order-toggle")).toHaveCount(0);
     await page.getByRole("button", { name: copy.layers.back, exact: true }).click();
     expect(await order(page)).toEqual([...initial].reverse());
     await page.getByRole("button", { name: copy.layers.front, exact: true }).click();
@@ -190,6 +208,7 @@ for (const locale of ["en", "ar"] as const) {
         exact: true,
       })
       .click();
+    await showLayers(page);
     expect(await order(page)).toEqual(front);
   });
 }
@@ -270,10 +289,16 @@ test.describe("touch layers", () => {
       await touch("touchMove", dest);
       await expect(row).toHaveAttribute("data-dragging", "true");
       await expect(target).toHaveAttribute("data-insert", "before");
+      const ghost = page.locator(".ds-layer-ghost:popover-open");
+      await expect(ghost).toBeInViewport({ ratio: 0.99 });
+      const rect = (await ghost.boundingBox())!;
+      expect(rect.y + rect.height).toBeLessThan(dest.y - 20);
+      await expect(sheet).toHaveAttribute("data-tab", "layers");
     };
     const count = Number(await page.locator(".ds-page").getAttribute("data-undo-count"));
     await beginReorder();
     await touch("touchCancel");
+    await expect(page.locator(".ds-layer-ghost")).toHaveCount(0);
     await expect(row).toHaveAttribute("data-dragging", "false");
     expect(await order(page)).toEqual(original);
     await beginReorder();
@@ -298,6 +323,7 @@ test.describe("touch layers", () => {
     await expect.poll(() => order(page)).toEqual(reordered);
     await expect(page.locator(".ds-page")).toHaveAttribute("data-undo-count", String(count + 1));
     await expect(page.locator(".ds-page")).toHaveAttribute("data-panel-dock", "bottom");
+    await expect(page.locator(".ds-layer-ghost")).toHaveCount(0);
     for (const [action, expected] of [
       [copy.workspace.undo, original],
       [copy.workspace.redo, reordered],

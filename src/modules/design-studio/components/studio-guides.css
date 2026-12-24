@@ -87,7 +87,7 @@
     inset: -1px;
     border: 1px solid var(--ds-line);
     border-radius: inherit;
-    background: var(--ds-control);
+    background: var(--ds-rail-fill);
     box-shadow: 0 6px 24px #0003;
     pointer-events: none;
     animation: ds-toolbar-enter 150ms var(--ds-ease) both;

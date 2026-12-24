@@ -26,21 +26,22 @@
     opacity 140ms var(--ds-ease),
     transform 140ms var(--ds-ease),
     display 140ms allow-discrete,
-    overlay 140ms allow-discrete,
-    backdrop-filter 0s;
+    overlay 140ms allow-discrete;
 }
 
 @supports (backdrop-filter: blur(3px)) {
-  @media (forced-colors: none) and (prefers-reduced-transparency: no-preference) {
-    .ds-page .ds-mobile-menu:popover-open {
-      --ds-menu-opacity: 90%;
-      /* Sample the background only when the menu reaches its final position. */
+  @media (forced-colors: none) {
+    .ds-page .ds-mobile-menu {
+      --ds-menu-opacity: var(--ds-menu-tint, 90%);
       backdrop-filter: blur(var(--ds-popup-blur, 14px));
-      transition-delay: 0s, 0s, 0s, 0s, 140ms;
-      @starting-style {
-        backdrop-filter: none;
-      }
     }
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .ds-page .ds-mobile-menu {
+    --ds-menu-opacity: 100%;
+    backdrop-filter: none;
   }
 }
 
@@ -180,6 +181,6 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   .ds-page .ds-mobile-menu:not(:popover-open) {
-    transition-duration: 120ms, 120ms, 120ms, 120ms, 0s;
+    transition-duration: 120ms, 120ms, 120ms, 120ms;
   }
 }

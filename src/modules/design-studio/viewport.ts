@@ -5,7 +5,7 @@ import type { ImageAsset } from "./types";
 export function fitViewport(
   width: number,
   height: number,
-  images: readonly ImageAsset[],
+  images: readonly Pick<ImageAsset, "width" | "height" | "originalHeight">[],
   options: { captions?: boolean; stacked?: boolean; focus?: boolean; compact?: boolean } = {},
 ) {
   const ratios = images.map((image) => image.width / image.height);
@@ -14,13 +14,10 @@ export function fitViewport(
   const caption = options.captions === false ? 0 : 30;
   // Fit is a camera reference, independent of the clipped inspection zoom range.
   // Compact workspaces reserve a small edge inset around the fitted garment.
+  // A continuous margin prevents a jump when a panel resize crosses 700px.
   const gutter = options.compact
     ? 4
-    : width < 700
-      ? options.focus
-        ? 16
-        : 8
-      : Math.min(56, Math.max(8, Math.min(width, height) * 0.065));
+    : Math.min(20, Math.max(options.focus ? 16 : 8, width * 0.016));
   const stacked = options.stacked && images.length > 1;
   const imageHeight = Math.max(
     1,

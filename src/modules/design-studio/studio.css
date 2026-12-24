@@ -81,23 +81,9 @@
   --ds-primary: linear-gradient(115deg, #3c6179, var(--onyx-navy) 74%, #244557);
 }
 .ds-panel-dialog :is(.ds-library-tools, .ds-inspector) {
-  scrollbar-gutter: stable;
   overscroll-behavior-y: contain;
 }
-.ds-page::before {
-  content: "";
-  position: absolute;
-  inset-block-start: 0;
-  inset-inline: 0;
-  height: var(--ds-header-fade);
-  z-index: -1;
-  pointer-events: none;
-  background: linear-gradient(
-    to bottom,
-    color-mix(in srgb, var(--ds-bg) var(--ds-header-shade), transparent),
-    transparent
-  );
-}
+
 .ds-page button,
 .ds-page a {
   -webkit-tap-highlight-color: transparent;
@@ -151,18 +137,6 @@
   object-fit: cover;
   pointer-events: none;
   transition: opacity var(--ds-reveal) var(--ds-ease);
-}
-.ds-environment-dark {
-  opacity: 0.45;
-}
-.ds-environment-light {
-  opacity: 0;
-}
-.ds-page[data-theme="light"] .ds-environment-dark {
-  opacity: 0;
-}
-.ds-page[data-theme="light"] .ds-environment-light {
-  opacity: 0.75;
 }
 .ds-workflow {
   background: var(--ds-bar);
@@ -327,15 +301,6 @@
 .ds-center {
   min-width: 0;
   min-height: 0;
-}
-.ds-surface {
-  background: var(--ds-panel);
-  border: 1px solid var(--ds-line);
-  border-radius: 14px;
-  box-shadow: 0 4px 16px var(--ds-shadow);
-  transition:
-    background-color var(--ds-reveal) var(--ds-ease),
-    border-color var(--ds-reveal) var(--ds-ease);
 }
 .ds-library {
   height: 100%;
@@ -2435,14 +2400,12 @@
   position: relative;
   z-index: 1;
 }
-.ds-surface,
 .ds-desktop-toggle,
 .ds-panel-dialog {
   background: var(--ds-bg);
 }
 @supports (backdrop-filter: blur(6px)) {
   @media (prefers-reduced-transparency: no-preference) and (forced-colors: none) {
-    .ds-surface,
     .ds-desktop-toggle,
     .ds-panel-dialog {
       background: color-mix(in srgb, var(--ds-glass) 70%, var(--ds-bg));
@@ -2773,25 +2736,6 @@
       height: 1px;
       overflow: hidden;
       clip-path: inset(50%);
-    }
-    .ds-workflow {
-      grid-template-columns: minmax(0, 1fr) auto;
-      grid-template-rows: auto;
-      padding: 6px 12px;
-      gap: 8px;
-    }
-    .ds-workflow-product {
-      display: none;
-    }
-    .ds-steps {
-      grid-column: 1;
-      grid-row: 1;
-      justify-self: start;
-    }
-    .ds-workflow-actions {
-      grid-column: 2;
-      grid-row: 1;
-      justify-self: end;
     }
   }
 }

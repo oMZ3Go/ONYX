@@ -7,6 +7,7 @@ import type { TextObject } from "./document";
 import type { Editor } from "./use-editor";
 import { loadTextFont, textFontFamily, textFontReady, verifiedTextFont } from "./text-fonts";
 import { availableTextLayout } from "./text-layout";
+import { textPaintScale } from "./text-stretch";
 import { textSettings, supportsLetterSpacing, textLimits } from "./text-model";
 import "./native-text-editor.css";
 
@@ -89,8 +90,7 @@ export function NativeTextEditor({
         known && textFontReady(object.fontId, object.style, object.text)
           ? availableTextLayout(textSettings(object))
           : null;
-      const scale =
-        (conversion * t.width) / (layout?.width ?? object.typography?.layoutWidth ?? t.width);
+      const scale = layout ? conversion * textPaintScale(layout, textSettings(object), t).y : 1;
       setArea({
         x,
         y,
@@ -163,14 +163,16 @@ export function NativeTextEditor({
       [s.underline ? "underline" : "", s.strike ? "line-through" : ""].join(" ").trim() ||
       undefined,
   };
-  if (area && !sheet)
+  if (area && !sheet) {
+    const ratio = s.scaleX / s.scaleY;
     Object.assign(style, {
       left: area.x,
       top: area.y,
-      width: area.width,
+      width: area.width / ratio,
       height: Math.max(36, area.height),
-      transform: `translate(-50%, -50%) rotate(${t.rotationDeg}deg) scale(${t.flipX ? -1 : 1},${t.flipY ? -1 : 1})`,
+      transform: `translate(-50%, -50%) rotate(${t.rotationDeg}deg) scale(${t.flipX ? -ratio : ratio},${t.flipY ? -1 : 1})`,
     });
+  }
   return createPortal(
     <dialog
       ref={dialog}

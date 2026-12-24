@@ -1,24 +1,6 @@
-.ds-inspector .ds-properties {
+.ds-properties {
   container-type: inline-size;
 }
-.ds-inspector .ds-property-tabs {
-  margin-block-end: 12px;
-  background: var(--ds-panel-inset);
-}
-.ds-property-tabs button > span {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  max-inline-size: 100%;
-  vertical-align: middle;
-}
-.ds-property-tabs button svg {
-  flex: none;
-  inline-size: 16px;
-  block-size: 16px;
-}
-.ds-inspector .ds-property-tabs button[aria-pressed="true"],
 .ds-inspector .ds-editor-side button[aria-pressed="true"],
 .ds-inspector .ds-variants button[aria-pressed="true"] {
   background: var(--ds-selection-fill);
@@ -113,7 +95,7 @@
   font-weight: 650;
   cursor: pointer;
 }
-.ds-inspector .ds-transform-controls {
+.ds-properties .ds-transform-controls {
   display: grid;
   gap: 12px;
   padding: 0;
@@ -176,11 +158,6 @@
 .ds-element-appearance {
   margin-block-end: 6px;
 }
-.ds-element-switches {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
 .ds-coordinate-field {
   display: grid;
   min-inline-size: 0;
@@ -223,11 +200,65 @@
   grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 4px;
 }
+
+/* The dock belongs to the panel, outside the padded, scrolling element form.
+   The panel keeps its single border and the controls never cover the last field. */
+.ds-action-dock {
+  flex: none;
+  min-inline-size: 0;
+  border-end-start-radius: inherit;
+  border-end-end-radius: inherit;
+}
+.ds-docks .ds-panel-host .ds-panel-body:has(+ .ds-action-dock) {
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+}
 .ds-element-actions {
   display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
+  align-items: center;
+  gap: 2px;
+  padding: 5px 6px;
+  border-block-start: 1px solid var(--ds-card-edge);
+  border-end-start-radius: inherit;
+  border-end-end-radius: inherit;
+  background: color-mix(in srgb, var(--ds-bar) 45%, transparent);
 }
+.ds-action-dock .ds-element-actions > .ds-element-action {
+  flex: 1;
+  background: transparent;
+  padding: 0;
+  border-color: transparent;
+}
+.ds-action-dock .ds-element-actions > .ds-element-action[aria-pressed="true"],
+.ds-action-dock .ds-element-actions > .ds-element-action[aria-expanded="true"] {
+  color: var(--ds-accent);
+  background: var(--ds-selection-fill);
+}
+.ds-action-dock .ds-element-actions > .ds-element-action:hover:enabled {
+  background: var(--ds-hover);
+}
+.ds-action-dock button:focus-visible {
+  outline: var(--ds-focus);
+  outline-offset: -2px;
+}
+.ds-page .ds-panel-body .ds-properties {
+  background: transparent;
+  padding-block-end: var(--ds-panel-pad);
+  border: 0;
+  box-shadow: none;
+}
+.ds-page .ds-panel-body .ds-element-summary {
+  background: none;
+  padding: 0;
+}
+.ds-page .ds-panel-body .ds-element-summary h3 {
+  font-size: 14px;
+}
+.ds-page .ds-panel-body .ds-transform-controls {
+  gap: var(--ds-panel-gap);
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .ds-element-action {
   display: inline-flex;
   gap: 5px;
@@ -288,9 +319,6 @@
   }
   .ds-align-actions {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .ds-property-tabs button svg {
-    display: none;
   }
 }
 @media (pointer: coarse), (max-width: 999px) {

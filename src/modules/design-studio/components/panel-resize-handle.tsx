@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useRef, type AriaAttributes } from "react";
+import { useEffect, useEffectEvent, useRef, useState, type AriaAttributes } from "react";
 
 interface Props {
   className: string;
@@ -10,7 +10,7 @@ interface Props {
   maximum: number;
   sign?: number;
   ariaValues?: Pick<AriaAttributes, "aria-valuemin" | "aria-valuemax" | "aria-valuenow">;
-  preview: (value: number | null) => void;
+  preview?: (value: number | null) => void;
   commit: (value: number) => void;
   onDragging?: (dragging: boolean) => void;
 }
@@ -36,6 +36,9 @@ export function ResizeSeparator({
     frame: number | null;
   } | null>(null);
   const vertical = orientation === "vertical";
+  // Width changes affect garment fit and every transformed layer. Track the proposed
+  // edge locally, then resize the real grid exactly once on release.
+  const [edge, setEdge] = useState<number | null>(null);
   const clamp = (pixels: number) => Math.max(minimum, Math.min(maximum, pixels));
   function finish(save: boolean) {
     const state = drag.current;
@@ -43,7 +46,8 @@ export function ResizeSeparator({
     drag.current = null;
     if (state.frame !== null) cancelAnimationFrame(state.frame);
     if (save && state.latest !== state.start) commit(state.latest);
-    preview(null);
+    setEdge(null);
+    preview?.(null);
     onDragging?.(false);
   }
   const cancel = useEffectEvent(() => finish(false));
@@ -57,6 +61,8 @@ export function ResizeSeparator({
   return (
     <div
       className={className}
+      data-moving={edge !== null}
+      style={edge === null ? undefined : { transform: `translateX(${(edge - value) * sign}px)` }}
       role="separator"
       tabIndex={0}
       aria-orientation={orientation}
@@ -64,13 +70,14 @@ export function ResizeSeparator({
       aria-controls={controls}
       aria-valuemin={Math.round(minimum)}
       aria-valuemax={Math.round(maximum)}
-      aria-valuenow={Math.round(value)}
+      aria-valuenow={edge ?? Math.round(value)}
       {...ariaValues}
       onPointerDown={(event) => {
         if (event.button !== 0 || drag.current) return;
         event.preventDefault();
         event.currentTarget.focus();
         event.currentTarget.setPointerCapture(event.pointerId);
+        if (vertical) setEdge(value);
         drag.current = {
           pointer: event.pointerId,
           coordinate: vertical ? event.clientX : event.clientY,
@@ -89,7 +96,8 @@ export function ResizeSeparator({
         if (state.frame === null)
           state.frame = requestAnimationFrame(() => {
             state.frame = null;
-            preview(state.latest);
+            if (vertical) setEdge(Math.round(state.latest));
+            else preview?.(state.latest);
           });
       }}
       onPointerUp={(event) => {
@@ -109,6 +117,7 @@ export function ResizeSeparator({
           finish(false);
           return;
         }
+        if (drag.current) return;
         const step = (event.shiftKey ? 40 : 16) * sign;
         const next = {
           Home: minimum,
@@ -121,39 +130,6 @@ export function ResizeSeparator({
           commit(clamp(next));
         }
       }}
-    />
-  );
-}
-export function PanelResizeHandle({
-  side,
-  label,
-  width,
-  maximum,
-  onResize,
-  onPreview,
-  onDragging,
-}: {
-  side: "library" | "inspector";
-  label: string;
-  width: number;
-  maximum: number;
-  onResize: (width: number) => void;
-  onPreview: (width: number | null) => void;
-  onDragging: (dragging: boolean) => void;
-}) {
-  return (
-    <ResizeSeparator
-      className="ds-panel-resizer"
-      orientation="vertical"
-      label={label}
-      controls={`ds-${side}-panel`}
-      value={width}
-      minimum={260}
-      maximum={maximum}
-      sign={side === "library" ? 1 : -1}
-      commit={(value) => onResize(Math.round(value))}
-      preview={onPreview}
-      onDragging={onDragging}
     />
   );
 }

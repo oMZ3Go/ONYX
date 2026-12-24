@@ -1,3 +1,4 @@
+import { openTool } from "./studio-panels";
 import { expect, test } from "./browser-test";
 import { selectMobileTab, setStudioTheme, setStudioView } from "./studio-controls";
 import { exportFile, savedArea, unpack, verifyPreview } from "./fixtures/ox-proof";
@@ -8,6 +9,7 @@ test("cotton color changes wait for both faces, handle late decodes and move foc
 }) => {
   await page.goto("/en/design-studio");
   await setStudioView(page, "both");
+  await openTool(page, "garment");
   const dyes = page.locator(".ds-dyes");
   const black = dyes.locator("[data-hoodie-color=black]");
   const white = dyes.locator("[data-hoodie-color=white]");

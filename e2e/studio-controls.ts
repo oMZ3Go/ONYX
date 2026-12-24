@@ -7,7 +7,7 @@ export async function showEditingTools(page: Page) {
     await expect(page.locator("#ds-tools-menu-menu")).toBeVisible();
     return;
   }
-  await expect(page.locator(".ds-command-bank button")).toHaveCount(5);
+  await expect(page.locator(".ds-command-bank button:not([data-item])")).toHaveCount(4);
   await expect(page.locator(".ds-command-bank")).toBeVisible();
 }
 
@@ -41,22 +41,45 @@ export async function setStudioMode(page: Page, mode: "select" | "hand") {
 }
 
 export async function setStudioView(page: Page, view: "front" | "back" | "both") {
-  const order = ["front", "back", "both"];
-  if (await page.evaluate(() => matchMedia("(max-width: 999px)").matches)) {
-    await page.locator("#ds-view-menu").click();
-    await page.locator(`#ds-view-menu-menu [data-item="${view}"]`).click();
-  } else {
-    await page.locator(".ds-view-control button").nth(order.indexOf(view)).click();
-  }
+  await expect(page.locator(".ds-viewport[data-max-zoom]")).toBeAttached();
+  await page.locator("#ds-view-menu").click();
+  await page.locator("#ds-view-menu-menu [data-item=" + view + "]").click();
   await expect(page.locator(".ds-garments")).toHaveAttribute("data-view", view);
+}
+
+export async function openStudioSettings(page: Page) {
+  await page.locator("#ds-arrange-workspace").click();
+  await page.locator("#ds-arrange-settings").click();
+  await expect(page.locator(".ds-arrange-settings")).toBeVisible();
+}
+
+export async function confirmStudioSettings(page: Page) {
+  await page.locator(".ds-arrange-done").click();
+  await expect(page.locator("#ds-arrange-dialog")).toHaveCount(0);
+}
+
+export async function toggleStudioSetting(
+  page: Page,
+  ...settings: ("clip" | "outline" | "grid" | "snap" | "smart")[]
+) {
+  await openStudioSettings(page);
+  for (const setting of settings) {
+    const button = page.locator("#ds-arrange-dialog [data-setting=" + setting + "]");
+    const on = (await button.getAttribute("aria-pressed")) === "true";
+    await button.click();
+    await expect(button).toHaveAttribute("aria-pressed", String(!on));
+  }
+  await confirmStudioSettings(page);
 }
 
 export async function setStudioTheme(page: Page, theme: string) {
   await expect(page.locator(".ds-viewport[data-max-zoom]")).toBeAttached();
-  if ((await page.locator(".ds-page").getAttribute("data-theme")) !== theme)
+  if ((await page.locator(".ds-page").getAttribute("data-theme")) !== theme) {
     await page.locator(".ds-appearance-toggle").click();
+    await page.locator("#ds-appearance-menu [data-item=" + theme + "]").click();
+  }
   await expect(page.locator(".ds-page")).toHaveAttribute("data-theme", theme);
-  await expect(page.locator(".ds-theme-options")).toHaveCount(0);
+  await expect(page.locator("#ds-appearance-menu")).toBeHidden();
 }
 
 export async function clickExposedWorkspace(page: Page) {

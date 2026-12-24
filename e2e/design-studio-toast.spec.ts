@@ -1,3 +1,4 @@
+import { openTool } from "./studio-panels";
 import { expect, test, type Page } from "./browser-test";
 import { selectMobileTab, setStudioTheme } from "./studio-controls";
 
@@ -66,6 +67,7 @@ for (const [width, height, locale, theme] of [
     if (width === 390) {
       await selectMobileTab(page, "artwork");
       await page.locator(".ds-sheet-fullscreen").click();
+      await openTool(page, "artwork");
       await page.locator(".ds-artwork:visible").first().click();
       const dialog = page.locator(".ds-image-preview:modal");
       await expect(dialog).toBeVisible();

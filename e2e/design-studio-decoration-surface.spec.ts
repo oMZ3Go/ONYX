@@ -1,3 +1,5 @@
+import { editSelection, openTool } from "./studio-panels";
+import { setStudioView, toggleStudioSetting } from "./studio-controls";
 import { mkdir, writeFile } from "node:fs/promises";
 import sharp from "sharp";
 import { expect, test, type Page } from "./browser-test";
@@ -14,7 +16,7 @@ const spin = async (p: Page, name: string, value: number) => {
   await el.fill(String(value));
   await el.press("Enter");
 };
-async function mounted(p: Page, side: string) {
+async function mounted(p: Page, side: "front" | "back") {
   await p.emulateMedia({ reducedMotion: "reduce" });
   const solid = await sharp({
     create: { width: 364, height: 368, channels: 4, background: "#f129aa" },
@@ -25,15 +27,14 @@ async function mounted(p: Page, side: string) {
     r.fulfill({ contentType: "image/png", body: solid }),
   );
   await p.goto("/en/design-studio");
-  await p
-    .locator(".ds-view-control button")
-    .nth(side === "front" ? 0 : 1)
-    .click();
+  await setStudioView(p, side);
+  await openTool(p, "artwork");
   await p.locator(".ds-artwork").first().click();
   await p
     .locator(".ds-properties")
     .getByRole("button", { name: copy.properties.add, exact: true })
     .click();
+  await editSelection(p);
   await spin(p, copy.editor.width, 840);
   await spin(p, copy.editor.centerY, 170);
 }
@@ -47,7 +48,6 @@ async function frames(p: Page, side: string, key: string) {
     width: Math.floor(box.width) - 2,
     height: Math.floor(box.height) - 2,
   };
-  const toggle = p.getByRole("button", { name: copy.editor.clip, exact: true });
   const changes = await p.locator(".ds-page").getAttribute("data-document-revision");
   const undo = await p.locator(".ds-page").getAttribute("data-undo-count");
   const geometry = await host
@@ -73,9 +73,9 @@ async function frames(p: Page, side: string, key: string) {
   };
   const base = await shot("garment", true),
     on = await shot("clipped");
-  await toggle.click();
+  await toggleStudioSetting(p, "clip");
   const off = await shot("unclipped");
-  await toggle.click();
+  await toggleStudioSetting(p, "clip");
   expect((await shot("restored")).data.equals(on.data)).toBe(true);
   expect(on.info).toEqual(off.info);
   expect(base.info).toEqual(on.info);
@@ -164,7 +164,7 @@ for (const dpr of [1, 2, 3])
     }) => {
       const side = dpr === 2 ? "back" : "front";
       await mounted(page, side);
-      await page.locator("#ds-tool-upload").click();
+      await openTool(page, "upload");
       const format = (["png", "jpeg", "webp"] as const)[dpr - 1]!;
       await page.locator(".ds-upload-library:visible input[type=file]").setInputFiles({
         name: "pattern." + format,
@@ -172,6 +172,7 @@ for (const dpr of [1, 2, 3])
         buffer: await pattern(format),
       });
       await page.locator(".ds-image-preview:modal .ds-preview-add").click();
+      await editSelection(page);
       await spin(page, copy.editor.width, 640);
       await page.getByRole("button", { name: copy.elementPanel.proportional, exact: true }).click();
       await spin(page, copy.editor.height, 445);
@@ -190,7 +191,7 @@ for (const dpr of [1, 2, 3])
         await expect(photo).toBeVisible();
         await photo.evaluate((image: HTMLImageElement) => image.decode());
       }
-      if (dpr === 3) await page.locator(".ds-view-control button").nth(2).click();
+      if (dpr === 3) await setStudioView(page, "both");
       await frames(page, side, "dpr-" + dpr + "-" + side);
       if (side === "front") {
         const hits = await surface(page, side).evaluate((g) => {
@@ -215,14 +216,15 @@ test("registered exterior paint survives vertical gutters, diagonal panning and 
   await mounted(page, "front");
   await spin(page, copy.editor.width, 1470);
   await spin(page, copy.editor.centerY, 445);
-  await page.locator(".ds-view-control button").nth(1).click();
+  await setStudioView(page, "back");
+  await openTool(page, "artwork");
   await page.locator(".ds-artwork").first().click();
   await page
     .locator(".ds-properties")
     .getByRole("button", { name: copy.properties.add, exact: true })
     .click();
+  await editSelection(page);
   await spin(page, copy.editor.width, 1470);
-  const toggle = page.getByRole("button", { name: copy.editor.clip, exact: true });
   const viewport = page.locator(".ds-viewport"),
     hand = page.locator(".ds-hand");
   const snap = async (hidden = false) => {
@@ -243,7 +245,7 @@ test("registered exterior paint survives vertical gutters, diagonal panning and 
     [2, "back", 130, 455],
     [0, "front", 310, 0],
   ] as const) {
-    await page.locator(".ds-view-control button").nth(view).click();
+    await setStudioView(page, (["front", "back", "both"] as const)[view]!);
     await page.locator(".ds-fit").click();
     if ((await hand.getAttribute("aria-pressed")) !== "true") await hand.click();
     const v = (await viewport.boundingBox())!,
@@ -289,18 +291,18 @@ test("registered exterior paint survives vertical gutters, diagonal panning and 
     const rawOn = await rawCoverage();
     const base = await snap(true),
       on = await snap();
-    await toggle.click();
+    await toggleStudioSetting(page, "clip");
     const off = await snap();
     const rawOff = await rawCoverage();
     expect(rawOn.measured).toBeGreaterThan(100);
     expect(rawOn.maxError).toBe(0);
     expect(rawOff).toEqual(rawOn);
-    await toggle.click();
+    await toggleStudioSetting(page, "clip");
     // Pointer focus and control glyphs can change while toggling. Compare actual garment
     // pixels, including the visible margins between controls and translucent panels.
     const controls = await page
       .locator(
-        ".ds-page button:not(.ds-object-hit,.ds-seam-hit,.ds-transform-handle), .ds-page input, .ds-page [role=tooltip], .ds-camera-controls, .ds-canvas-tools, .ds-workspace-actions, .ds-history, .ds-view-control, .ds-panel-host",
+        ".ds-page button:not(.ds-object-hit,.ds-seam-hit,.ds-transform-handle), .ds-page input, .ds-page [role=tooltip], .ds-camera-controls, .ds-canvas-tools, .ds-workspace-actions, .ds-history, .ds-command-bank, .ds-panel-host",
       )
       .evaluateAll((els) =>
         els
@@ -363,7 +365,7 @@ test("a wrapped Back hem retains its Front exterior hood pixels and yields its i
   await spin(page, copy.editor.width, 320);
   await spin(page, copy.editor.centerY, 857);
   await page.getByRole("checkbox", { name: copy.seams.toggle, exact: true }).check();
-  await page.locator(".ds-view-control button").nth(2).click();
+  await setStudioView(page, "both");
   await page.getByRole("button", { name: copy.workspace.zoomIn, exact: true }).click();
   const front = surface(page, "front");
   await expect(front.locator("[data-seam-source]")).toHaveAttribute("data-seam-edges", /bottom/);
@@ -392,7 +394,7 @@ test("a wrapped Back hem retains its Front exterior hood pixels and yields its i
   }
   const base = await probe(true);
   const on = await probe();
-  await page.getByRole("button", { name: copy.editor.clip, exact: true }).click();
+  await toggleStudioSetting(page, "clip");
   const off = await probe();
   expect(off[0]![0]).toBeGreaterThan(190);
   expect(off[1]![0]).toBeGreaterThan(190);
@@ -410,14 +412,15 @@ it("shaped text, its outline and its shadow keep their registered pixels on the 
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/en/design-studio");
-  await page.locator(".ds-view-control button").nth(0).click();
-  await page.locator("#ds-tool-text").click();
+  await setStudioView(page, "front");
+  await openTool(page, "text");
   const lib = page.locator(".ds-text-library:visible");
   const inspector = page.locator(".ds-properties:visible");
   const labels = copy.textTools;
   async function addText() {
     await lib.locator("textarea").fill("MMM\nMMM");
     await lib.locator(".ds-text-add").click();
+    await editSelection(page);
     const ink = async (name: string, value: string) => {
       const field = inspector.getByRole("textbox", { name: name + " · HEX", exact: true });
       await field.fill(value);
@@ -476,7 +479,7 @@ it("shaped text, its outline and its shadow keep their registered pixels on the 
   await spin(page, copy.editor.centerX, 580);
   await spin(page, copy.editor.centerY, 704);
   await inspector.getByRole("checkbox", { name: copy.seams.toggle, exact: true }).check();
-  await page.locator(".ds-view-control button").nth(2).click();
+  await setStudioView(page, "both");
   // Enlarge the two independently rasterized faces before comparing individual
   // opaque ink interiors. All source and target positions stay in native units.
   const zoomIn = page.getByRole("button", { name: copy.workspace.zoomIn, exact: true });
@@ -613,7 +616,7 @@ it("shaped text, its outline and its shadow keep their registered pixels on the 
   }
   const { grid: wrappedGrid, pixels: targetPixels } = await sample("back");
   await inspector.getByRole("checkbox", { name: copy.seams.toggle, exact: true }).uncheck();
-  await page.getByRole("button", { name: copy.editor.clip, exact: true }).click();
+  await toggleStudioSetting(page, "clip");
   await expect(back.locator("[data-seam-source]")).toHaveCount(0);
   const { pixels: originalPixels } = await sample("front");
   // Place the same text natively on the receiving face with the measured photo

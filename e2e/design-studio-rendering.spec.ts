@@ -1,3 +1,10 @@
+import { editSelection, openTool } from "./studio-panels";
+import {
+  openStudioSettings,
+  confirmStudioSettings,
+  setStudioView,
+  toggleStudioSetting,
+} from "./studio-controls";
 import { vectorMaskURL } from "../src/modules/design-studio/editor/vector-hoodie";
 import { createHash } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
@@ -81,8 +88,10 @@ for (const dpr of [1, 2])
         const viewport = page.viewportSize()!;
         await page.setViewportSize({ ...viewport, width: viewport.width - 160 });
         await page.goto(`/${locale}/design-studio`);
+        await openTool(page, "artwork");
         await page.locator(".ds-artwork").first().click();
         await page.getByRole("button", { name: copy.properties.add, exact: true }).click();
+        await editSelection(page);
         await expect(page.locator(".ds-garments canvas")).toHaveCount(1);
         await expect.poll(async () => (await bitmap(page)).quality).toBe("high");
         await page.setViewportSize(viewport);
@@ -116,9 +125,9 @@ for (const dpr of [1, 2])
         const stable = await bitmap(page);
         for (const width of [90, 350, 110, 300, 250]) await numeric(page, copy.editor.width, width);
         expect(hash((await bitmap(page)).png)).toBe(hash(stable.png));
-        await page.locator(".ds-view-control button").nth(0).click();
+        await setStudioView(page, "front");
         await settled(page);
-        await page.locator(".ds-view-control button").nth(1).click();
+        await setStudioView(page, "back");
         await expect.poll(async () => hash((await bitmap(page)).png)).toBe(hash(stable.png));
         for (let i = 0; i < 4; i++)
           await page.getByRole("button", { name: copy.workspace.zoomIn, exact: true }).click();
@@ -182,13 +191,15 @@ for (const dpr of [1, 2])
       }) => {
         const copy = copies[locale];
         await page.goto(`/${locale}/design-studio`);
+        await openTool(page, "artwork");
         await page.locator(".ds-artwork").first().click();
         await page.getByRole("button", { name: copy.properties.add, exact: true }).click();
+        await editSelection(page);
         await numeric(page, copy.editor.width, 250);
         await numeric(page, copy.editor.centerX, 150);
         await numeric(page, copy.editor.centerY, 120);
-        const clip = page.getByRole("button", { name: copy.editor.clip, exact: true });
-        await expect(clip).toHaveAttribute("aria-pressed", "true");
+        const clip = page.locator(".ds-garments");
+        await expect(clip).toHaveAttribute("data-clipped", "true");
         const revision = await page.locator(".ds-page").getAttribute("data-document-revision"),
           undo = await page.locator(".ds-page").getAttribute("data-undo-count");
         const image = page.locator(".ds-garments .ds-garment-image");
@@ -209,23 +220,25 @@ for (const dpr of [1, 2])
         // Recovery is separate editor chrome, outside the selection frame and the print plane.
         await expect(image.locator(".ds-selection-recovery")).toBeVisible();
         const clipped = await white();
-        await clip.focus();
-        await page.keyboard.press("Space");
+        await openStudioSettings(page);
+        await page.locator("[data-setting=clip]").press("Space");
+        await confirmStudioSettings(page);
+        await expect(clip).toHaveAttribute("data-clipped", "false");
         const unclipped = await white();
         expect(unclipped - clipped).toBeGreaterThan(20);
         expect(clipped).toBe(0);
         await expect(page.locator(".ds-page")).toHaveAttribute("data-document-revision", revision!);
         await expect(page.locator(".ds-page")).toHaveAttribute("data-undo-count", undo!);
-        await clip.click();
+        await toggleStudioSetting(page, "clip");
         await expect(page.locator(".ds-garments .ds-object-hit")).toHaveCount(1);
         await page.getByRole("button", { name: copy.workspace.undo, exact: true }).click();
-        await expect(clip).toHaveAttribute("aria-pressed", "true");
+        await expect(clip).toHaveAttribute("data-clipped", "true");
         await page.getByRole("button", { name: copy.workspace.redo, exact: true }).click();
         await numeric(page, copy.editor.centerX, 887);
         await numeric(page, copy.editor.centerY, 0);
         // This crop lies entirely above the PNG rectangle. It exposes a second,
         // accidental crop if disabling the silhouette keeps a garment-sized canvas.
-        await clip.click();
+        await toggleStudioSetting(page, "clip");
         await page.getByRole("button", { name: copy.workspace.zoomIn, exact: true }).click();
         const viewport = page.locator(".ds-viewport");
         const view = (await viewport.boundingBox())!;
@@ -254,11 +267,11 @@ for (const dpr of [1, 2])
         expect(bottom - top).toBeGreaterThan(6);
         const crop = { x: hit.x, y: top, width: hit.width, height: bottom - top };
         const exposed = await cropWhitePixels(page, crop, "outside-garment-clip-off");
-        await clip.click();
+        await toggleStudioSetting(page, "clip");
         expect(
           exposed - (await cropWhitePixels(page, crop, "outside-garment-clip-on")),
         ).toBeGreaterThan(20);
-        await page.locator(".ds-view-control button").nth(2).click();
+        await setStudioView(page, "both");
         await settled(page);
         for (const side of ["front", "back"] as const)
           await expect(
@@ -285,10 +298,12 @@ for (const dpr of [1, 2])
 test("Both view keeps unclipped artwork visible over the neighboring mockup", async ({ page }) => {
   const copy = copies.en;
   await page.goto("/en/design-studio");
-  await page.locator(".ds-view-control button").nth(0).click();
+  await setStudioView(page, "front");
+  await openTool(page, "artwork");
   await page.locator(".ds-artwork").first().click();
   await page.getByRole("button", { name: copy.properties.add, exact: true }).click();
-  await page.locator(".ds-view-control button").nth(2).click();
+  await editSelection(page);
+  await setStudioView(page, "both");
   await settled(page);
   const sides = page.locator(".ds-garments .ds-garment-image");
   const front = (await sides.nth(0).boundingBox())!;
@@ -299,7 +314,7 @@ test("Both view keeps unclipped artwork visible over the neighboring mockup", as
   const crop = (await sides.nth(0).locator(".ds-object-hit").boundingBox())!;
   expect(crop.x).toBeGreaterThan(back.x);
   const clipped = await cropWhitePixels(page, crop, "both-sides-clip-on");
-  await page.getByRole("button", { name: copy.editor.clip, exact: true }).click();
+  await toggleStudioSetting(page, "clip");
   const shown = await cropWhitePixels(page, crop, "both-sides-clip-off");
   expect(shown - clipped).toBeGreaterThan(20);
   await expect(sides.nth(1).locator(".ds-object-hit")).toHaveCount(0);
@@ -312,6 +327,7 @@ for (const locale of ["en", "ar"] as const)
     const copy = copies[locale];
     await page.goto(`/${locale}/design-studio`);
     await expect(page.locator(".ds-context-toolbar")).toHaveCount(0);
+    await openTool(page, "artwork");
     await page.locator(".ds-artwork").first().click();
     await page.getByRole("button", { name: copy.properties.add, exact: true }).click();
     const toolbar = page.getByRole("toolbar", { name: copy.editor.contextActions });
@@ -322,7 +338,8 @@ for (const locale of ["en", "ar"] as const)
     await expect(toolbar).toBeVisible();
     await expect(toolbar).toBeInViewport({ ratio: 1 });
     await expect(toolbar).toHaveText("");
-    expect((await toolbar.boundingBox())!.height).toBeLessThan(60);
+    expect((await toolbar.boundingBox())!.width).toBeLessThan(60);
+    expect((await toolbar.boundingBox())!.height).toBeGreaterThan(300);
     await expect(
       toolbar.getByRole("button", { name: copy.editor.forward, exact: true }),
     ).toBeDisabled();
@@ -342,7 +359,7 @@ for (const locale of ["en", "ar"] as const)
     await wrap.click();
     await expect(wrap).toHaveAttribute("aria-pressed", "true");
     await page
-      .locator(".ds-transform-controls")
+      .locator(".ds-element-actions")
       .getByRole("button", { name: copy.editor.lock, exact: true })
       .click();
     await expect(
@@ -350,7 +367,7 @@ for (const locale of ["en", "ar"] as const)
     ).toBeDisabled();
     await expect(wrap).toBeDisabled();
     await page
-      .locator(".ds-transform-controls")
+      .locator(".ds-element-actions")
       .getByRole("button", { name: copy.editor.unlock, exact: true })
       .click();
     await page.getByRole("button", { name: copy.hand, exact: true }).click();

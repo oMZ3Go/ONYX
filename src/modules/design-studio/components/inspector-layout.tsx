@@ -6,16 +6,18 @@ export function InspectorLayout({
   section,
   tab,
   properties,
+  footer,
   layers,
 }: {
   compact: boolean;
   section?: "properties" | "layers";
   tab: WorkspaceState["inspectorTab"];
   properties: ReactNode;
+  footer: ReactNode;
   layers: ReactNode;
 }) {
   const scroller = useRef<HTMLDivElement>(null);
-  const positions = useRef({ element: 0, garment: 0, layers: 0 });
+  const positions = useRef({ element: 0, garment: 0, layers: 0, placement: 0 });
   useLayoutEffect(() => {
     if (compact && scroller.current) scroller.current.scrollTop = positions.current[tab];
   }, [compact, tab]);
@@ -33,6 +35,7 @@ export function InspectorLayout({
         {properties}
         {layers}
       </div>
+      {footer}
     </>
   );
 }

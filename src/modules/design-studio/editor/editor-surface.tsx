@@ -26,7 +26,7 @@ import {
   type GridRegistration,
   type SnapLines,
 } from "../grid";
-import { angle } from "./controller";
+import { rotateSelection } from "./rotation";
 import { needsViewportPaint } from "./paint-extent";
 import {
   selectionFrame,
@@ -65,6 +65,7 @@ export interface SurfaceProps extends LocalizedStudioProps {
   resizingColumns?: boolean;
   snapStep?: number;
   smartAlignment?: boolean;
+  rotationSnap?: boolean;
   editor: Editor;
   side: Side;
   interactive: boolean;
@@ -160,6 +161,7 @@ export default function EditorSurface({
   interactive,
   snapStep,
   smartAlignment,
+  rotationSnap = true,
   zoom,
   maskSrc,
   viewportFrame,
@@ -190,6 +192,7 @@ export default function EditorSurface({
     rect: DOMRect;
     grid?: GridRegistration;
     lines: SnapLines;
+    rotationPoint?: { x: number; y: number; bypass: boolean };
   } | null>(null);
   const frame = useRef(0),
     sample = useRef<{ x: number; y: number; bypass: boolean } | null>(null);
@@ -373,7 +376,9 @@ export default function EditorSurface({
   const selected = state.selection[side]
     .map((id) => doc.objectsById[id]!)
     .filter((o) => o?.visible && !o.locked);
-  const box = selected.length ? selectionFrame(selected.map(transforms)) : null;
+  const rotation = side === state.activeSide ? state.rotationPreview : undefined;
+  const box =
+    rotation?.frame ?? (selected.length ? selectionFrame(selected.map(transforms)) : null);
   // The pointer is captured on the editor surface, never on this grip. Check
   // committed frames so leaving a mask mid-drag cannot replace the active hit.
   const canRecover =
@@ -429,6 +434,21 @@ export default function EditorSurface({
         });
       return;
     }
+    if (g.operation === "rotate") {
+      if (p.x === g.box.centerX && p.y === g.box.centerY) return;
+      g.rotationPoint = point;
+      const last = controller.getSnapshot().rotationPreview;
+      const { transforms, preview } = rotateSelection(
+        g.before,
+        g.box,
+        g.start,
+        p,
+        last?.snapped ? last.frame.rotationDeg : null,
+        rotationSnap && !point.bypass,
+      );
+      controller.preview(transforms, g.id, preview);
+      return;
+    }
     if (dx === 0 && dy === 0) {
       g.lines = noSnapLines;
       host.current?.removeAttribute("data-snap-x");
@@ -438,57 +458,46 @@ export default function EditorSurface({
       controller.preview(g.before, g.id);
       return;
     }
-    if (g.operation !== "rotate" && g.operation !== "move") {
+    if (g.operation !== "move") {
       controller.preview(resizeSelection(g.before, g.box, g.operation, { x: dx, y: dy }), g.id);
       return;
     }
     let delta = { x: dx, y: dy };
-    if (g.operation === "move") {
-      if (g.grid && !point.bypass) {
-        const snapped = magneticMove(
-          { x: g.box.centerX, y: g.box.centerY },
-          delta,
-          g.grid,
-          g.lines,
-          { grid: Boolean(snapStep), garment: smartAlignment ? center : undefined },
-        );
-        g.lines = snapped.lines;
-        delta = snapped.delta;
-      } else g.lines = noSnapLines;
-      host.current?.toggleAttribute("data-snap-x", g.lines.x !== null);
-      host.current?.toggleAttribute("data-snap-y", g.lines.y !== null);
-      host.current?.toggleAttribute(
-        "data-smart-x",
-        smartAlignment === true && g.lines.x === center.x,
-      );
-      host.current?.toggleAttribute(
-        "data-smart-y",
-        smartAlignment === true && g.lines.y === center.y,
-      );
-    }
-    const rotation =
-      Math.atan2(p.y - g.box.centerY, p.x - g.box.centerX) -
-      Math.atan2(g.start.y - g.box.centerY, g.start.x - g.box.centerX);
+    if (g.grid && !point.bypass) {
+      const snapped = magneticMove({ x: g.box.centerX, y: g.box.centerY }, delta, g.grid, g.lines, {
+        grid: Boolean(snapStep),
+        garment: smartAlignment ? center : undefined,
+      });
+      g.lines = snapped.lines;
+      delta = snapped.delta;
+    } else g.lines = noSnapLines;
+    host.current?.toggleAttribute("data-snap-x", g.lines.x !== null);
+    host.current?.toggleAttribute("data-snap-y", g.lines.y !== null);
+    host.current?.toggleAttribute(
+      "data-smart-x",
+      smartAlignment === true && g.lines.x === center.x,
+    );
+    host.current?.toggleAttribute(
+      "data-smart-y",
+      smartAlignment === true && g.lines.y === center.y,
+    );
     controller.preview(
       Object.fromEntries(
-        Object.entries(g.before).map(([id, t]) => {
-          if (g.operation === "move")
-            return [id, { ...t, centerX: t.centerX + delta.x, centerY: t.centerY + delta.y }];
-          const x = t.centerX - g.box.centerX,
-            y = t.centerY - g.box.centerY;
-          return [
-            id,
-            {
-              ...t,
-              centerX: g.box.centerX + x * Math.cos(rotation) - y * Math.sin(rotation),
-              centerY: g.box.centerY + x * Math.sin(rotation) + y * Math.cos(rotation),
-              rotationDeg: angle(t.rotationDeg + (rotation * 180) / Math.PI),
-            },
-          ];
-        }),
+        Object.entries(g.before).map(([id, t]) => [
+          id,
+          { ...t, centerX: t.centerX + delta.x, centerY: t.centerY + delta.y },
+        ]),
       ),
       g.id,
     );
+  };
+  const bypassRotation = (bypass: boolean) => {
+    const g = gesture.current;
+    if (!rotationSnap || g?.operation !== "rotate" || controller.getGesture()?.id !== g.id) return;
+    const point = sample.current ?? g.rotationPoint;
+    if (!point || point.bypass === bypass) return;
+    sample.current = { ...point, bypass };
+    flush();
   };
   const start = (
     event: PointerEvent,
@@ -514,10 +523,12 @@ export default function EditorSurface({
     if (id) {
       if (event.shiftKey) {
         controller.select(side, [id], true);
+        editor.inspectSelection?.();
         return;
       }
       if (!state.selection[side].includes(id)) controller.select(side, [id]);
       else controller.setSide(side);
+      editor.inspectSelection?.();
     } else controller.setSide(side);
     if (!controller.begin(typeof operation === "object" ? selectedShape?.id : undefined)) return;
     host.current?.removeAttribute("data-snap-x");
@@ -582,6 +593,12 @@ export default function EditorSurface({
       data-revision={state.project.revision}
       data-selected={state.selection[side].join(",")}
       data-interactive={interactive}
+      onKeyDown={(event) => {
+        if (event.key === "Alt") bypassRotation(true);
+      }}
+      onKeyUp={(event) => {
+        if (event.key === "Alt") bypassRotation(false);
+      }}
       data-transforming={
         (smartAlignment || snapStep) &&
         side === state.activeSide &&
@@ -749,7 +766,10 @@ export default function EditorSurface({
                 }}
                 onPointerDown={(event) => start(event, id)}
                 onClick={(event) => {
-                  if (event.detail === 0) controller.select(side, [id], event.shiftKey);
+                  if (event.detail === 0) {
+                    controller.select(side, [id], event.shiftKey);
+                    editor.inspectSelection?.();
+                  }
                 }}
               >
                 {mask && (
@@ -776,6 +796,7 @@ export default function EditorSurface({
         <div
           key={selected.map((object) => object.id).join(",")}
           className="ds-selection-box"
+          data-rotation-snapped={rotation?.snapped}
           style={
             {
               "--ds-handle-unit": `${100 / zoom}px`,

@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { renderPixelRatio, MAX_SURFACE_PIXELS, toolbarPosition } from "./render-quality";
+import { renderPixelRatio, MAX_SURFACE_PIXELS, toolbarLayout } from "./render-quality";
 
 it("matches screen density without double-applying zoom to geometry", () => {
   expect(renderPixelRatio(600, 300, 1, 200)).toBe(2);
@@ -18,17 +18,15 @@ it("bounds large backing buffers instead of globally lowering DPR", () => {
   }
 });
 it("keeps contextual controls within narrow and wide viewports", () => {
-  for (const width of [288, 390, 1200])
-    for (const left of [-300, 100, 2000]) {
-      const p = toolbarPosition(
-        { left, top: 500, right: left + 70, bottom: 560 },
-        { width, height: 600 },
-      );
-      expect(p.left).toBeGreaterThanOrEqual(8);
-      expect(p.left + p.width).toBeLessThanOrEqual(width - 8);
-      expect(p.top).toBeGreaterThanOrEqual(8);
-      expect(p.top + p.height).toBeLessThanOrEqual(592);
-      expect(p.target).toBeGreaterThanOrEqual(width < 700 ? 44 : 34);
+  for (const width of [288, 390, 420, 1200])
+    for (const count of [7, 8, 9]) {
+      const rail = toolbarLayout(width, count);
+      const extent =
+        rail.columns * rail.target + (rail.columns - 1) * rail.gap + 2 * (rail.padding + 1);
+      expect(extent).toBeLessThanOrEqual(width);
+      expect(rail.target).toBe(44);
+      expect(rail.rows * rail.columns).toBeGreaterThanOrEqual(count);
+      if (width >= 420) expect(rail.rows).toBe(1);
     }
 });
 
@@ -42,10 +40,10 @@ it.each([
   [375, 7, 1],
   [390, 7, 1],
 ])("fits balanced rows of 44px touch targets in a %ipx preview", (width, columns, rows) => {
-  const p = toolbarPosition({ left: 30, top: 30, right: 70, bottom: 70 }, { width, height: 400 });
-  const inset = (p.padding + 1) * 2;
+  const p = toolbarLayout(width - 16, 7);
   expect(p.target).toBe(44);
-  expect(p.width).toBe(columns * 44 + (columns - 1) * p.gap + inset);
-  expect(p.height).toBe(rows * 44 + (rows - 1) * p.gap + inset);
-  expect(p.width).toBeLessThanOrEqual(width - 16);
+  expect(p.columns).toBe(columns);
+  expect(p.rows).toBe(rows);
+  const extent = columns * p.target + (columns - 1) * p.gap + (p.padding + 1) * 2;
+  expect(extent).toBeLessThanOrEqual(width - 16);
 });
