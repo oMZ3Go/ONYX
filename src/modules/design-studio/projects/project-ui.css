@@ -298,7 +298,7 @@
   height: 15px;
 }
 .ds-page dialog.ds-project-dialog {
-  --ds-overlay-max-width: 440px;
+  --ds-overlay-max-width: 544px;
 }
 .ds-project-dialog .ds-overlay-heading h2 {
   display: flex;
@@ -618,5 +618,37 @@
   from {
     opacity: 0;
     transform: translateY(5px);
+  }
+}
+
+.ds-page .ds-project-dialog .ds-overlay-heading h2 {
+  font-size: clamp(1rem, 3vw, 1.18rem);
+  text-wrap: balance;
+}
+.ds-project-dialog-actions button {
+  justify-content: center;
+  min-height: 40px;
+}
+.ds-page .ds-project-notice button:not([aria-label]) {
+  flex-shrink: 0;
+}
+.ds-page .ds-project-notice span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 550px) {
+  .ds-project-dialog-actions {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+  .ds-project-dialog-actions button {
+    min-height: 44px;
+  }
+  .ds-page .ds-project-notice {
+    gap: 4px;
+    font-size: 0.76rem;
+  }
+  .ds-page .ds-project-notice > svg {
+    display: none;
   }
 }

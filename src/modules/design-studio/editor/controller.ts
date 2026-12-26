@@ -107,7 +107,9 @@ export class EditorController {
   readonly uploads = new UploadRepository((id) => {
     const uses = (side: SideDocument) =>
       Object.values(side.objectsById).some(
-        (object) => (object.kind === "image" || object.kind === "artwork") && object.assetId === id,
+        (object) =>
+          (object.kind === "image" || object.kind === "artwork") &&
+          (object.assetId === id || object.sourceAssetId === id),
       );
     return (
       uses(this.state.project.sides.front) ||
@@ -406,7 +408,9 @@ export class EditorController {
     const referenced = new Set(
       Object.values(sides).flatMap((doc) =>
         Object.values(doc.objectsById).flatMap((object) =>
-          object.kind === "image" || object.kind === "artwork" ? [object.assetId] : [],
+          object.kind === "image" || object.kind === "artwork"
+            ? [object.assetId, object.sourceAssetId]
+            : [],
         ),
       ),
     );
@@ -502,6 +506,51 @@ export class EditorController {
       },
       part,
     );
+  }
+  /** Only the target reference changes. The first source remains a direct dependency,
+   * even when a second revision replaces the last placement of an earlier master. */
+  proposeMaster(id: string, assetId: string, base: EditorProject) {
+    const side = this.state.activeSide,
+      doc = base.sides[side],
+      o = doc.objectsById[id];
+    const asset = this.uploads.resolve(assetId);
+    const current = () =>
+      this.state.project === base &&
+      this.state.activeSide === side &&
+      this.state.selection[side].length === 1 &&
+      this.editable()[0] === o &&
+      !this.gesture &&
+      this.uploads.resolve(assetId) === asset;
+    if (!asset || !current() || !o || (o.kind !== "image" && o.kind !== "artwork"))
+      throw Error("stale");
+    if (o.assetId === assetId) return;
+    const updated = { ...o, assetId, sourceAssetId: o.sourceAssetId ?? o.assetId };
+    const after = { ...doc, objectsById: { ...doc.objectsById, [id]: updated } };
+    const sides = { ...base.sides, [side]: after };
+    const assets = { ...base.assets, [assetId]: asset.record };
+    if (
+      o.sourceAssetId &&
+      !Object.values(sides).some((face) =>
+        Object.values(face.objectsById).some(
+          (item) => "assetId" in item && item.assetId === o.assetId,
+        ),
+      )
+    )
+      delete assets[o.assetId];
+    const project = parseEditorProject({
+      ...base,
+      sides,
+      assets,
+      revision: base.revision + 1,
+      updatedAt: this.now(),
+    });
+    return {
+      project,
+      commit: () => {
+        if (!current()) throw Error("stale");
+        this.commit(side, after, assets);
+      },
+    };
   }
   editImage(id: string, draft: ImageDraft) {
     const side = this.state.activeSide,

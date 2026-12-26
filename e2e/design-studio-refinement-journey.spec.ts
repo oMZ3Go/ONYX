@@ -111,6 +111,7 @@ async function applyImage(page: Page, bytes: Buffer, circle: boolean) {
   );
 }
 async function create(page: Page, originals: Buffer[]) {
+  await page.addInitScript(() => Reflect.set(window, "ONYX_ENABLE_WRAP_TOOLS", true));
   await page.goto("/en/design-studio");
   await page.locator(".ds-arrange-done").click();
   await setStudioView(page, "front");

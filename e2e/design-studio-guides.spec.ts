@@ -40,6 +40,7 @@ for (const locale of ["en", "ar"] as const) {
     await setStudioTheme(page, locale === "en" ? "dark" : "light");
     await openTool(page, "artwork");
     await page.locator(".ds-library-add").first().click();
+    await openTool(page, "artwork");
     await page.locator(".ds-library-add").nth(1).click();
     await editSelection(page);
     const xInput = page.getByRole("spinbutton", {

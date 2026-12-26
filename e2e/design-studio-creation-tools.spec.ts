@@ -1,4 +1,4 @@
-import { editSelection } from "./studio-panels";
+import { editSelection, openTool } from "./studio-panels";
 import { setStudioView, selectMobileTab } from "./studio-controls";
 import { expect, test } from "./browser-test";
 import ar from "../messages/ar.json";
@@ -116,6 +116,7 @@ for (const locale of ["en", "ar"] as const) {
     await expect(preview).toBeFocused();
     await expect(inspect).toHaveAttribute("aria-pressed", "false");
     await add.click();
+    await openTool(page, "shapes");
     await add.click();
     await expect(page.locator('[data-editor-side="front"] .ds-object-hit')).toHaveCount(2);
     await expect(page.locator('[data-editor-side="back"] .ds-object-hit')).toHaveCount(0);

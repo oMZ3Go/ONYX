@@ -1,3 +1,4 @@
+import { wrapToolsAvailable } from "./availability";
 import { useId, useState, useRef } from "react";
 import { clickedBackdrop, useStudioDialog } from "../components/use-studio-dialog";
 import { StudioOverlayHeading } from "../components/studio-overlay-heading";
@@ -201,16 +202,18 @@ export function GarmentActions({
                   }}
                 />
               )}
-              <label className="ds-place-orientation">
-                <input
-                  type="checkbox"
-                  checked={wrap}
-                  disabled={!!part && !hasPartOnSide(part, target)}
-                  onChange={(e) => setWrap(e.target.checked)}
-                />
-                {copy.seams.title}
-              </label>
-              {part && !hasPartOnSide(part, target) && (
+              {wrapToolsAvailable && (
+                <label className="ds-place-orientation">
+                  <input
+                    type="checkbox"
+                    checked={wrap}
+                    disabled={!!part && !hasPartOnSide(part, target)}
+                    onChange={(e) => setWrap(e.target.checked)}
+                  />
+                  {copy.seams.title}
+                </label>
+              )}
+              {wrapToolsAvailable && part && !hasPartOnSide(part, target) && (
                 <p className="ds-subtle">{parts.localOnly}</p>
               )}
             </>

@@ -20,7 +20,7 @@ const paths = new WeakMap<ImageMask, Path2D>();
  * The clip lives inside that transform. No per-layer backing canvas. */
 export function drawEditedImage(
   ctx: CanvasRenderingContext2D,
-  image: HTMLImageElement | ImageBitmap,
+  image: HTMLImageElement | ImageBitmap | HTMLCanvasElement,
   draft: ImageDraft,
   width: number,
   height: number,

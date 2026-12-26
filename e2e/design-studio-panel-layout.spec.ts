@@ -90,6 +90,7 @@ for (const [locale, theme, width, height] of [
     await screenshot("library");
     if (compact) await page.locator(".ds-sheet-fullscreen").click();
     const place = async (index: number) => {
+      await openTool(page, "artwork");
       await page.locator(".ds-artwork").nth(index).click();
       if (compact) {
         await page.locator(".ds-image-preview:modal .ds-preview-add").click();

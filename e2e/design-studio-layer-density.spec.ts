@@ -19,7 +19,10 @@ for (const mobile of [false, true]) {
           await page.goto("/" + locale + "/design-studio");
           await setStudioView(page, "both");
           await openTool(page, "artwork");
-          for (let i = 0; i < 7; i++) await page.locator(".ds-library-add:visible").first().click();
+          for (let i = 0; i < 7; i++) {
+            await openTool(page, "artwork");
+            await page.locator(".ds-library-add:visible").first().click();
+          }
           if (mobile) {
             await page.setViewportSize({ width: 375, height: 812 });
             await selectMobileTab(page, "layers");
@@ -38,7 +41,8 @@ for (const mobile of [false, true]) {
             await expect(order).toHaveCount(0);
             await expect(
               panel.getByRole("button", { name: copy.layers.down, exact: true }),
-            ).toBeEnabled();
+            ).toHaveCount(0);
+            await expect(panel.locator(".ds-layer-grip").first()).toBeEnabled();
             await expect(panel.locator(".ds-layer-edit")).toBeInViewport({ ratio: 0.99 });
             for (const view of [
               { width: 390, height: 844 },

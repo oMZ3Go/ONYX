@@ -15,7 +15,7 @@
   gap: 2px;
 }
 .ds-vector-modes button,
-.ds-vector-placement .ds-vector-preview {
+.ds-vector-actions .ds-vector-preview {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -35,7 +35,7 @@
   color: var(--ds-selected-ink);
 }
 .ds-vector-modes svg,
-.ds-vector-placement .ds-vector-preview svg {
+.ds-vector-actions .ds-vector-preview svg {
   width: 17px;
   height: 17px;
   flex: 0 0 auto;
@@ -50,11 +50,11 @@
   font-size: 0.86rem;
   overflow-wrap: anywhere;
 }
-.ds-vector-placement .ds-add-reference {
+.ds-vector-actions .ds-add-reference {
   margin: 0;
   padding-inline: 5px;
 }
-.ds-vector-placement .ds-vector-preview {
+.ds-vector-actions .ds-vector-preview {
   color: var(--ds-icon-accent);
   background: var(--ds-panel-inset);
   min-width: 34px;
@@ -241,19 +241,19 @@
 }
 @media (hover: hover) {
   .ds-vector-grid .ds-vector-card:hover,
-  .ds-vector-placement .ds-vector-preview:hover {
+  .ds-vector-actions .ds-vector-preview:hover {
     border-color: var(--ds-icon-accent);
     background: var(--ds-hover);
   }
 }
 @media (pointer: coarse), (max-width: 999px) {
   .ds-vector-modes button,
-  .ds-vector-placement .ds-vector-preview,
+  .ds-vector-actions .ds-vector-preview,
   .ds-vector-toggle,
   .ds-vector-range input {
     min-height: 44px;
   }
-  .ds-vector-placement .ds-vector-preview {
+  .ds-vector-actions .ds-vector-preview {
     min-width: 44px;
   }
 }
@@ -397,4 +397,12 @@
   .ds-vector-navigation:has(.ds-type-field) {
     grid-template-columns: 1fr;
   }
+}
+
+.ds-page .ds-stroke-position {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.ds-stroke-position button {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }

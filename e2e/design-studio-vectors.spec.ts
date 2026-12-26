@@ -44,6 +44,7 @@ for (const locale of ["en", "ar"] as const) {
       await dialog.press("Escape");
       await expect(library.locator(".ds-vector-preview")).toBeFocused();
       await library.locator(".ds-vector-add").click();
+      await openTool(page, "shapes");
       await library.locator(".ds-vector-add").click();
       await expect(page.locator(".ds-object-hit")).toHaveCount(2);
       await showLayers(page);
@@ -80,6 +81,7 @@ for (const locale of ["en", "ar"] as const) {
       await picker.fill("#238b76");
       await expect(root).toHaveAttribute("data-undo-count", "4");
       await expect.poll(() => inkPixels(page, [35, 139, 118])).toBeGreaterThan(10);
+      await openTool(page, "shapes");
       await category.selectOption("symbols");
       await library.locator('[data-vector-id="broken-heart"]').click();
       await expect(library.locator(".ds-vector-placement input[type=color]")).toHaveCount(0);
@@ -102,6 +104,7 @@ for (const locale of ["en", "ar"] as const) {
       await setStudioView(page, "both");
       await openTool(page, "shapes");
       const lib = page.locator(".ds-vector-library");
+      await openTool(page, "shapes");
       await lib.getByRole("button", { name: copy.vectors.shapes, exact: true }).click();
       await lib
         .getByRole("button", { name: copy.workspace.front + " · " + copy.editor.placementSide })
@@ -215,6 +218,7 @@ test.describe("compact vector library", () => {
     await page.goto("/ar/design-studio");
     await selectMobileTab(page, "shapes");
     const lib = page.locator(".ds-vector-library:visible");
+    await openTool(page, "shapes");
     await lib.getByRole("button", { name: copy.vectors.shapes, exact: true }).tap();
     await lib.locator('[data-vector-id="ring"]').tap();
     await page.locator(".ds-image-preview:modal .ds-preview-add").tap();
@@ -286,6 +290,7 @@ test("the same dimension link applies to catalog artwork, uploads, text, sticker
   await lib.locator(".ds-vector-card").first().click();
   await lib.locator(".ds-vector-add").click();
   await checkFrame();
+  await openTool(page, "shapes");
   await lib.getByRole("button", { name: copy.vectors.shapes, exact: true }).click();
   await lib.locator('[data-vector-id="rectangle"]').click();
   await lib.locator(".ds-vector-add").click();

@@ -1,3 +1,4 @@
+import { StrokePosition } from "./stroke-alignment";
 import { useId, useState, type ReactNode } from "react";
 import type { StudioCopy } from "../types";
 import { textLimits, type TextSettings } from "../editor/text-model";
@@ -22,7 +23,13 @@ export function TypeNumber({
 }) {
   const [draft, setDraft] = useState<string | null>(null);
   const message = useId();
-  const n = Number(draft);
+  const normalized =
+    draft
+      ?.trim()
+      .replace(/[٠-٩۰-۹]/g, (c) => String(c.charCodeAt(0) & 15))
+      .replace("−", "-")
+      .replace(/[٫,]/, ".") ?? "";
+  const n = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(normalized) ? Number(normalized) : NaN;
   const invalid =
     draft !== null && (!draft.trim() || !Number.isFinite(n) || n < range.min || n > range.max);
   const finish = () => {
@@ -34,10 +41,14 @@ export function TypeNumber({
     <label className="ds-type-field">
       <span>{label}</span>
       <input
-        type="number"
+        type="text"
+        inputMode="decimal"
+        role="spinbutton"
+        aria-valuemin={range.min}
+        aria-valuemax={range.max}
+        aria-valuenow={invalid || draft === null ? value : n}
         dir="ltr"
         aria-label={label}
-        step="any"
         min={range.min}
         max={range.max}
         disabled={disabled}
@@ -47,6 +58,20 @@ export function TypeNumber({
         onChange={(e) => setDraft(e.target.value)}
         onBlur={finish}
         onKeyDown={(e) => {
+          if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+            e.preventDefault();
+            setDraft(
+              String(
+                Math.max(
+                  range.min,
+                  Math.min(
+                    range.max,
+                    (invalid || draft === null ? value : n) + (e.key === "ArrowUp" ? 1 : -1),
+                  ),
+                ),
+              ),
+            );
+          }
           if (e.key === "Enter") {
             e.preventDefault();
             finish();
@@ -58,7 +83,7 @@ export function TypeNumber({
         }}
       />
       {invalid && (
-        <small id={message}>
+        <small role="alert" id={message}>
           {error}{" "}
           <bdi>
             {range.min}–{range.max}
@@ -172,7 +197,9 @@ export function TextEffects({
           type="checkbox"
           checked={!!s.stroke}
           onChange={(e) =>
-            update({ stroke: e.target.checked ? { color: "#102e40", width: 2 } : null })
+            update({
+              stroke: e.target.checked ? { color: "#102e40", width: 2 } : null,
+            })
           }
         />{" "}
         <StudioIcon className="ds-label-icon" name="stroke" />
@@ -186,6 +213,11 @@ export function TextEffects({
             copy={copy}
             preview={(ink) => preview("stroke", ink)}
             change={(color) => update({ stroke: { ...s.stroke!, color } })}
+          />
+          <StrokePosition
+            copy={copy}
+            value={s.stroke.alignment ?? "outer"}
+            change={(alignment) => update({ stroke: { ...s.stroke!, alignment } })}
           />
           <TypeNumber
             label={labels.strokeWidth}

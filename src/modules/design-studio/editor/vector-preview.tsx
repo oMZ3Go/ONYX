@@ -71,22 +71,54 @@ export function VectorPreview(props: PreviewProps) {
         filter={shadow ? `url(#${filterId})` : undefined}
         transform={`rotate(${t?.rotationDeg ?? 0}) scale(${t?.flipX ? -1 : 1} ${t?.flipY ? -1 : 1}) translate(${-width / 2} ${-height / 2}) scale(${width / w} ${height / h}) translate(${-x} ${-y})`}
       >
-        {drawing.paths.map((path, i) => (
-          <path
-            key={i}
-            d={path.d}
-            fillRule="evenodd"
-            fill={path.fill?.color ?? "none"}
-            fillOpacity={path.fill?.opacity}
-            stroke={path.stroke?.color}
-            strokeOpacity={path.stroke?.opacity}
-            strokeWidth={path.stroke?.width}
-            strokeLinecap={path.stroke?.style === "dot" ? "round" : path.stroke?.cap}
-            strokeLinejoin={path.stroke?.join}
-            strokeMiterlimit={2}
-            strokeDasharray={path.stroke ? strokeDash(path.stroke).join(" ") : undefined}
-          />
-        ))}
+        {drawing.paths.map((path, i) => {
+          const placement = path.stroke?.alignment;
+          const aligned = placement && placement !== "center";
+          const clip = filterId + "-ink-" + i;
+          return (
+            <g key={i}>
+              {aligned && (
+                <>
+                  <defs>
+                    <clipPath id={clip}>
+                      <path
+                        clipRule="evenodd"
+                        d={
+                          path.d +
+                          (placement === "outer"
+                            ? " M" + x + " " + y + " h" + w + " v" + h + " h" + -w + "z"
+                            : "")
+                        }
+                      />
+                    </clipPath>
+                  </defs>
+                  {path.fill && (
+                    <path
+                      d={path.d}
+                      fillRule="evenodd"
+                      fill={path.fill.color}
+                      fillOpacity={path.fill.opacity}
+                    />
+                  )}
+                </>
+              )}
+              <path
+                clipPath={aligned ? "url(#" + clip + ")" : undefined}
+                d={path.d}
+                fillRule="evenodd"
+                fill={aligned ? "none" : (path.fill?.color ?? "none")}
+                fillOpacity={path.fill?.opacity}
+                stroke={path.stroke?.color}
+                strokeOpacity={path.stroke?.opacity}
+                strokeWidth={path.stroke ? path.stroke.width * (aligned ? 2 : 1) : undefined}
+                strokeLinecap={path.stroke?.style === "dot" ? "round" : path.stroke?.cap}
+                strokeLinejoin={path.stroke?.join}
+                strokeMiterlimit={2}
+                strokeDasharray={path.stroke ? strokeDash(path.stroke).join(" ") : undefined}
+              />
+            </g>
+          );
+        })}
       </g>
     </svg>
   );

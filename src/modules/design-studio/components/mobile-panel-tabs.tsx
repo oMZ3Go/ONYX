@@ -3,11 +3,12 @@ import type { LibrarySection, LocalizedStudioProps, Panel } from "../types";
 import { MobileMenu } from "./mobile-menu";
 import { StudioIcon } from "./studio-icon";
 
-export type MobileTab = LibrarySection | "properties" | "layers";
+export type MobileTab = LibrarySection | "home" | "properties" | "layers";
 const libraryTabs = ["artwork", "upload", "text", "shapes", "saved"] as const;
 const inspectorTabs = ["properties", "layers"] as const;
 
 export function mobileTabLabel(tab: MobileTab, copy: LocalizedStudioProps["copy"]) {
+  if (tab === "home") return copy.library.title;
   if (tab === "properties") return copy.arrangement.properties;
   if (tab === "layers") return copy.layers.title;
   return copy.tools[tab];
@@ -15,6 +16,8 @@ export function mobileTabLabel(tab: MobileTab, copy: LocalizedStudioProps["copy"
 
 export function MobileTabIcon({ tab }: { tab: MobileTab }) {
   switch (tab) {
+    case "home":
+      return <StudioIcon name="folder" />;
     case "artwork":
       return <Icon name="image" />;
     case "text":
@@ -57,8 +60,10 @@ export function MobileTabMenu({
         <>
           {group === "all" && selected ? (
             <MobileTabIcon tab={selected} />
+          ) : library ? (
+            <StudioIcon name="folder" />
           ) : (
-            <Icon name={library ? "image" : "adjustments"} />
+            <Icon name="adjustments" />
           )}
           <span>{title}</span>
           <StudioIcon name="chevron" className="ds-menu-chevron" />

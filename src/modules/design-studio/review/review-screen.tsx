@@ -1,3 +1,4 @@
+import { focusDialogButton } from "../components/use-studio-dialog";
 import { ReviewStage } from "./review-stage";
 import { hoodieSwatch } from "../components/garment-presentation";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -332,6 +333,7 @@ export function ReviewScreen({
             <footer className="ds-review-actions">
               <button
                 className="ds-review-save"
+                onClickCapture={focusDialogButton}
                 type="button"
                 ref={save}
                 disabled={locked || !proof?.urls || invalid}

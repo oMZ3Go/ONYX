@@ -52,7 +52,8 @@ test("upload border follows one path through drag, picker cancellation, import a
   await openTool(page, "upload");
   const zone = page.locator(".ds-upload-drop"),
     edge = zone.locator(".ds-drop-light");
-  await expect(edge).toHaveAttribute("pathLength", "100");
+  await expect(zone.locator(".ds-drop-border rect")).toHaveCount(1);
+  await expect(edge).toHaveCSS("stroke-dasharray", "6px, 5px");
   await expect(edge).toHaveCSS("animation-play-state", "running");
   const rate = () => edge.evaluate((el) => el.getAnimations()[0]?.playbackRate);
   await expect.poll(rate).toBe(1);
@@ -197,6 +198,6 @@ test("High popover samples the same background throughout its first visible fram
     return { samples, final, supported };
   });
   expect(frames.samples.length).toBeGreaterThan(0);
-  expect(frames.final).toEqual(frames.supported ? "blur(16px)" : "none");
+  expect(frames.final).toEqual(frames.supported ? "blur(18px)" : "none");
   expect([...new Set(frames.samples)]).toEqual([frames.final]);
 });

@@ -1,3 +1,4 @@
+import { decodePng, isMaster, masterLimits } from "../pixels/png";
 import type { AssetRecord } from "./document";
 import { decodeOriginal, releaseOriginal } from "./decoded-image";
 import {
@@ -75,11 +76,10 @@ export class UploadRepository {
     this.publish();
   }
   collect() {
-    const previous = this.entries.size;
     for (const [id, entry] of this.entries) {
       if (!entry.listed && !this.isReferenced(id)) this.release(id, entry.asset);
     }
-    if (this.entries.size !== previous) this.publish();
+    // Only hidden entries are collected. The public upload snapshot stays stable.
   }
   private release(id: string, asset: UploadedAsset) {
     this.entries.delete(id);
@@ -93,6 +93,12 @@ export class UploadRepository {
     this.publish();
   }
   async importFile(file: File, signal: AbortSignal, onDecoding?: () => void) {
+    return this.ingest(file, signal, false, onDecoding);
+  }
+  async stageMaster(blob: Blob, signal: AbortSignal) {
+    return this.ingest(new File([blob], "master.png", { type: "image/png" }), signal, true);
+  }
+  private async ingest(file: File, signal: AbortSignal, master: boolean, onDecoding?: () => void) {
     if (this.pending) throw new ImageImportError("budget");
     const pending = new AbortController();
     const abort = () => pending.abort();
@@ -102,22 +108,25 @@ export class UploadRepository {
     check();
     if (!globalThis.crypto?.subtle) throw new ImageImportError("unavailable");
     if (!file.size) throw new ImageImportError("invalid");
-    if (file.size > uploadPolicy.fileBytes) throw new ImageImportError("largeFile");
+    if (file.size > (master ? masterLimits.fileBytes : uploadPolicy.fileBytes))
+      throw new ImageImportError("largeFile");
     this.pending = pending;
     signal.addEventListener("abort", abort, { once: true });
     let url: string | undefined, thumbnail: string | undefined;
     try {
       const bytes = await file.arrayBuffer();
       check();
-      const info = inspectRaster(bytes);
-      checkFileLabel(file, info.mime);
+      const info = master ? (await decodePng(bytes, true, signal))! : inspectRaster(bytes);
+      const mime = "mime" in info ? info.mime : "image/png";
+      checkFileLabel(file, mime);
       const hash = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)), (x) =>
         x.toString(16).padStart(2, "0"),
       ).join("");
       check();
-      const id = "local-" + hash;
+      const id = (master ? "master-" : "local-") + hash;
       const existing = this.entries.get(id);
       if (existing) {
+        if (master) return { status: "duplicate" as const, asset: existing.asset };
         const duplicate = existing.listed;
         existing.listed = true;
         this.publish();
@@ -128,10 +137,18 @@ export class UploadRepository {
       }
       // Reserve original bytes, an RGBA decode, and bounded thumbnail raster + PNG.
       const cost = file.size + info.width * info.height * 4 + uploadPolicy.thumbnailEdge ** 2 * 9;
-      const total = [...this.entries.values()].reduce((sum, entry) => sum + entry.cost, cost);
-      if (this.entries.size >= uploadPolicy.assets || total > uploadPolicy.projectBytes)
+      const pool = [...this.entries.values()].filter((e) => isMaster(e.asset.record.id) === master);
+      const total = pool.reduce(
+        (sum, e) => sum + (master ? e.asset.original.size : e.cost),
+        master ? file.size : cost,
+      );
+      if (
+        master
+          ? total > masterLimits.historyBytes
+          : pool.length >= uploadPolicy.assets || total > uploadPolicy.projectBytes
+      )
         throw new ImageImportError("budget");
-      const original = file.slice(0, file.size, info.mime);
+      const original = file.slice(0, file.size, mime);
       url = URL.createObjectURL(original);
       onDecoding?.();
       const image = await decodeOriginal(url, pending.signal);
@@ -155,15 +172,16 @@ export class UploadRepository {
         record: {
           id,
           sha256: hash,
-          mime: info.mime,
+          mime,
           byteLength: file.size,
           pixels: { width, height },
           source: { kind: "local" },
         },
       };
-      this.entries.set(id, { asset, listed: true, cost });
+      this.entries.set(id, { asset, listed: !master, cost });
+      if (master) releaseOriginal(url);
       url = thumbnail = undefined;
-      this.publish();
+      if (!master) this.publish();
       return { status: "imported" as const, asset };
     } catch (error) {
       check();

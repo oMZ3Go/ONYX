@@ -12,9 +12,9 @@ The v1 writer keeps `application` equal to `ONYX Studio Phase 03.2` across these
 | [Blue Atelier](../spikes/evidence/studio-vector/blue-atelier.ox)                                                                          | `registration: "onyx-hoodie-svg-v1"`, `color: "blue"`, no `material` | Original registered SVG shading             | No size, one item |
 | [Dawn](../spikes/evidence/studio-refinement/dawn.ox)                                                                                      | Same registration and color with `material: "cotton-v1"`             | Registered cotton WebPs                     | L, two items      |
 
-The required feature list starts with `["ONYX document v2", "studio-preview-1", "ZIP32 STORE", "embedded OFL fonts"]`. Append `cotton-v1` when the garment has this material, then `imageEdit v1` when an image layer has an edit record, then `textScale v1` when a text layer has either scale field. Check both sides, including hidden layers. Size and quantity do not add a marker. Import checks the exact array, including order.
+The required feature list starts with `["ONYX document v2", "studio-preview-1", "ZIP32 STORE", "embedded OFL fonts"]`. Append the material if present (`cotton-v1` or `fleece-v2`), then `imageEdit v1` for image or catalog geometry edits (including explicit catalog crops), `textScale v1` for either text scale axis, `strokeAlignment v1` for any explicit contour alignment, then `rgbaMaster v1` for applied raster assets. Omit each absent capability. Check both sides, including hidden layers. Size and quantity do not add a marker. Import checks the exact array, including order.
 
-Both registered profiles carry the same six SVGs and support black, white and blue. Cotton also supplies `garment/materials/{front,back}-{black,white,blue}.webp` for offline color changes. Use the pair for the selected color in place of SVG shading. Preserve an absent material field on earlier designs so reopening or re-exporting them retains their original appearance. Registration, garment cuts and artwork coordinates stay fixed across dyes.
+Both registered profiles carry the same six SVGs and support black, white and blue. Fleece embeds all six approved `garment/materials/{front,back}-{black,white,blue}.svg` variants. Cotton also supplies `garment/materials/{front,back}-{black,white,blue}.webp` for offline color changes. Use the pair for the selected color in place of SVG shading. Preserve an absent material field on earlier designs so reopening or re-exporting them retains their original appearance. Registration, garment cuts and artwork coordinates stay fixed across dyes.
 
 ## Editable text proportions
 
@@ -24,13 +24,32 @@ Shape complete lines at the original `typography.layoutWidth`, including the ori
 
 ## Editable image masks
 
-When any uploaded image layer carries an `imageEdit` record, the manifest adds `imageEdit v1` to its requirements. The importer verifies the requirements against the parsed document. Existing files without this field retain their original pixel crop and require no conversion. The asset ID still references the original, upright decoded image and the archive stores its original bytes once. Duplicated layers have independent editing records.
+When any uploaded image layer carries an `imageEdit` record, the manifest adds `imageEdit v1` to its requirements. The importer verifies the requirements against the parsed document. Existing files without this field retain their original pixel crop and require no conversion. For geometry-only changes the asset ID still references the original upright image, stored once. Duplicated layers have independent editing records.
 
 The existing `crop` rectangle describes the editing frame in upright original pixels at 1×. The optional `imageEdit` record contains exactly `version: 1`, `centerX`, `centerY`, `zoom` and `mask`. The two center coordinates are fractions of the original width and height in [0, 1]. Sample a rectangle of size `(crop.width, crop.height) / zoom` about this point. It must fit entirely inside the original. Zoom ranges from 1 to 8 inclusive.
 
 Apply the mask inside the resulting frame. A built-in mask contains only `type`, one of `rectangle`, `rounded-rectangle`, `circle`, `ellipse`, `triangle`, `star`, `heart` or `hexagon`. A custom mask contains `type: "custom"` and `points`, an ordered array of 3 to 512 `{x, y}` pairs normalized to the frame. Close the polygon from the last point to the first and use even-odd fill. The absolute signed area must be at least 0.0002 in normalized units. A bounded simplification step discards redundant freehand samples before storage. Mask data never contains supplied SVG, path commands, URLs or browser objects.
 
-The local result moves with the layer through flips, scale, rotation, garment placement and seam projection. Garment-part visibility remains registered to the fabric on each receiving face. Native exports sample the decoded original, including its alpha. The interactive canvas reuses a display-sized buffer during drawing. Apply commits the draft as one undoable change for a placed image.
+The local result moves with the layer through flips, scale, rotation, garment placement and seam projection. Garment-part visibility remains registered to the fabric on each receiving face. Native exports sample the current image asset, including its alpha. The interactive canvas reuses a display-sized buffer during drawing. Apply commits the draft as one undoable change for a placed image.
+
+## Applied pixel assets
+
+The additive `rgbaMaster v1` capability retains document schema 2. A placed `image` or raster `artwork` has exactly one current `assetId`. With this feature its value is `master-<sha256>` using the lowercase digest of the complete encoded PNG. Its required `sourceAssetId` directly identifies the initial `local-<sha256>` upload or original catalog record. This source must exist, have the same upright dimensions and never itself be a master. A non-master layer omits `sourceAssetId`. A document without masters needs no migration. Reject unsupported requirements, dangling references, circular dependencies, unreferenced masters and changes in image dimensions, resource identity or rights.
+
+The generated local record has MIME `image/png`. Its manifest entry in `originals` is always unlisted with path `assets/images/master-<sha256>.png`. The ID is a content key, independent of the customer-facing layer name. Upload originals retain the exact input file, filename, metadata and listing unless explicitly removed from Upload. Unlisting an upload still required by a layer preserves its bytes as a hidden dependency. Catalog bytes resolve through the installed resource manifest. A project stores its own upload shelf and dependencies. History and temporary previews do not travel. Identical master files share a single reference. A second edit reads the first result and retains the direct original link.
+
+The strict master profile is an upright, noninterlaced RGBA8 PNG with unassociated alpha. Chunks must appear in this order.
+
+1. IHDR, color type 6, depth 8, compression and filter methods 0
+2. sRGB with rendering intent 0
+3. One IDAT zlib stream, Sub filter on each row
+4. IEND
+
+Check the signature, dimensions, chunk sizes, CRCs, inventory, SHA-256, exact row count, filters and inflated byte count `height × (1 + 4 × width)`. The reader rejects arbitrary metadata, unknown chunks and trailing bytes. No ICC, EXIF transform, physical scale, filter recipe, neural mask or render-time model is required. A master represents the entire upright image before crop, mask, object opacity, mirroring, rotation, scaling or fabric clipping. Fade widths refer to that grid. Any later crop can hide the fade. Interpret alpha continuously and apply placement geometry once. See [processing and extraction](studio-pixel-editing.md).
+
+## Contour alignment
+
+`strokeAlignment v1` allows `alignment` equal to `inner`, `center` or `outer` on shape strokes and `typography.stroke` for text. An open line only permits the legacy centered stroke. Omitted alignment retains the legacy centered shape stroke and text painted with centered stroke under fill, leaving the outer half visible. An explicit outside stroke has a full stroke width outside the contour. Use even-odd geometry including counters, transform the padded local frame and apply layer opacity once. Text, shapes, stickers, fonts and old seam mappings stay editable. Hiding the wrap tool has no effect on existing mapping records.
 
 ## Container
 
@@ -66,7 +85,7 @@ Paths use ASCII letters, digits, periods, underscores, hyphens, tildes and forwa
 
 ## Geometry and extraction
 
-The registered origin is the upper left on each side. Positive X goes right and positive Y goes down, including in Arabic UI. An object uses a centered local frame from −0.5 to +0.5. Apply its width, height and local flip signs, rotate clockwise in degrees, then translate to `centerX,centerY`. Each side retains its own layer order. Catalog art and local images refer to validated original pixels. JPEG orientation is applied once. Text retains its font manifest, paragraph direction, layout width, alignment, size, spacing, decorations and effects.
+The registered origin is the upper left on each side. Positive X goes right and positive Y goes down, including in Arabic UI. An object uses a centered local frame from −0.5 to +0.5. Apply its width, height and local flip signs, rotate clockwise in degrees, then translate to `centerX,centerY`. Each side retains its own layer order. Catalog art and local images refer to validated original or applied pixels. JPEG orientation is applied once. Text retains its font manifest, paragraph direction, layout width, alignment, size, spacing, decorations and effects.
 
 For a cropped `rendered.png`, a pixel at `(u,v)` maps into the source side at `(source.origin.x + u/source.pixelsPerUnit, source.origin.y + v/source.pixelsPerUnit)`. The scale is at most one, and accommodates a 4096-pixel edge and a target of four million pixels before dimension rounding. Side contributions and full-side PNGs use one pixel per registered unit with origin zero. A low-resolution source retains the detail of its original. The PNGs describe placement on the current preview garment. Conversion to physical production dimensions requires a supplier registration.
 
@@ -89,6 +108,8 @@ The owner approved packaging the current ONYX catalog sources and registered gar
 | Parsed JSON member / maximum nested depth | 4 MiB / 48                                                                         |
 | Uploaded originals                        | 20, up to 12 MiB each, up to 8192 pixels per edge and 12 million pixels per source |
 | Upload repository                         | 96 MiB working budget including source bytes and decoded pixel costs               |
+
+Up to 40 distinct applied masters are allowed, each up to 48 MiB with the same pixel and edge ceilings as uploads. Their active cost is bounded separately at 128 MiB using encoded bytes plus four bytes per pixel. The live repository permits up to 256 MiB of encoded masters across active assets and undo/redo combined. These are admission budgets. Temporary processing, previews, decode buffers and browser overhead consume additional memory. Upload limits, member limits and the overall package limit remain in force. A generated-looking filename never exempts a picker upload from normal checks.
 
 Import first validates the ZIP profile and path set, then version identifiers, exact inventories, SHA-256 checksums, canonical document fields and references, image headers and dimensions, registration, vector definitions and trusted installed-resource hashes. Manifest metadata, derived file names, frame dimensions and per-element JSON are cross-checked against the document. The importer accepts only the expected member set. User-provided resource URLs and executable vector markup have no loading path. The unsigned checksums detect corruption. They do not establish authorship. The original editable content and known resource identity are checked independently of the package's own checksum table.
 

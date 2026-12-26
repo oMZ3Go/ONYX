@@ -1,3 +1,4 @@
+import { isAlignment } from "./stroke";
 import { shapeCatalog, stickerDefinition, stickerRevision, type ShapeType } from "./vector-catalog";
 import type { DesignObject, WrapSetting } from "./document";
 export type { ShapeType } from "./vector-catalog";
@@ -44,6 +45,7 @@ export interface VectorFill {
   readonly opacity: number;
 }
 export interface VectorStroke extends VectorFill {
+  readonly alignment?: import("./stroke").StrokeAlignment;
   readonly width: number;
   readonly style: "solid" | "dash" | "dot";
   readonly cap: "round" | "butt" | "square";
@@ -113,10 +115,11 @@ export function defaultGeometry(type: ShapeType): ShapeGeometry {
 export interface ShapeCreationPaint {
   ink?: string;
   outline?: boolean;
+  alignment?: import("./stroke").StrokeAlignment;
 }
 export function defaultShape(
   type: ShapeType,
-  { ink = "#a8d2e6", outline = false }: ShapeCreationPaint = {},
+  { ink = "#a8d2e6", outline = false, alignment }: ShapeCreationPaint = {},
 ): ShapeSpec {
   if (!color(ink)) throw new Error("Invalid shape ink");
   return {
@@ -125,7 +128,12 @@ export function defaultShape(
     fill: type === "line" || outline ? null : { color: ink, opacity: 1 },
     stroke:
       type === "line" || outline
-        ? { ...defaultStroke, color: ink, width: type === "line" ? 12 : defaultStroke.width }
+        ? {
+            ...defaultStroke,
+            ...(type !== "line" && alignment && { alignment }),
+            color: ink,
+            width: type === "line" ? 12 : defaultStroke.width,
+          }
         : null,
     shadow: null,
   };
@@ -199,7 +207,17 @@ export function validateShapeData(
     throw new Error("Invalid shape fill");
   if (
     stroke !== null &&
-    (!fields(stroke, ["color", "opacity", "width", "style", "cap", "join"]) ||
+    (!fields(stroke, [
+      "color",
+      "opacity",
+      "width",
+      "style",
+      "cap",
+      "join",
+      ...(Object.hasOwn(stroke as object, "alignment") ? ["alignment"] : []),
+    ]) ||
+      (Object.hasOwn(stroke, "alignment") &&
+        (geometry.type === "line" || !isAlignment(stroke.alignment))) ||
       !color(stroke.color) ||
       !bounded(stroke.opacity, 0, 1) ||
       !bounded(stroke.width, 0, vectorLimits.strokeWidth) ||

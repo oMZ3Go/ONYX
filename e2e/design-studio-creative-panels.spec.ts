@@ -85,12 +85,17 @@ for (const locale of ["en", "ar"] as const) {
       const library = page.locator(".ds-vector-library:visible");
       await library.getByRole("button", { name: copy.vectors.stickers, exact: true }).click();
       await library.locator(".ds-vector-card").first().click();
-      await expect(inspected).toHaveAttribute("data-inspection-kind", "sticker");
+      await expect(inspected).toHaveAttribute("data-inspection-kind", "upload");
+      await expect(library.locator(".ds-vector-placement svg").first()).toBeVisible();
       await library.getByRole("button", { name: copy.vectors.shapes, exact: true }).click();
       await library.locator('[data-vector-id="rectangle"]').click();
-      await expect(inspected).toHaveAttribute("data-inspection-kind", "shape");
+      await expect(inspected).toHaveAttribute("data-inspection-kind", "upload");
+      await expect(library.locator(".ds-vector-card[aria-pressed=true]")).toHaveAttribute(
+        "data-vector-id",
+        "rectangle",
+      );
       await expect(root).toHaveAttribute("data-undo-count", "0");
-      await inspected.locator(".ds-add-reference").click();
+      await library.locator(".ds-vector-add").click();
       await expect(root).toHaveAttribute("data-undo-count", "1");
       await editSelection(page);
       await expect(page.locator(".ds-vector-inspector")).toBeVisible();
@@ -109,7 +114,8 @@ test("desktop modal blurs only the backdrop and uses a plain scrim in reduced mo
   const dialog = page.locator(".ds-overlay[open]");
   await expect(dialog).toBeVisible();
   const blur = () => dialog.evaluate((el) => getComputedStyle(el, "::backdrop").backdropFilter);
-  await expect.poll(blur).toBe("blur(3px)");
+  await expect.poll(blur).toBe("none");
+  await expect(dialog).toHaveCSS("backdrop-filter", "blur(18px)");
   await expect(dialog).toHaveCSS("filter", "none");
   await expect(dialog.locator(".ds-preview-image")).toHaveCSS("filter", "none");
   expect(

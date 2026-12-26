@@ -165,7 +165,7 @@ export function UploadLibrary({
   const busy = phase === "validating" || phase === "decoding";
   const speed = busy ? 7 : drag === "ready" ? 5 : choosing ? 3 : 1;
   useEffect(() => {
-    // Change the rate on the live track so the highlight stays at the same corner.
+    // Change the rate on the live track so the dashes keep their phase.
     const edge = border.current!;
     const sync = () => {
       for (const track of edge.getAnimations()) {
@@ -246,11 +246,9 @@ export function UploadLibrary({
           }}
         >
           <svg className="ds-drop-border" aria-hidden="true" focusable="false">
-            <rect width="100%" height="100%" rx="10" fill="none" />
             <rect
               ref={border}
               className="ds-drop-light"
-              pathLength="100"
               width="100%"
               height="100%"
               rx="10"
@@ -340,8 +338,11 @@ export function UploadLibrary({
                 >
                   <strong dir="auto">{asset.name}</strong>
                 </button>
-                <small dir="ltr">
-                  {fmt(asset.record.pixels.width)} × {fmt(asset.record.pixels.height)} px
+                <small>
+                  {copy.pixels.original} ·{" "}
+                  <bdi dir="ltr">
+                    {fmt(asset.record.pixels.width)} × {fmt(asset.record.pixels.height)} px
+                  </bdi>
                 </small>
               </div>
               <button

@@ -1,3 +1,4 @@
+import { isMaster } from "../pixels/png";
 import type { StudioCatalog } from "../types";
 import { EditorController } from "../editor/controller";
 import { projectId, type EditorProject } from "../editor/document";
@@ -80,10 +81,12 @@ export async function prepareProject(
   try {
     for (const [id, file] of content.originals) {
       const asset = content.project.assets[id]!;
-      const restored = await next.uploads.importFile(
-        new File([file.blob], file.name, { type: asset.mime }),
-        signal,
-      );
+      const restored = isMaster(id)
+        ? await next.uploads.stageMaster(file.blob, signal)
+        : await next.uploads.importFile(
+            new File([file.blob], file.name, { type: asset.mime }),
+            signal,
+          );
       if (
         restored.asset.record.id !== id ||
         restored.asset.record.pixels.width !== asset.pixels?.width ||

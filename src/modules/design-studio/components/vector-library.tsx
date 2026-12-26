@@ -1,3 +1,4 @@
+import { StrokePosition } from "./stroke-alignment";
 import { AddButton } from "./add-button";
 import { useId, useRef, useState } from "react";
 import {
@@ -87,6 +88,13 @@ function VectorDraftPreview({
               ))}
             </div>
           )}
+          {draft.kind === "shape" && draft.type !== "line" && draft.outline && (
+            <StrokePosition
+              copy={copy}
+              value={draft.alignment ?? "center"}
+              change={(alignment) => setDraft({ ...draft, alignment })}
+            />
+          )}
           {sticker && sticker.colorLabels.length > 1 && (
             <div className="ds-sticker-regions" role="group" aria-label={labels.colors}>
               {sticker.colorLabels.map((role, i) => (
@@ -129,19 +137,18 @@ export function VectorLibrary({
   active,
   compact,
   onPlace,
-  onInspectVector,
 }: LocalizedStudioProps & {
   editor: Editor;
   active: boolean;
   compact: boolean;
   onPlace: PlaceDraft;
-  onInspectVector?: (selection: VectorInspection, updateDraft?: boolean) => void;
 }) {
   const labels = copy.vectors;
   const [kind, setKind] = useState<"shape" | "sticker">("shape");
   const [category, setCategory] = useState<StickerCategory | "all">("all");
   const [stickerId, setStickerId] = useState<string | null>(null);
   const [shapeType, setShapeType] = useState<ShapeType | null>(null);
+  const [alignment, setAlignment] = useState<import("../editor/stroke").StrokeAlignment>("center");
   const [outline, setOutline] = useState(false);
   const [shapeInk, setShapeInk] = useState("#a8d2e6");
   const [liveInk, setLiveInk] = useState<string | null>(null);
@@ -163,7 +170,13 @@ export function VectorLibrary({
   );
   const sticker = stickers.find((item) => item.id === stickerId) ?? stickers[0]!;
   const shape = shapeCatalog.find((item) => item.type === shapeType) ?? shapeCatalog[0];
-  const shapeSelection = { kind: "shape", type: shape.type, ink: shapeInk, outline } as const;
+  const shapeSelection = {
+    kind: "shape",
+    type: shape.type,
+    ink: shapeInk,
+    outline,
+    alignment,
+  } as const;
   const colors = stickerInks[sticker.id] ?? sticker.palette;
   const stickerSelection = {
     kind: "sticker",
@@ -184,7 +197,6 @@ export function VectorLibrary({
     }
     setConfiguring(true);
     setLiveInk(null);
-    onInspectVector?.(item);
     // The configuration precedes the gallery. Preserve the user's place for the return trip.
     requestAnimationFrame(() => {
       placement.current?.focus({ preventScroll: true });
@@ -213,7 +225,7 @@ export function VectorLibrary({
   };
 
   return (
-    <div className="ds-vector-library">
+    <div className="ds-vector-library" data-configuring={configuring}>
       <div className="ds-vector-navigation">
         <div className="ds-vector-modes" role="group" aria-label={copy.library.shapes}>
           {(["shape", "sticker"] as const).map((mode) => (
@@ -293,13 +305,15 @@ export function VectorLibrary({
                       aria-pressed={outline === stroke}
                       onClick={() => {
                         setOutline(stroke);
-                        onInspectVector?.({ ...shapeSelection, outline: stroke }, true);
                       }}
                     >
                       {stroke ? labels.stroke : labels.fill}
                     </button>
                   ))}
                 </div>
+              )}
+              {shapeType !== "line" && outline && (
+                <StrokePosition copy={copy} value={alignment} change={setAlignment} />
               )}
               <Ink
                 copy={copy}
@@ -310,7 +324,6 @@ export function VectorLibrary({
                 change={(ink) => {
                   setShapeInk(ink);
                   setLiveInk(null);
-                  onInspectVector?.({ ...shapeSelection, ink }, true);
                 }}
               />
             </>
@@ -345,7 +358,6 @@ export function VectorLibrary({
                   const next = colors.map((ink, i) => (i === region ? value : ink));
                   setStickerInks({ ...stickerInks, [sticker.id]: next });
                   setLiveInk(null);
-                  onInspectVector?.({ ...stickerSelection, colors: next }, true);
                 }}
               />
             </div>
@@ -353,34 +365,6 @@ export function VectorLibrary({
             <span className="ds-vector-fixed">{labels.fixed}</span>
           )}
           <DraftPlacement editor={editor} copy={copy} locale={locale} placement={draftPlacement} />
-          <div className="ds-vector-actions">
-            <button
-              type="button"
-              className="ds-vector-preview"
-              aria-haspopup="dialog"
-              aria-label={labels.inspect + " · " + name}
-              onClick={() =>
-                previewVector(
-                  selection,
-                  name,
-                  kind === "shape" ? shape.size[0] : sticker.viewBox[2],
-                  kind === "shape" ? shape.size[1] : sticker.viewBox[3],
-                )
-              }
-            >
-              <StudioIcon name="previewImage" />
-              {labels.inspect}
-            </button>
-            <AddButton
-              className="ds-add-reference ds-vector-add"
-              aria-label={`${copy.properties.add} · ${name} · ${copy.workspace[side]}`}
-              onClick={(event) =>
-                onPlace({ ...selection, garmentPart: draftPlacement.value }, side, event)
-              }
-            >
-              {copy.properties.add}
-            </AddButton>
-          </div>
         </div>
       )}
       {kind === "shape" ? (
@@ -410,6 +394,7 @@ export function VectorLibrary({
                 <VectorPreview
                   kind="shape"
                   type={item.type}
+                  alignment={alignment}
                   outline={item.type === shapeType && outline}
                   ink={item.type === shapeType ? (liveInk ?? shapeInk) : undefined}
                 />
@@ -490,6 +475,36 @@ export function VectorLibrary({
               </article>
             );
           })}
+        </div>
+      )}
+      {configuring && (
+        <div className="ds-vector-actions ds-creation-bar">
+          <button
+            type="button"
+            className="ds-vector-preview"
+            aria-haspopup="dialog"
+            aria-label={labels.inspect + " · " + name}
+            onClick={() =>
+              previewVector(
+                selection,
+                name,
+                kind === "shape" ? shape.size[0] : sticker.viewBox[2],
+                kind === "shape" ? shape.size[1] : sticker.viewBox[3],
+              )
+            }
+          >
+            <StudioIcon name="previewImage" />
+            {labels.inspect}
+          </button>
+          <AddButton
+            className="ds-add-reference ds-vector-add"
+            aria-label={`${copy.properties.add} · ${name} · ${copy.workspace[side]}`}
+            onClick={(event) =>
+              onPlace({ ...selection, garmentPart: draftPlacement.value }, side, event)
+            }
+          >
+            {copy.properties.add}
+          </AddButton>
         </div>
       )}
       {preview && (

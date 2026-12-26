@@ -21,6 +21,7 @@ export function rasterLayer(editor: Editor, object?: DesignObject) {
     source,
     draft,
     edited:
+      !!object.sourceAssetId ||
       !!object.imageEdit ||
       draft.crop.width !== source.width ||
       draft.crop.height !== source.height,

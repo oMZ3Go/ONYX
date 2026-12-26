@@ -53,6 +53,7 @@ for (const locale of ["en", "ar"] as const) {
     // Repeated explicit additions of the inspected reference remain independent objects.
     const add = page.locator(".ds-library-add").first();
     await add.click();
+    await openTool(page, "artwork");
     await add.click();
     await expect(page.locator(".ds-object-hit")).toHaveCount(2);
     const props = page.locator(".ds-transform-controls");
@@ -62,24 +63,19 @@ for (const locale of ["en", "ar"] as const) {
       group.getByRole("button", { name: label, exact: true }).locator("svg").innerHTML();
     await showLayers(page);
     await expect(page.locator(".ds-layer-order-toggle")).toHaveCount(0);
-    const graphics = await Promise.all(
-      [copy.layers.up, copy.layers.down, copy.layers.front, copy.layers.back].map((label) =>
-        icon(layers, label),
-      ),
-    );
-    expect(new Set(graphics).size).toBe(4);
-    expect(await icon(floating, copy.editor.forward)).toBe(graphics[0]);
-    expect(await icon(floating, copy.editor.backward)).toBe(graphics[1]);
-
-    await expect(layers.getByRole("button", { name: copy.layers.up })).toBeDisabled();
-    await layers.getByRole("button", { name: copy.layers.down }).click();
-    await expect(layers.getByRole("button", { name: copy.layers.up })).toBeEnabled();
+    await expect(layers).toHaveCount(0);
+    const graphics = [
+      await icon(floating, copy.editor.forward),
+      await icon(floating, copy.editor.backward),
+    ];
+    await page.locator(".ds-layer-grip").first().press("ArrowDown");
+    await expect(floating.getByRole("button", { name: copy.editor.forward })).toBeEnabled();
     await page.locator(".ds-layer-edit").click();
     await page.locator("#ds-element-more").click();
     const menuIcon = (name: string) =>
       page.getByRole("menuitem", { name, exact: true }).locator("svg").innerHTML();
-    expect(await menuIcon(copy.editor.bringFront)).toBe(graphics[2]);
-    expect(await menuIcon(copy.editor.sendBack)).toBe(graphics[3]);
+    graphics.push(await menuIcon(copy.editor.bringFront), await menuIcon(copy.editor.sendBack));
+    expect(new Set(graphics).size).toBe(4);
     await page.keyboard.press("Escape");
     await expect(page.locator("#ds-element-more")).toBeFocused();
     for (const name of [copy.elementPanel.flipX, copy.elementPanel.flipY])

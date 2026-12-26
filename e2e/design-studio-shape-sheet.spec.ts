@@ -28,7 +28,7 @@ for (const pinned of [false, true]) {
     await page.locator(".ds-image-preview:modal .ds-preview-add").tap();
     if (pinned) {
       await expect(sheet).toHaveAttribute("data-fullscreen", "true");
-      await expect(sheet).toHaveAttribute("data-tab", "shapes");
+      await expect(sheet).toHaveAttribute("data-tab", "home");
       await sheet.locator(".ds-sheet-close").tap();
     }
     await expect(sheet).toHaveCount(0);
@@ -74,10 +74,10 @@ for (const fullscreen of [true, false]) {
       expect(Number(initialCamera[1])).not.toBe(0);
       const selectedIds = new Set<string>();
       let total = 0;
-      async function placed(tab: string) {
+      async function placed() {
         await expect(page.locator(".ds-page")).toHaveAttribute("data-undo-count", String(++total));
         if (pinned) {
-          await expect(sheet).toHaveAttribute("data-tab", tab);
+          await expect(sheet).toHaveAttribute("data-tab", "home");
           await expect(sheet).toHaveAttribute("data-pinned", "true");
           await expect(sheet).toHaveAttribute("data-fullscreen", String(fullscreen));
         } else {
@@ -100,7 +100,7 @@ for (const fullscreen of [true, false]) {
       const scroller = sheet.locator("#ds-library-panel");
       const scrollTop = await scroller.evaluate((el) => el.scrollTop);
       await catalogAdd.tap();
-      await placed("artwork");
+      await placed();
       if (pinned) expect(await scroller.evaluate((el) => el.scrollTop)).toBeCloseTo(scrollTop, 0);
 
       await selectMobileTab(page, "upload");
@@ -119,25 +119,25 @@ for (const fullscreen of [true, false]) {
       await sheet.locator(".ds-upload-preview").first().tap();
       await preview.locator(".ds-preview-add").tap();
       await expect(preview).toHaveCount(0);
-      await placed("upload");
+      await placed();
 
       await selectMobileTab(page, "text");
       await sheet.locator("textarea").fill("ONYX · دمشق");
       await expect(sheet.locator(".ds-draft-proof")).toBeVisible();
       await sheet.locator(".ds-text-add").tap();
-      await placed("text");
-      if (!pinned) await selectMobileTab(page, "text");
+      await placed();
+      await selectMobileTab(page, "text");
       await expect(sheet.locator("textarea")).toHaveValue("ONYX · دمشق");
       await selectMobileTab(page, "shapes");
       await sheet.locator('[data-vector-id="ring"]').tap();
       await preview.locator(".ds-preview-add").tap();
-      await placed("shapes");
-      if (!pinned) await selectMobileTab(page, "shapes");
+      await placed();
+      await selectMobileTab(page, "shapes");
       await sheet.getByRole("button", { name: copy.vectors.stickers, exact: true }).tap();
       await sheet.locator(".ds-sticker-card .ds-vector-card").first().tap();
       await preview.locator(".ds-preview-add").tap();
       await expect(preview).toHaveCount(0);
-      await placed("shapes");
+      await placed();
       if (pinned) await sheet.locator(".ds-sheet-close").tap();
       await expect(page.locator(".ds-selection-box")).toBeVisible();
       const history = page.locator(".ds-workspace-actions .ds-history button:visible");
@@ -277,7 +277,7 @@ test("a pinned text draft survives validation and a rapid double tap adds exactl
   await page.touchscreen.tap(x, y);
   await expect(page.locator(".ds-page")).toHaveAttribute("data-undo-count", "1");
   await expect(page.locator(".ds-garments .ds-object-hit")).toHaveCount(1);
-  await expect(sheet).toHaveAttribute("data-tab", "text");
+  await expect(sheet).toHaveAttribute("data-tab", "home");
 });
 
 test("closing the library reveals an offscreen new shape after the animated viewport settles", async ({

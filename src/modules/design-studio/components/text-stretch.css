@@ -33,3 +33,28 @@
 .ds-scale-fields small {
   overflow-wrap: anywhere;
 }
+
+.ds-page .ds-text-stretch .ds-scale-fields {
+  grid-template-rows: auto auto auto;
+  align-items: stretch;
+  row-gap: 4px;
+}
+.ds-page .ds-scale-fields .ds-type-field {
+  display: grid;
+  grid-template-rows: subgrid;
+  grid-row: 1/4;
+  align-self: stretch;
+}
+.ds-page .ds-scale-fields .ds-type-field span {
+  align-self: end;
+}
+.ds-page .ds-scale-fields button {
+  grid-row: 2;
+  align-self: stretch;
+}
+.ds-page .ds-scale-fields button:first-of-type {
+  grid-column: 2;
+}
+.ds-page .ds-scale-fields button:last-of-type {
+  grid-column: 4;
+}

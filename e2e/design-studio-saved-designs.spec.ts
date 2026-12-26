@@ -106,6 +106,7 @@ test("camera-only saves reuse both current thumbnails while document edits regen
   expect(second.modified > first.modified).toBe(true);
   expect(second.hashes).toEqual(first.hashes);
   await expect(page.locator("body")).toHaveAttribute("data-thumbnail-encodes", "2");
+  await openTool(page, "artwork");
   await page.locator(".ds-library-add:visible").nth(1).click();
   await page.keyboard.press("Control+s");
   await expect.poll(async () => (await snapshot()).version).toBe(second.version + 1);
@@ -551,7 +552,7 @@ test.describe("touch save dialog", () => {
     await input.focus();
     await page.setViewportSize({ width: 740, height: 235 });
     await input.fill("دمشق · ليلة الشتاء");
-    await expect(form).toHaveCSS("width", "440px");
+    await expect(form).toHaveCSS("width", "544px");
     for (const button of await form.getByRole("button").all()) {
       expect(
         await button.evaluate((element) => {

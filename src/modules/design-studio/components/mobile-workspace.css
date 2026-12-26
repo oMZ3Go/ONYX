@@ -281,8 +281,7 @@
   .ds-page .ds-mobile-sheet .ds-inspector[data-tab="layers"] .ds-layers {
     padding-block: 4px;
   }
-  .ds-mobile-sheet .ds-layer-heading,
-  .ds-mobile-sheet .ds-layer-order-tools {
+  .ds-mobile-sheet .ds-layer-heading {
     grid-column: 1;
   }
   .ds-page .ds-mobile-sheet .ds-layer-heading {

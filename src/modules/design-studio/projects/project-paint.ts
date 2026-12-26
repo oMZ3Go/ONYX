@@ -88,6 +88,7 @@ export class ProjectPaint {
   constructor(
     private readonly content: ProjectContent,
     private readonly signal?: AbortSignal,
+    private readonly preview?: { id: string; canvas: HTMLCanvasElement },
   ) {
     if (!hasSeamRegistration(content.project)) throw new Error("Unsupported hoodie registration");
   }
@@ -208,6 +209,21 @@ export class ProjectPaint {
     }
     const asset = this.content.project.assets[object.assetId];
     if (!asset?.pixels) throw new Error("Missing image record");
+    if (this.preview?.id === object.id) {
+      const image = this.preview.canvas;
+      const sx = image.width / asset.pixels.width,
+        sy = image.height / asset.pixels.height;
+      const crop = object.crop;
+      const area = crop
+        ? { x: crop.x * sx, y: crop.y * sy, width: crop.width * sx, height: crop.height * sy }
+        : { x: 0, y: 0, width: image.width, height: image.height };
+      const edit = object.imageEdit;
+      return (ctx) => {
+        ctx.translate(-t.width / 2, -t.height / 2);
+        if (edit) drawEditedImage(ctx, image, { crop: area, imageEdit: edit }, t.width, t.height);
+        else ctx.drawImage(image, area.x, area.y, area.width, area.height, 0, 0, t.width, t.height);
+      };
+    }
     const image = await this.bitmap(asset.id, asset.pixels.width, asset.pixels.height, async () => {
       if (asset.source.kind === "catalog")
         return getProjectResource(this.content, resolveCatalogSource(asset), this.signal);

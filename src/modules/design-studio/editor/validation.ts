@@ -1,3 +1,5 @@
+import { isMaster, masterLimits } from "../pixels/png";
+import { isAlignment } from "./stroke";
 import { currentWrapMapping, documentNumberLimit, type EditorProject } from "./document";
 import { hasSeamRegistration } from "./seam-mapping";
 import { cottonMaterial, fleeceMaterial } from "./garment-material";
@@ -140,6 +142,7 @@ export function parseEditorProject(input: unknown): EditorProject {
     integer(review.quantity, "review.quantity", 1);
   }
   if (p.productionSpecRef !== null) ref(p.productionSpecRef, "productionSpecRef");
+  const referencedMasters = new Set<string>();
   const assets = manifest(p.assets, "assets", documentLimits.assets);
   for (const [key, value] of Object.entries(assets)) {
     const a = exact(
@@ -234,6 +237,7 @@ export function parseEditorProject(input: unknown): EditorProject {
           fail("seamWrap.garmentPart");
       }
       if (o.kind === "artwork" || o.kind === "image") {
+        if (Object.hasOwn(o, "sourceAssetId")) fields.push("sourceAssetId");
         if (o.kind === "artwork") fields.push("artwork", "assetId", "rights");
         else fields.push("assetId");
         if (o.kind === "image" || Object.hasOwn(o, "crop") || Object.hasOwn(o, "imageEdit")) {
@@ -336,7 +340,9 @@ export function parseEditorProject(input: unknown): EditorProject {
             if (typeof value !== "string" || !/^#[a-f\d]{6}$/iu.test(value)) fail(path);
           };
           if (a.stroke !== null) {
-            const stroke = exact(a.stroke, ["color", "width"], "text.stroke");
+            const stroke = exact(a.stroke, ["color", "width"], "text.stroke", ["alignment"]);
+            if (Object.hasOwn(stroke, "alignment") && !isAlignment(stroke.alignment))
+              fail("text.stroke.alignment");
             color(stroke.color, "text.stroke.color");
             number(stroke.width, "text.stroke.width", 0, textLimits.strokeWidth.max);
           }
@@ -379,6 +385,26 @@ export function parseEditorProject(input: unknown): EditorProject {
         if (!Object.hasOwn(assets, o.assetId)) fail("object.assetId");
         const asset = record(assets[o.assetId], "asset");
         if (asset.mime === "font/woff2") fail("image.assetId");
+        if (isMaster(o.assetId)) {
+          id(o.sourceAssetId, "original");
+          if (!Object.hasOwn(assets, o.sourceAssetId) || isMaster(o.sourceAssetId))
+            fail("master.original");
+          const original = record(assets[o.sourceAssetId], "original");
+          const input = record(original.pixels, "input"),
+            output = record(asset.pixels, "output");
+          if (
+            asset.mime !== "image/png" ||
+            asset.id !== "master-" + asset.sha256 ||
+            record(asset.source, "master").kind !== "local" ||
+            (asset.byteLength as number) > masterLimits.fileBytes ||
+            record(original.source, "original").kind !==
+              (o.kind === "artwork" ? "catalog" : "local") ||
+            output.width !== input.width ||
+            output.height !== input.height
+          )
+            fail("master");
+          referencedMasters.add(o.assetId);
+        } else if (Object.hasOwn(o, "sourceAssetId")) fail("unexpected sourceAssetId");
         if (o.kind === "artwork") {
           ref(o.artwork, "artwork");
           const r = exact(o.rights, ["status", "commercialUse", "attribution"], "rights");
@@ -410,6 +436,17 @@ export function parseEditorProject(input: unknown): EditorProject {
         }
       }
     }
+  }
+  let masterCost = 0;
+  for (const key of Object.keys(assets)) {
+    if (!isMaster(key)) continue;
+    if (!referencedMasters.has(key) || referencedMasters.size > masterLimits.count)
+      fail("orphan master");
+    const asset = record(assets[key], "master"),
+      size = record(asset.pixels, "pixels");
+    masterCost +=
+      (asset.byteLength as number) + 4 * (size.width as number) * (size.height as number);
+    if (masterCost > masterLimits.activeBytes) fail("master budget");
   }
   const project = input as EditorProject;
   if ((vector || hasWrappedArtwork) && !hasSeamRegistration(project)) fail("garment.mockups");

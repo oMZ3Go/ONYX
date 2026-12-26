@@ -236,6 +236,7 @@ for (const locale of ["en", "ar"] as const) {
     const back = await transform(hit(page));
     await setStudioView(page, "front");
     await expect(hit(page)).toHaveCount(0);
+    await openTool(page, "artwork");
     await page.locator(".ds-library-add").first().click();
     await expect(hit(page)).toHaveCount(1);
     await editSelection(page);

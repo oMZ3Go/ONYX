@@ -1,3 +1,5 @@
+import { focusDialogButton } from "../components/use-studio-dialog";
+import { lazy, Suspense } from "react";
 import Image from "next/image";
 import { createPortal } from "react-dom";
 import { useState, type ComponentProps, type MouseEventHandler } from "react";
@@ -18,6 +20,9 @@ import { selectionFrame } from "./resize";
 import { GarmentActions, garmentLabels } from "./garment-actions";
 import { hasSeamRegistration } from "./seam-mapping";
 
+const PixelEditor = lazy(() =>
+  import("../pixels/pixel-editor").then((m) => ({ default: m.PixelEditor })),
+);
 type IconName = ComponentProps<typeof StudioIcon>["name"];
 type NumericField = "centerX" | "centerY" | "width" | "height" | "rotationDeg";
 
@@ -139,6 +144,7 @@ export function TransformControls({
   const visible = selected.every((o) => o.visible);
   const locked = selected.every((o) => o.locked);
   const [error, setError] = useState(false);
+  const [editingPixels, setEditingPixels] = useState(false);
   const [editingImage, setEditingImage] = useState(false);
   const [placementOpen, setPlacementOpen] = useState<false | "area" | "position">(false);
   const linkedSize = state.linkDimensions;
@@ -305,6 +311,30 @@ export function TransformControls({
             <StudioIcon name="cropImage" />
             {copy.imageEditing.title}
           </button>
+          <button
+            type="button"
+            className="ds-open-pixels"
+            onClickCapture={focusDialogButton}
+            aria-haspopup="dialog"
+            disabled={!editable}
+            onClick={() => setEditingPixels(true)}
+          >
+            <StudioIcon name="eyedropper" />
+            {copy.pixels.title}
+          </button>
+          {editingPixels && (
+            <Suspense fallback={<span role="status">{copy.pixels.loading}</span>}>
+              <PixelEditor
+                key={object.id}
+                controller={controller}
+                t={copy.pixels}
+                id={object.id}
+                dimensions={raster.source}
+                draft={raster.draft}
+                close={() => setEditingPixels(false)}
+              />
+            </Suspense>
+          )}
           {editingImage && (
             <ImageEditor
               key={object.id}

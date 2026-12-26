@@ -1,3 +1,4 @@
+import { decodePng, isMaster, masterLimits } from "../pixels/png";
 import type { Side, StudioCatalog } from "../types";
 import { catalogAsset, resolvePlacementProduct } from "../editor/catalog-assets";
 import type { EditorController } from "../editor/controller";
@@ -27,8 +28,8 @@ export interface ProjectSummary {
 export function captureProject(
   controller: EditorController,
   resources: ReadonlyMap<string, Blob>,
+  project = controller.getSnapshot().project,
 ): ProjectContent {
-  const project = controller.getSnapshot().project;
   const originals = new Map<string, { name: string; blob: Blob; listed?: boolean }>();
   const assets: Record<string, AssetRecord> = {};
   const fonts: Record<string, FontRecord> = {};
@@ -36,8 +37,12 @@ export function captureProject(
   const uploads = new Set(listed);
   for (const side of Object.values(project.sides)) {
     for (const object of Object.values(side.objectsById)) {
-      if (object.kind === "image") uploads.add(object.assetId);
-      if (object.kind === "artwork") assets[object.assetId] = project.assets[object.assetId]!;
+      if (object.kind === "image" || object.kind === "artwork") {
+        const source = object.sourceAssetId ?? object.assetId;
+        if (object.kind === "image") uploads.add(source);
+        else assets[source] = project.assets[source]!;
+        if (object.sourceAssetId) uploads.add(object.assetId);
+      }
       if (object.kind === "text" && !fonts[object.fontId]) {
         fonts[object.fontId] = project.fonts[object.fontId]!;
         for (const key of Object.keys(fontManifest(object.fontId).assets))
@@ -68,7 +73,10 @@ export async function validateProjectContent(content: ProjectContent, catalog: S
     for (const o of Object.values(side.objectsById)) {
       if (o.kind === "artwork") {
         const { asset, artwork } = catalogAsset(project, catalog, o.artwork.id);
-        if (asset.id !== o.assetId || o.artwork.revision !== project.catalogRevision)
+        if (
+          asset.id !== (o.sourceAssetId ?? o.assetId) ||
+          o.artwork.revision !== project.catalogRevision
+        )
           throw new Error("Catalog mismatch");
         expected.set(asset.id, asset);
         if (
@@ -96,7 +104,8 @@ export async function validateProjectContent(content: ProjectContent, catalog: S
     for (const asset of Object.values(manifest.assets)) expected.set(asset.id, asset);
   }
   let bytes = 0;
-  let originals = 0;
+  let originals = 0,
+    masters = 0;
   for (const asset of Object.values(project.assets)) {
     if (asset.source.kind === "catalog") {
       const known = expected.get(asset.id);
@@ -115,22 +124,28 @@ export async function validateProjectContent(content: ProjectContent, catalog: S
       continue;
     }
     const original = content.originals.get(asset.id);
+    const master = isMaster(asset.id);
     if (
       !original ||
       displayFileName(original.name) !== original.name ||
       !asset.pixels ||
       original.blob.size !== asset.byteLength ||
-      asset.byteLength > uploadPolicy.fileBytes ||
-      asset.id !== "local-" + asset.sha256
+      asset.byteLength > (master ? masterLimits.fileBytes : uploadPolicy.fileBytes) ||
+      (master ? original.listed !== false : asset.id !== "local-" + asset.sha256)
     )
       throw new Error("Missing or invalid original");
-    bytes += original.blob.size + 4 * asset.pixels.width * asset.pixels.height;
-    if (++originals > uploadPolicy.assets || bytes > uploadPolicy.projectBytes)
+    if (master) masters++;
+    else {
+      originals++;
+      bytes += original.blob.size + 4 * asset.pixels.width * asset.pixels.height;
+    }
+    if (originals > uploadPolicy.assets || bytes > uploadPolicy.projectBytes)
       throw new Error("Originals exceed budget");
     const raw = await original.blob.arrayBuffer();
-    const info = inspectRaster(raw);
+    const info = master ? (await decodePng(raw, true))! : inspectRaster(raw);
     if (
-      info.mime !== asset.mime ||
+      ("mime" in info ? info.mime : "image/png") !== asset.mime ||
+      (master && info.width !== asset.pixels.width) ||
       !(
         (info.width === asset.pixels.width && info.height === asset.pixels.height) ||
         (info.width === asset.pixels.height && info.height === asset.pixels.width)
@@ -142,5 +157,5 @@ export async function validateProjectContent(content: ProjectContent, catalog: S
     ).join("");
     if (digest !== asset.sha256) throw new Error("Original integrity mismatch");
   }
-  if (content.originals.size !== originals) throw new Error("Unexpected original");
+  if (content.originals.size !== originals + masters) throw new Error("Unexpected original");
 }

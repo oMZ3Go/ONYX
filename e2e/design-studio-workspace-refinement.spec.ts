@@ -50,7 +50,7 @@ for (const locale of ["en", "ar"] as const) {
     await setStudioTheme(page, locale === "ar" ? "dark" : "light");
     await openTool(page, "artwork");
     await page.locator(".ds-library-add").first().click();
-    await page.locator("[data-panel=library] .ds-panel-back").click();
+    await expect(page.locator("[data-panel=library] .ds-library-nav")).toBeVisible();
     const before = await editorState(page);
     expect(before.undo).toBe("1");
     const library = page.locator(".ds-library");

@@ -438,3 +438,56 @@
   :is(.ds-artwork, .ds-library-preview, .ds-upload-preview, .ds-vector-card):active:enabled {
   background-color: var(--ds-pressed);
 }
+
+.ds-creation-bar {
+  position: sticky;
+  inset-block-end: 0;
+  z-index: 4;
+  align-self: end;
+  padding: 6px 0 max(6px, env(safe-area-inset-bottom));
+  background: var(--ds-panel);
+  border-top: 1px solid var(--ds-surface-edge);
+}
+.ds-page .ds-creation-bar .ds-add-reference {
+  width: 100%;
+  margin: 0;
+  min-height: 40px;
+}
+.ds-page :is(.ds-panel-body, .ds-library-tools):has(.ds-creation-bar) {
+  scroll-padding-bottom: 72px;
+}
+.ds-page .ds-library .ds-tool-section[data-expanded="true"] .ds-tool-reveal:has(.ds-creation-bar) {
+  overflow: visible;
+}
+.ds-page .ds-mobile-sheet .ds-library[data-library-home="true"] {
+  display: block;
+  overflow: auto;
+}
+.ds-page .ds-library[data-library-home="true"] .ds-library-tools {
+  display: none;
+}
+.ds-page .ds-library .ds-tool-section[hidden] {
+  display: none;
+}
+@media (max-width: 999px), (pointer: coarse) {
+  .ds-page .ds-creation-bar .ds-add-reference {
+    min-height: 44px;
+  }
+}
+
+/* Short landscape sheets have room for a side action, but not two rows. */
+@media (min-width: 560px) and (max-width: 999px) and (max-height: 520px) {
+  .ds-mobile-sheet[data-fullscreen="false"] .ds-text-library {
+    grid-template-columns: minmax(0, 1fr) minmax(140px, 28%);
+    padding-block: 0;
+  }
+  .ds-mobile-sheet[data-fullscreen="false"] .ds-text-library > * {
+    grid-column: 1;
+  }
+  .ds-mobile-sheet[data-fullscreen="false"] .ds-text-library .ds-creation-bar {
+    grid-area: 1/2;
+    align-self: start;
+    inset-block: 0 auto;
+    border: 0;
+  }
+}

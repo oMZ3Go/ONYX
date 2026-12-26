@@ -33,12 +33,20 @@ function paint(
     if (s && s.width > 0 && s.opacity > 0) {
       ctx.strokeStyle = s.color;
       ctx.globalAlpha = alpha * s.opacity;
-      ctx.lineWidth = s.width;
+      ctx.save();
+      const aligned = s.alignment && s.alignment !== "center";
+      if (aligned) {
+        const clip = new Path2D(geometry);
+        if (s.alignment === "outer") clip.rect(x, y, w, h);
+        ctx.clip(clip, "evenodd");
+      }
+      ctx.lineWidth = s.width * (aligned ? 2 : 1);
       ctx.lineCap = s.style === "dot" ? "round" : s.cap;
       ctx.lineJoin = s.join;
       ctx.miterLimit = 2;
       ctx.setLineDash(strokeDash(s));
       ctx.stroke(geometry);
+      ctx.restore();
     }
   }
   ctx.restore();

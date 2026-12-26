@@ -19,6 +19,7 @@ async function setNumber(page: Page, name: string, value: number) {
 }
 
 async function makeDesign(page: Page, source: Buffer) {
+  await page.addInitScript(() => Reflect.set(window, "ONYX_ENABLE_WRAP_TOOLS", true));
   await page.goto("/en/design-studio");
   await page.locator(".ds-arrange-done").click();
   await setStudioView(page, "front");

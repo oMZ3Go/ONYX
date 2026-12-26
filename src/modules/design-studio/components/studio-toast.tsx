@@ -88,7 +88,22 @@ export function StudioToast({
   const queued = target?.tagName === "DIALOG" && target !== message?.modal;
   const duration =
     message?.tone === "success" ? 3000 : message?.tone === "warning" && message.action ? 10000 : 0;
-  const paused = queued || hover || focused || touched;
+  const [covered, setCovered] = useState(false);
+  useEffect(() => {
+    const sync = () =>
+      setCovered(
+        document.hidden ||
+          !!document.querySelector(".ds-page [popover]:popover-open:not(.ds-toast-anchor)"),
+      );
+    sync();
+    document.addEventListener("toggle", sync, true);
+    document.addEventListener("visibilitychange", sync);
+    return () => {
+      document.removeEventListener("toggle", sync, true);
+      document.removeEventListener("visibilitychange", sync);
+    };
+  }, []);
+  const paused = covered || queued || hover || focused || touched;
   const { text, tone, key, action } = project ?? {};
   useEffect(() => {
     if (text && tone)
@@ -161,18 +176,6 @@ export function StudioToast({
             target.querySelector(".ds-overlay-heading,header")?.getBoundingClientRect().bottom ??
             top;
       }
-      // Reserve a lane above the camera, inside the central track. This
-      // keeps the side panels, sheet and workflow targets stationary.
-      if (!(target instanceof HTMLDialogElement) && center && frame?.height) {
-        const inset = Math.max(
-          0,
-          Math.ceil(anchorY + host.getBoundingClientRect().height + 4 - frame.top),
-        );
-        center.style.setProperty(
-          "--ds-notice-space",
-          Math.min(inset, Math.max(0, frame.height - 126)) + "px",
-        );
-      }
       host.style.top = `max(env(safe-area-inset-top), ${anchorY}px)`;
     };
     sync();
@@ -182,7 +185,6 @@ export function StudioToast({
     window.visualViewport?.addEventListener("resize", sync);
     window.visualViewport?.addEventListener("scroll", sync);
     return () => {
-      center?.style.removeProperty("--ds-notice-space");
       ro.disconnect();
       window.removeEventListener("resize", sync);
       window.visualViewport?.removeEventListener("resize", sync);
@@ -234,7 +236,12 @@ export function StudioToast({
     dispatch({ type: "dismiss" });
   };
   return createPortal(
-    <div ref={anchor} className="ds-toast-anchor" popover="manual">
+    <div
+      ref={anchor}
+      style={{ visibility: covered ? "hidden" : undefined }}
+      className="ds-toast-anchor"
+      popover="manual"
+    >
       <aside
         key={message.id}
         ref={card}

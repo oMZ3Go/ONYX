@@ -1,3 +1,4 @@
+import { isMaster, masterLimits } from "../pixels/png";
 import { projectId, type EditorProject } from "../editor/document";
 import { displayFileName, uploadPolicy } from "../editor/upload-policy";
 import { parseEditorProject } from "../editor/validation";
@@ -167,7 +168,10 @@ function checkUploadRefs(
 ) {
   const expected = Object.values(project.assets).filter((asset) => asset.source.kind === "local");
   const refs = new Map(originals.map(([id, name, ref, listed]) => [id, { name, ref, listed }]));
-  if (expected.length !== originals.length || expected.length > uploadPolicy.assets)
+  if (
+    expected.length !== originals.length ||
+    expected.filter((a) => !isMaster(a.id)).length > uploadPolicy.assets
+  )
     throw new ProjectStorageError(issue);
   for (const asset of expected) {
     const original = refs.get(asset.id);
@@ -178,7 +182,9 @@ function checkUploadRefs(
       displayFileName(original.name) !== original.name ||
       original.ref.size !== asset.byteLength ||
       original.ref.digest !== asset.sha256 ||
-      asset.byteLength > uploadPolicy.fileBytes
+      (isMaster(asset.id)
+        ? original.listed !== false || asset.byteLength > masterLimits.fileBytes
+        : asset.byteLength > uploadPolicy.fileBytes)
     )
       throw new ProjectStorageError(issue);
   }
@@ -196,13 +202,14 @@ async function prepare(content: ProjectContent, id = content.project.id) {
   }
   // Sequential hashing bounds temporary memory to one original. Immutable
   // Blobs retain their digests across saves and recovery checkpoints.
-  if (content.originals.size > uploadPolicy.assets) throw new ProjectStorageError("invalid");
+  if (content.originals.size > uploadPolicy.assets + masterLimits.count)
+    throw new ProjectStorageError("invalid");
   for (const [key, original] of content.originals) {
     const asset = project.assets[key];
     if (
       asset?.source.kind !== "local" ||
       asset.byteLength !== original.blob.size ||
-      original.blob.size > uploadPolicy.fileBytes
+      original.blob.size > (isMaster(key) ? masterLimits.fileBytes : uploadPolicy.fileBytes)
     )
       throw new ProjectStorageError("invalid");
     stored.originals.push([key, original.name, await reference(original.blob), original.listed]);
@@ -410,6 +417,35 @@ async function load(id: string) {
   return { summary, content };
 }
 
+/** Exercise a real binary write in the same store as save and recovery.
+ * Temporary keys are removed in the same transaction, including on abort. */
+export async function checkMasterStorage(content: ProjectContent, signal: AbortSignal) {
+  const prepared = await prepare(content);
+  const storage = await navigator.storage?.estimate?.();
+  let needed = 0;
+  const missing = await transaction(["blobs"], "readonly", async (tx) => {
+    const ids: string[] = [];
+    for (const [id, blob] of prepared.blobs)
+      if ((await result(tx.objectStore("blobs").getKey(id))) === undefined) {
+        needed += blob.size;
+        ids.push(id);
+      }
+    return ids;
+  });
+  signal.throwIfAborted();
+  if (storage?.quota !== undefined && storage.quota - (storage.usage ?? 0) < needed + 1024 ** 2)
+    throw new ProjectStorageError("quota");
+  for (const id of missing) {
+    const bytes = await prepared.blobs.get(id)!.arrayBuffer();
+    signal.throwIfAborted();
+    await transaction(["blobs"], "readwrite", async (tx) => {
+      const key = "staging/" + projectId(),
+        store = tx.objectStore("blobs");
+      await result(store.add(bytes, key));
+      await result(store.delete(key));
+    });
+  }
+}
 export const projectRepository = {
   subscribe,
   load,

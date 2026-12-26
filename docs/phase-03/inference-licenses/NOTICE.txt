@@ -1,0 +1,16 @@
+ONYX Studio local inference resources
+
+ONNX Runtime Web 1.31.1. Copyright Microsoft Corporation.
+MIT, see ORT.txt. https://github.com/microsoft/onnxruntime
+
+MODNet by Zhanghan Ke et al., Apache License 2.0.
+https://github.com/ZHKKKe/MODNet
+Quantized ONNX conversion by Xenova, revision fa2fa546052fba4c08921230a26cc69a333fca12.
+https://huggingface.co/Xenova/modnet
+
+U²-Net (U2NETP) by Xuebin Qin et al., Apache License 2.0.
+https://github.com/xuebinqin/U-2-Net
+ONNX conversion distributed by rembg. MIT project license in rembg.txt.
+https://github.com/danielgatis/rembg/releases/download/v0.0.0/u2netp.onnx
+
+Apache license text in Apache-2.0.txt. The distributed binaries are unchanged.

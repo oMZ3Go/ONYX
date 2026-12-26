@@ -13,12 +13,13 @@ for (const kind of ["text", "shape"] as const) {
     await page.locator(text ? "#ds-tool-text" : "#ds-tool-shapes").click();
     const library = page.locator(text ? ".ds-text-library:visible" : ".ds-vector-library:visible");
     if (!text) await library.locator('[data-vector-id="rectangle"]').click();
-    const hex = library.locator("input[type=text]").first();
+    const hex = library.getByLabel(text ? "Custom color · HEX" : "Fill color · HEX");
     await hex.fill("#3976aa");
     await expect(page.getByRole("group", { name: "Recent colors", exact: true })).toHaveCount(0);
     await library.locator(text ? ".ds-text-add" : ".ds-vector-add").click();
     await expect(page.locator(".ds-page")).toHaveAttribute("data-undo-count", "1");
     await expect(page.locator(".ds-object-hit")).toHaveCount(1);
+    await openTool(page, text ? "text" : "shapes");
     await expect(
       library.getByRole("group", { name: "Recent colors", exact: true }).getByTitle("#3976aa"),
     ).toBeVisible();
@@ -179,6 +180,7 @@ for (const locale of ["en", "ar"] as const) {
       inspector.getByRole("slider", { name: copy.vectors.radius, exact: true }),
     ).toHaveValue("16");
     await expect(root).toHaveAttribute("data-undo-count", "1");
+    await openTool(page, "shapes");
     await vectors.getByRole("button", { name: copy.vectors.stickers, exact: true }).click();
     const sticker = stickerCatalog.find((s) => s.id === "afterburn")!;
     const card = vectors

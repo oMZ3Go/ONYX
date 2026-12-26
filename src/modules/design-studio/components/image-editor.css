@@ -30,7 +30,7 @@
     max-width: 100%;
   }
 }
-.ds-page button.ds-image-edit {
+.ds-page button:is(.ds-image-edit, .ds-open-pixels) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -44,14 +44,14 @@
   color: var(--ds-text);
   cursor: pointer;
 }
-.ds-page .ds-transform-controls button.ds-image-edit {
+.ds-page .ds-transform-controls button:is(.ds-image-edit, .ds-open-pixels) {
   width: 100%;
 }
-.ds-page .ds-image-edit svg {
+.ds-page :is(.ds-image-edit, .ds-open-pixels) svg {
   width: 19px;
   height: 19px;
 }
-.ds-page .ds-image-edit:hover {
+.ds-page :is(.ds-image-edit, .ds-open-pixels):hover {
   background: var(--ds-chrome-hover);
 }
 .ds-page dialog.ds-image-editor {

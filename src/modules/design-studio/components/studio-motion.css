@@ -382,9 +382,6 @@
   }
 }
 
-.ds-page .ds-layout .ds-center {
-  padding-block-start: var(--ds-notice-space, 0px);
-}
 .ds-page .ds-project-notice {
   padding: 4px 6px 4px 10px;
   max-width: min(485px, 100%);
@@ -422,4 +419,47 @@
 }
 .ds-page[data-performance="low"] .ds-project-notice {
   animation: none;
+}
+
+/* Keep the backdrop on the surface itself throughout brush and sheet transitions.
+   A full-window filter on ::backdrop would also blur the uncovered design. */
+@supports (backdrop-filter: blur(1px)) {
+  @media (forced-colors: none) {
+    .ds-page[data-performance="high"] {
+      --ds-popup-blur: var(--ds-surface-blur);
+      --ds-window: color-mix(in srgb, var(--ds-panel) 84%, transparent);
+    }
+    .ds-page[data-performance="high"]
+      :is(
+        .ds-panel-host,
+        .ds-mobile-sheet,
+        .ds-mobile-menu,
+        .ds-upper-trigger,
+        .ds-command-bank,
+        .ds-context-toolbar,
+        .ds-workspace-actions,
+        .ds-project-notice,
+        dialog.ds-overlay
+      ) {
+      background-color: var(--ds-rail-fill);
+      backdrop-filter: blur(var(--ds-surface-blur));
+      background-clip: padding-box;
+    }
+    .ds-page[data-performance="high"] :is(.ds-mobile-menu, dialog.ds-overlay, .ds-project-notice) {
+      background-color: var(--ds-window);
+    }
+    .ds-page[data-performance="high"] .ds-panel-host {
+      background-color: var(--ds-glass);
+    }
+    .ds-page[data-performance="high"] .ds-mobile-sheet .ds-panel-host {
+      backdrop-filter: none;
+      background: transparent;
+    }
+  }
+}
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  .ds-page[data-performance="high"] :is(.ds-upper-trigger, .ds-mobile-menu) {
+    backdrop-filter: none;
+    background: var(--ds-panel);
+  }
 }

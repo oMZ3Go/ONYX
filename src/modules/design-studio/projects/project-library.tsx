@@ -1,4 +1,5 @@
-﻿import { useId, useRef, useLayoutEffect } from "react";
+import { focusDialogButton } from "../components/use-studio-dialog";
+import { useId, useRef, useLayoutEffect } from "react";
 import { MobileMenu } from "../components/mobile-menu";
 import { StudioIcon } from "../components/studio-icon";
 import type { ProjectWorkspace } from "./use-project-workspace";
@@ -147,7 +148,11 @@ export function ProjectLibrary({ actions, locale }: { actions: ProjectWorkspace;
     failed: copy.statusFailed,
   }[status];
   return (
-    <div className="ds-project-library" aria-label={copy.library}>
+    <div
+      className="ds-project-library"
+      onClickCapture={focusDialogButton}
+      aria-label={copy.library}
+    >
       <section className="ds-project-current" aria-label={copy.workingDesign}>
         <span className="ds-project-mark">
           <StudioIcon name="garmentOutline" />

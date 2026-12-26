@@ -106,6 +106,14 @@ export function useStudioBrush(
   }, [ref, present]);
 }
 
+// WebKit can leave the body focused after a pointer click. Establish the
+// actual invoking button before showModal snapshots the focus return target.
+export function focusDialogButton(event: MouseEvent<HTMLElement>) {
+  const button = event.target instanceof Element ? event.target.closest("button") : null;
+  if (button && event.currentTarget.contains(button) && button !== document.activeElement)
+    button.focus({ preventScroll: true });
+}
+
 export function useStudioDialog(open: boolean, onClosed: () => void) {
   const ref = useRef<HTMLDialogElement>(null);
   useLayoutEffect(() => {

@@ -67,7 +67,11 @@ export interface TextTypography {
   readonly letterSpacing: number;
   readonly underline: boolean;
   readonly strike: boolean;
-  readonly stroke: { readonly color: string; readonly width: number } | null;
+  readonly stroke: {
+    readonly alignment?: import("./stroke").StrokeAlignment;
+    readonly color: string;
+    readonly width: number;
+  } | null;
   readonly shadow: {
     readonly color: string;
     readonly opacity: number;
@@ -94,6 +98,7 @@ export type DesignObject = ObjectBase &
         readonly imageEdit?: ImageEdit;
         readonly artwork: RevisionRef;
         readonly assetId: string;
+        readonly sourceAssetId?: string;
         readonly rights: RightsSnapshot;
         /** Absence is the ordinary, independent side behavior of earlier v2 projects. */
         readonly seamWrap?: WrapSetting;
@@ -103,6 +108,7 @@ export type DesignObject = ObjectBase &
         readonly imageEdit?: ImageEdit;
         readonly seamWrap?: WrapSetting;
         readonly assetId: string;
+        readonly sourceAssetId?: string;
         readonly crop: {
           readonly x: number;
           readonly y: number;

@@ -373,21 +373,23 @@ export function TextLibrary({
         copy={copy}
         placement={placement}
       />
-      <AddButton
-        busy={!ready}
-        className="ds-text-add ds-add-reference"
-        disabled={!draft.text.trim() || !ready}
-        onClick={(event) =>
-          onPlace(
-            { kind: "text", settings: draft, garmentPart: placement.value },
-            editor.state.activeSide,
-            event,
-          )
-        }
-      >
-        {labels.add}
-        <span className="ds-accessible-help">{copy.workspace[editor.state.activeSide]}</span>
-      </AddButton>
+      <div className="ds-creation-bar">
+        <AddButton
+          busy={!ready}
+          className="ds-text-add ds-add-reference"
+          disabled={!draft.text.trim() || !ready}
+          onClick={(event) =>
+            onPlace(
+              { kind: "text", settings: draft, garmentPart: placement.value },
+              editor.state.activeSide,
+              event,
+            )
+          }
+        >
+          {labels.add}
+          <span className="ds-accessible-help">{copy.workspace[editor.state.activeSide]}</span>
+        </AddButton>
+      </div>
     </div>
   );
 }

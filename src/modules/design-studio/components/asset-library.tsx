@@ -8,7 +8,7 @@ import { garmentPartCopy } from "./garment-part-copy";
 import { StudioIcon } from "./studio-icon";
 import { UploadLibrary } from "./upload-library";
 import { TextLibrary } from "./text-library";
-import type { PlaceDraft, VectorInspection } from "./placement-draft";
+import type { PlaceDraft } from "./placement-draft";
 import { ImagePreview, type PreviewImage } from "./image-preview";
 import { VectorLibrary } from "./vector-library";
 import type { Editor } from "../editor/use-editor";
@@ -38,7 +38,6 @@ interface Props extends LocalizedStudioProps {
   onSection: (section: LibrarySection | null) => void;
   onInspect: (id: string) => void;
   onInspectUpload: (id: string) => void;
-  onInspectVector: (item: VectorInspection, updateDraft?: boolean) => void;
   onPlace: PlaceDraft;
 }
 const sections = ["artwork", "upload", "text", "shapes", "saved"] as const;
@@ -65,7 +64,6 @@ export function AssetLibrary({
   onSection,
   onInspect,
   onInspectUpload,
-  onInspectVector,
   onPlace,
   compact,
   children,
@@ -105,7 +103,7 @@ export function AssetLibrary({
       width: artwork.source.originalWidth ?? artwork.source.width,
       height: artwork.source.originalHeight ?? artwork.source.height,
     });
-  const root = !compact && !workspace.section && !colorOpen;
+  const root = !workspace.section && !colorOpen;
   const variant = catalog.products
     .find((product) => product.id === editor.state.project.garment.productId)
     ?.variants.find((item) => item.id === editor.state.project.garment.variantId);
@@ -118,7 +116,7 @@ export function AssetLibrary({
     <div className="ds-library" data-library-home={root}>
       {root && (
         <nav className="ds-library-nav" aria-label={copy.library.tools}>
-          {[...sections, "garment" as const].map((section) => (
+          {[...sections, ...(compact ? [] : ["garment" as const])].map((section) => (
             <button
               key={section}
               id={`ds-tool-${section}`}
@@ -159,7 +157,7 @@ export function AssetLibrary({
             className="ds-tool-section"
             key={section}
             data-expanded={workspace.section === section}
-            hidden={!compact && workspace.section !== section}
+            hidden={workspace.section !== section}
           >
             <div
               id={`ds-tool-content-${section}`}
@@ -307,7 +305,6 @@ export function AssetLibrary({
                       }
                       compact={compact}
                       onPlace={onPlace}
-                      onInspectVector={onInspectVector}
                     />
                   ) : (
                     workspace.section === "saved" && (

@@ -160,14 +160,13 @@ for (const locale of ["en", "ar"] as const) {
     await page.getByRole("button", { name: copy.workspace.redo, exact: true }).click();
     expect(await order(page)).toEqual([...initial].reverse());
     await expect(page.locator(".ds-layer-order-toggle")).toHaveCount(0);
-    const up = page.getByRole("button", { name: copy.layers.up, exact: true });
-    await up.focus();
-    await up.press("Enter");
+    await expect(page.locator(".ds-layer-order-tools")).toHaveCount(0);
+    const down = top.locator(".ds-layer-grip");
+    await down.press("ArrowUp");
     expect(await order(page)).toEqual(initial);
-    await expect(up).toBeDisabled();
-    const down = page.getByRole("button", { name: copy.layers.down, exact: true });
-    await down.focus();
-    await down.press("Space");
+    await down.press("ArrowUp");
+    expect(await order(page)).toEqual(initial);
+    await down.press("ArrowDown");
     expect(await order(page)).toEqual([...initial].reverse());
     await top.locator(".ds-layer-grip").press("Home");
     expect(await order(page)).toEqual(initial);
@@ -186,7 +185,7 @@ for (const locale of ["en", "ar"] as const) {
     await add(page, locale, 2);
     const front = await order(page);
     await expect(page.locator(".ds-layer-order-toggle")).toHaveCount(0);
-    await expect(page.getByRole("button", { name: copy.layers.front, exact: true })).toBeDisabled();
+    await expect(page.getByRole("button", { name: copy.layers.front, exact: true })).toHaveCount(0);
     await setStudioView(page, "both");
     const targets = page.locator(".ds-editor-layers .ds-editor-side");
     await targets
@@ -198,9 +197,9 @@ for (const locale of ["en", "ar"] as const) {
     await showLayers(page);
     expect(await order(page)).toEqual(initial);
     await expect(page.locator(".ds-layer-order-toggle")).toHaveCount(0);
-    await page.getByRole("button", { name: copy.layers.back, exact: true }).click();
+    await down.press("End");
     expect(await order(page)).toEqual([...initial].reverse());
-    await page.getByRole("button", { name: copy.layers.front, exact: true }).click();
+    await down.press("Home");
     expect(await order(page)).toEqual(initial);
     await targets
       .getByRole("button", {

@@ -22,6 +22,7 @@ test("placement, insertion and layer commands never impersonate a request to edi
   await expect(form).toHaveCount(0);
   const hit = page.locator(".ds-garments .ds-object-hit");
   await expect(hit).toHaveAttribute("aria-pressed", "true");
+  await openTool(page, "artwork");
   await page.locator(".ds-artwork").nth(1).click();
   await expect(page.locator(".ds-placement")).toBeVisible();
   await expect(form).toHaveCount(0);

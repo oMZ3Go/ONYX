@@ -161,6 +161,13 @@ function manifest(
         (layer.imageEdit || (layer.kind === "artwork" && layer.crop)),
     ),
   );
+  const aligned = Object.values(p.sides).some((side) =>
+    Object.values(side.objectsById).some((o) =>
+      o.kind === "shape"
+        ? o.stroke?.alignment
+        : o.kind === "text" && o.typography?.stroke?.alignment,
+    ),
+  );
   const scaledText = Object.values(p.sides).some((side) =>
     Object.values(side.objectsById).some(
       (layer) =>
@@ -206,6 +213,8 @@ function manifest(
       ...(p.garment.material ? [p.garment.material] : []),
       ...(editedImages ? ["imageEdit v1"] : []),
       ...(scaledText ? ["textScale v1"] : []),
+      ...(aligned ? ["strokeAlignment v1"] : []),
+      ...(Object.keys(p.assets).some((id) => id.startsWith("master-")) ? ["rgbaMaster v1"] : []),
     ],
     ...metadata(content),
     files: [...files.keys()]

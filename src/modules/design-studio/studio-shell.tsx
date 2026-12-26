@@ -216,7 +216,7 @@ export function StudioShell({
       ? workspace.inspectorTab === "layers"
         ? "layers"
         : "properties"
-      : (workspace.section ?? "artwork");
+      : (workspace.section ?? "home");
   const expanded = panelSize === "expanded";
   const snaps = sheetSizes(mainSize.viewportHeight, mainSize.height);
   if (!selectedIds && workspace.inspectorTab === "element") {
@@ -280,6 +280,7 @@ export function StudioShell({
     }
   };
   const selectMobileTab = (tab: MobileTab) => {
+    lastTrigger.current = null;
     setColorOpen(false);
     if (tab === "properties" || tab === "layers") {
       restorePanelFocus.current = "ds-toggle-inspector";
@@ -296,7 +297,7 @@ export function StudioShell({
       });
     } else {
       restorePanelFocus.current = "ds-toggle-library";
-      update({ panel: "library", section: tab });
+      update({ panel: "library", section: tab === "home" ? null : tab });
     }
   };
   const closePanel = () => update({ panel: null });
@@ -421,12 +422,7 @@ export function StudioShell({
   const placeDraft: PlaceDraft = (draft, side, activation) => {
     const trigger = activation?.currentTarget;
     const now = activation?.timeStamp ?? 0;
-    if (
-      compact &&
-      trigger &&
-      lastTrigger.current?.button === trigger &&
-      now - lastTrigger.current.at < 450
-    )
+    if (trigger && lastTrigger.current?.button === trigger && now - lastTrigger.current.at < 450)
       return null;
     const { controller } = editor;
     try {
@@ -437,11 +433,17 @@ export function StudioShell({
         pendingPlacement.current = { id: object.id, transform: object.transform };
       else if (compact || draft.kind !== "artwork") revealPlacement.current?.(object.transform);
       setExtraInspection(null);
+      setColorOpen(false);
       update({
+        section: null,
         inspectedArtworkId: null,
         inspectorTab: "layers",
         ...(compact && !pinned && { panel: null }),
       });
+      if ((!compact || pinned) && workspace.section)
+        requestAnimationFrame(() =>
+          document.getElementById("ds-tool-" + workspace.section)?.focus({ preventScroll: true }),
+        );
       const name =
         object.kind === "shape" || object.kind === "sticker"
           ? vectorName(object, locale)
@@ -477,6 +479,7 @@ export function StudioShell({
       colorOpen={!compact && colorOpen}
       onColor={showColor}
       onSection={(section) => {
+        lastTrigger.current = null;
         setColorOpen(false);
         update({ section });
       }}
@@ -486,16 +489,6 @@ export function StudioShell({
         openPanel("inspector");
       }}
       onInspectUpload={(id) => inspectLibraryItem({ kind: "upload", id }, true)}
-      onInspectVector={(item, updateDraft) => {
-        if (!updateDraft) return inspectLibraryItem(item, !compact);
-        setExtraInspection((current) => {
-          if (current?.kind === "shape" && item.kind === "shape" && current.type === item.type)
-            return item;
-          if (current?.kind === "sticker" && item.kind === "sticker" && current.id === item.id)
-            return item;
-          return current;
-        });
-      }}
       onPlace={placeDraft}
     >
       {!compact && colorOpen && inspector("garment")}
@@ -709,7 +702,7 @@ export function StudioShell({
                   : tool
                     ? copy.library[tool]
                     : copy.library.title,
-              icon: tool ? <ToolIcon section={tool} /> : <Icon name="image" />,
+              icon: tool ? <ToolIcon section={tool} /> : <StudioIcon name="folder" />,
               scrollKey: tool ?? "home",
               back: tool
                 ? () => {

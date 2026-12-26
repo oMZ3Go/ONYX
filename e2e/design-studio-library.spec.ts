@@ -48,7 +48,8 @@ for (const locale of ["en", "ar"] as const) {
       exact: true,
     });
     await addDragon.press("Enter");
-    await expect(addDragon).toBeFocused();
+    await expect(page.locator("#ds-tool-artwork")).toBeFocused();
+    await openTool(page, "artwork");
     await expect(studio).toHaveAttribute("data-undo-count", "1");
     await expect(page.locator('.ds-garments [data-editor-side="back"]')).not.toHaveAttribute(
       "data-selected",

@@ -41,6 +41,7 @@ test("ring bore and arrow shoulder grips follow the native shape without resizin
     ["ring", "thickness", 0.3],
     ["arrow", "headLength", 0.52],
   ] as const) {
+    await openTool(page, "shapes");
     await lib.locator(`[data-vector-id="${type}"]`).click();
     await lib.locator(".ds-vector-add").click();
     await editSelection(page);
@@ -147,7 +148,7 @@ test.describe("mobile direct geometry", () => {
     await expect(outline).toHaveAttribute("fill", "#da7350");
     await expect(outline).toHaveAttribute("stroke", "#182632");
     await expect(panel.getByRole("button", { name: c.layers.order, exact: true })).toHaveCount(0);
-    await panel.getByRole("button", { name: c.layers.down, exact: true }).tap();
+    await rows.first().locator(".ds-layer-grip").press("ArrowDown");
     await expect(rows.last()).toHaveAttribute("data-selected", "true");
     await info.attach("touch-radius", { body: await page.screenshot(), contentType: "image/png" });
     await cdp.detach();

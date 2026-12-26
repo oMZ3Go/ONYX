@@ -6,6 +6,16 @@ export type { Page, Locator } from "@playwright/test";
 export const test = base.extend<{ browserErrors: string[] }>({
   browserErrors: [
     async ({ page, browserName }, use, testInfo) => {
+      // Exercise the existing controls and all seam pixel assertions behind the reversible switch.
+      if (
+        /design-studio-(decoration-surface|garment-parts|edge-wrap|guides|material-pixels|panel-layout|project-roundtrip|project-render|refinement-journey|rendering|rigid-wrap|seams|text-properties|ui-refinements|uploads|vector-project|vectors|wrapped-primitives)\.spec/.test(
+          testInfo.file,
+        )
+      ) {
+        await page
+          .context()
+          .addInitScript(() => Reflect.set(window, "ONYX_ENABLE_WRAP_TOOLS", true));
+      }
       const errors: string[] = [];
       page.on("pageerror", (error) => errors.push(error.stack ?? error.message));
       page.on("console", (message) => {

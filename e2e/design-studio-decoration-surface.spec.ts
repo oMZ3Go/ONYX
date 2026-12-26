@@ -623,6 +623,7 @@ it("shaped text, its outline and its shadow keep their registered pixels on the 
   // transform. A rotated glyph is rasterized on a different pixel lattice than
   // the source glyph. This reference matches the receiving angle and sampling
   // grid without using the wrap mapper or any of its clips.
+  await openTool(page, "text");
   await lib
     .getByRole("button", { name: `${copy.workspace.back} · ${labels.target}`, exact: true })
     .click();

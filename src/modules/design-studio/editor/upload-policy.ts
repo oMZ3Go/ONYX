@@ -68,7 +68,7 @@ const pngCrcTable = Uint32Array.from({ length: 256 }, (_, index) => {
   for (let bit = 0; bit < 8; bit++) crc = (crc >>> 1) ^ (crc & 1 ? 0xedb88320 : 0);
   return crc;
 });
-function pngChecksum(bytes: Uint8Array, start: number, end: number) {
+export function pngChecksum(bytes: Uint8Array, start: number, end: number) {
   let crc = 0xffffffff;
   for (let i = start; i < end; i++) crc = pngCrcTable[(crc ^ bytes[i]!) & 255]! ^ (crc >>> 8);
   return (crc ^ 0xffffffff) >>> 0;

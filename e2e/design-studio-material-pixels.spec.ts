@@ -17,6 +17,7 @@ async function setNumber(page: Page, label: string, value: number) {
 }
 
 async function addRectangle(page: Page, color: string) {
+  await openTool(page, "shapes");
   const lib = page.locator(".ds-vector-library:visible");
   await lib.getByRole("button", { name: copy.vectors.shapes, exact: true }).click();
   await lib.locator('[data-vector-id="rectangle"]').click();

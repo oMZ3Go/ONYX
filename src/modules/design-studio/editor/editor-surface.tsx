@@ -1,4 +1,5 @@
 "use client";
+import { wrapToolsAvailable } from "./availability";
 
 import {
   useEffect,
@@ -39,7 +40,8 @@ import {
 } from "./resize";
 import { resolveCatalogSource } from "./catalog-assets";
 import { embeddedURL } from "../projects/active-resources";
-import { decodeOriginal } from "./decoded-image";
+import { isMaster } from "../pixels/png";
+import { decodeOriginal, releaseOriginal } from "./decoded-image";
 import { TextPaint, useSurfaceFonts } from "./text-paint";
 import { VectorPaint } from "./vector-paint";
 import { dragShapeHandle, shapeHandles, type ShapeHandle } from "./shape-handles";
@@ -112,6 +114,7 @@ function Artwork({
       });
     return () => {
       active = false;
+      if (assetId && isMaster(assetId)) releaseOriginal(src);
     };
   }, [src, sourceWidth, sourceHeight, onError, assetId]);
   if (object.crop && object.imageEdit) {
@@ -904,7 +907,7 @@ export default function EditorSurface({
         side === state.activeSide &&
         state.selection[side].map((id) => {
           const object = doc.objectsById[id];
-          if (!object?.visible || !object.seamWrap) return null;
+          if (!wrapToolsAvailable || !object?.visible || !object.seamWrap) return null;
           const t = transforms(object);
           const p = apply(objectToDocument({ ...t, flipX: false, flipY: false }), {
             x: 0.28,

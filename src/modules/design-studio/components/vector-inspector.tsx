@@ -1,3 +1,4 @@
+import { StrokePosition } from "./stroke-alignment";
 import { useId, useRef, useState } from "react";
 import type { Editor } from "../editor/use-editor";
 import type { LocalizedStudioProps } from "../types";
@@ -375,6 +376,13 @@ export function VectorInspector({
             change={(color) => change({ stroke: { ...stroke, color } })}
             preview={(color) => preview({ stroke: { ...stroke, color } })}
           />
+          {geometry.type !== "line" && (
+            <StrokePosition
+              copy={copy}
+              value={stroke.alignment ?? "center"}
+              change={(alignment) => change({ stroke: { ...stroke, alignment } })}
+            />
+          )}
           {measure(labels.strokeWidth, stroke.width, [0, vectorLimits.strokeWidth], 0.25, (n) => ({
             stroke: { ...stroke, width: n },
           }))}

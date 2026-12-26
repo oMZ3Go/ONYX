@@ -51,6 +51,7 @@ test("successive native overlays keep their own focus and leave the garment canv
   });
 
   const arrange = page.locator("#ds-arrange-workspace");
+  await openTool(page, "artwork");
   const previews = page.locator(".ds-library-preview");
   const dialog = page.locator("dialog.ds-overlay:modal");
   await arrange.press("Enter");
@@ -131,13 +132,9 @@ test("the brush progressively reveals and retracts the live artwork window acros
   await opener.press("Enter");
   const dialog = page.locator("dialog.ds-image-preview:modal");
   await expect(dialog).toHaveAttribute("data-brushing", "true");
+  await expect(dialog).toHaveCSS("backdrop-filter", "blur(18px)");
   expect(await dialog.evaluate((el) => getComputedStyle(el, "::backdrop").backdropFilter)).toBe(
-    await page.evaluate(() =>
-      matchMedia("(pointer: fine) and (prefers-reduced-transparency: no-preference)").matches &&
-      CSS.supports("backdrop-filter: blur(3px)")
-        ? "blur(3px)"
-        : "none",
-    ),
+    "none",
   );
   await dialog.locator("img").evaluate((image: HTMLImageElement) => image.decode());
   const bounds = (await dialog.boundingBox())!;
@@ -313,7 +310,10 @@ test("reopening and placing a local image keeps one original upload resource", a
   expect(original).not.toBe(thumbnail);
   const dialog = page.locator("dialog.ds-image-preview:modal");
   for (const shouldAdd of [false, true, true]) {
-    if (shouldAdd) await preview.click();
+    if (shouldAdd) {
+      await openTool(page, "upload");
+      await preview.click();
+    }
     const image = dialog.locator(".ds-preview-image img");
     await expect(image).toHaveAttribute("src", original!);
     await expect(image).toHaveJSProperty("naturalWidth", 64);

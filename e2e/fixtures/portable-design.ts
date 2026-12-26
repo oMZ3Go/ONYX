@@ -49,6 +49,7 @@ export async function composePortableDesign(page: Page) {
   await openTool(page, "text");
   const draft = page.locator(".ds-text-library:visible");
   async function addText(text: string) {
+    await openTool(page, "text");
     await draft.locator("textarea").fill(text);
     await draft.locator(".ds-text-add").click();
     await editSelection(page);
@@ -82,6 +83,7 @@ export async function composePortableDesign(page: Page) {
     .first()
     .click();
   await setStudioView(page, "back");
+  await openTool(page, "shapes");
   await vectors.getByRole("button", { name: copy.vectors.stickers, exact: true }).click();
   await vectors.getByRole("combobox", { name: copy.vectors.category }).selectOption("energy");
   await vectors.getByRole("button", { name: "Afterburn", exact: true }).click();
@@ -117,6 +119,7 @@ export async function composePortableDesign(page: Page) {
     [590, 750, "#27bd77"],
     [480, 130, "#c465ee"],
   ] as const) {
+    await openTool(page, "shapes");
     await vectors.locator(".ds-vector-add").click();
     await editSelection(page);
     await color.fill(ink);

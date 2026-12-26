@@ -1,5 +1,11 @@
 # ONYX Codex handoff
 
+## Studio image editing, local review December 25, 2026
+
+Resume on `feat/studio-image-editing` at `7955e64`. Keep `checkpoint/studio-before-image-filters`, the owner's local `next.config.ts` and all uncommitted changes intact. No publication was requested. See the [pixel engineering note](../phase-03/studio-pixel-editing.md), [portable format](../phase-03/ox-format.md) and local `.cache/studio-image-editing/index.html` for current evidence. The preview origin is `http://127.0.0.1:3143`. Use a fresh browser context for fixture imports.
+
+Run `npm run studio:models` on new checkouts to install the pinned local WASM runtime and weights. Confirm the rembg U2NETP conversion's redistribution terms before commercial release. Normal painting never loads these files. Keep `assetId` pointing to the current immutable master, `sourceAssetId` pointing directly to the original and `imageEdit` restricted to placement geometry. The hidden legacy wrap switch is `window.ONYX_ENABLE_WRAP_TOOLS` before startup. The December 25 local check passed 347 unit tests and the production build. Production browser checks passed 580 Chromium tests and 18 focused cases per engine in Firefox and WebKit, including the separate 12 MP checks. Independent PNG extraction confirmed identical decoded output across the three engines for the large image and portrait samples. Use `check-approved.log`, `approved.log`, `approved-firefox.log`, `approved-webkit.log` and the separate large-file logs in the review folder for browser coverage. Rerun after changing code. No calibrated output, orders or 3D were added.
+
 ## Studio refinement and Review & Size, December 12
 
 The current branch is `feat/studio-refinement-review-size`, created from `76540b9` on `feat/design-studio-editor`. The owner requested publication on a new branch. No merge or deployment. Preserve the local development origin in `next.config.ts` outside the patch. The local review origin remains `http://127.0.0.1:3143`. Use a separate profile for synthetic imports. Start with the [refinement record](../phase-03/studio-refinement-release.md), [checkpoints](../phase-03/studio-refinement-progress.md), [offline gallery](../spikes/evidence/studio-refinement/index.html), [editable Dawn example](../spikes/evidence/studio-refinement/dawn.ox) and [project format](../phase-03/ox-format.md).

@@ -1,3 +1,4 @@
+import { focusDialogButton } from "./use-studio-dialog";
 import Image from "next/image";
 import { Icon } from "@/components/icon";
 import { formatPrice } from "@/modules/catalog/contracts";
@@ -59,6 +60,7 @@ export function WorkflowBar({
         <button
           type="button"
           className="ds-save"
+          onClickCapture={focusDialogButton}
           disabled={!save.onSave || save.state === "saving"}
           aria-busy={save.state === "saving"}
           onClick={save.onSave}

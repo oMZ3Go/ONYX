@@ -86,6 +86,7 @@ test("placing an upload reveals an offscreen garment position and preserves a vi
     .poll(async () => (await back.first().boundingBox())!.x)
     .toBeGreaterThan(v.x + v.width);
   const offscreenCamera = await position();
+  await openTool(page, "upload");
   await add.click();
   await expect(back).toHaveCount(2);
   await expect
@@ -159,6 +160,7 @@ test("PNG, oriented JPEG and WebP import locally with independent placement and 
   await expect(preview).toHaveAccessibleName(files[0]!.name);
   await preview.locator(".ds-preview-add").click();
   await expect(hits(page)).toHaveCount(1);
+  await openTool(page, "upload");
   await expect(cards(page)).toHaveCount(3);
   await expect(page.locator(".ds-upload-feedback:visible")).toContainText(copy.uploads.duplicate);
   await cards(page).first().locator(".ds-upload-add").click();
@@ -169,6 +171,7 @@ test("PNG, oriented JPEG and WebP import locally with independent placement and 
   await showLayers(page);
   await expect(page.locator(".ds-layers:visible .ds-layer-thumbnail img")).toHaveCount(2);
   await capture(page, info, "desktop-import-and-inspector");
+  await openTool(page, "upload");
   await page.locator(".ds-upload-drop:visible").scrollIntoViewIfNeeded();
   await capture(page, info, "desktop-upload-area");
   await cards(page).first().locator(".ds-upload-remove").click();

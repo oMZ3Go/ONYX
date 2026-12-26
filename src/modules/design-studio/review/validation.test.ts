@@ -90,6 +90,35 @@ describe("review preflight", () => {
     expect(await run(content(upload))).toEqual(expected);
     expect(decode).toHaveBeenCalledWith(blob, { imageOrientation: "from-image" });
   });
+  it("checks both files for visible edits and excludes hidden masters from the proof", async () => {
+    const hash = "b".repeat(64),
+      key = "master-" + hash;
+    const image = { ...upload, assetId: key, sourceAssetId: assetId };
+    const asset = content(upload).project.assets[assetId]!;
+    const record = { ...asset, id: key, sha256: hash };
+    function edited(visible: boolean): ProjectContent {
+      const current = content({ ...image, visible });
+      return {
+        ...current,
+        project: { ...current.project, assets: { ...current.project.assets, [key]: record } },
+        originals: new Map(current.originals).set(key, { name: "master.png", blob, listed: false }),
+      };
+    }
+    const { ctx } = canvasStub();
+    ctx.getImageData.mockReturnValue({ data: [1, 2, 3, 255] });
+    const draw = vi.spyOn(ProjectPaint.prototype, "side").mockResolvedValue();
+    const input = edited(true);
+    expect(await run(input)).toEqual([]);
+    expect(await run(edited(false))).toEqual([]);
+    for (const id of [key, assetId]) {
+      const originals = new Map(input.originals);
+      originals.delete(id);
+      expect(await run({ ...input, originals })).toEqual([
+        { level: "error", code: "asset", id: "upload", side: "front" },
+      ]);
+    }
+    expect(draw).toHaveBeenCalledOnce();
+  });
   it("identifies unresolved fonts, invalid parts and unsupported or degenerate masks before rendering", async () => {
     const layers = [
       { ...shape, kind: "text", id: "title", fontId: "missing" },

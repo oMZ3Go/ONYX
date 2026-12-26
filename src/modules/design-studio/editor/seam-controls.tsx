@@ -1,3 +1,4 @@
+import { wrapToolsAvailable } from "./availability";
 import { StudioIcon } from "../components/studio-icon";
 import { garmentPartCopy } from "../components/garment-part-copy";
 import { hasPartOnSide } from "./garment-parts";
@@ -24,7 +25,7 @@ export function SeamWrapControl({
   locale,
   object,
 }: Props & { object: DesignObject | undefined }) {
-  if (!object || !hasSeamRegistration(editor.state.project)) return null;
+  if (!wrapToolsAvailable || !object || !hasSeamRegistration(editor.state.project)) return null;
   const { state } = editor;
   const canContinue =
     !object.garmentPart || hasPartOnSide(object.garmentPart, otherSide(state.activeSide));

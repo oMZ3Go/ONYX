@@ -1,3 +1,4 @@
+import { wrapToolsAvailable } from "./availability";
 import { useState } from "react";
 import { MobileMenu, type MobileMenuItem } from "../components/mobile-menu";
 import { garmentLabels, GarmentActions } from "./garment-actions";
@@ -65,64 +66,66 @@ export function ContextToolbar({
     selected.length === state.selection[side].length &&
     hasSeamRegistration(state.project);
   const wrapped = Boolean(single?.seamWrap);
-  const actions = [
-    ...(text
-      ? [
-          {
-            name: copy.textEditing.edit,
-            icon: "editText" as const,
-            run: () => controller.beginTextEdit(text.id),
-            disabled: !editable,
-          },
-        ]
-      : []),
-    {
-      name: copy.editor.center,
-      icon: "centerX",
-      run: () => controller.centerSelection("x"),
-      disabled: !editable,
-    },
-    {
-      name: copy.editor.middle,
-      icon: "centerY",
-      run: () => controller.centerSelection("y"),
-      disabled: !editable,
-    },
-    {
-      name: copy.editor.forward,
-      icon: "forward",
-      run: () => controller.stepOrder("forward"),
-      disabled: !controller.canStepOrder("forward"),
-    },
-    {
-      name: copy.editor.backward,
-      icon: "backward",
-      run: () => controller.stepOrder("backward"),
-      disabled: !controller.canStepOrder("backward"),
-    },
-    {
-      name: copy.editor.duplicate,
-      icon: "duplicate",
-      run: () => controller.duplicate(),
-      disabled: !editable,
-    },
-    {
-      name: single?.garmentPart ? garmentPartCopy[locale].continuePart : copy.seams.toggle,
-      icon: "seamWrap",
-      run: () => controller.setSeamWrap(!wrapped),
-      disabled:
-        !editable ||
-        !single ||
-        !hasSeamRegistration(state.project) ||
-        Boolean(single.garmentPart && !hasPartOnSide(single.garmentPart, otherSide(side))),
-    },
-    {
-      name: copy.editor.delete,
-      icon: "delete",
-      run: () => controller.remove(),
-      disabled: !editable,
-    },
-  ] as const;
+  const actions = (
+    [
+      ...(text
+        ? [
+            {
+              name: copy.textEditing.edit,
+              icon: "editText" as const,
+              run: () => controller.beginTextEdit(text.id),
+              disabled: !editable,
+            },
+          ]
+        : []),
+      {
+        name: copy.editor.center,
+        icon: "centerX",
+        run: () => controller.centerSelection("x"),
+        disabled: !editable,
+      },
+      {
+        name: copy.editor.middle,
+        icon: "centerY",
+        run: () => controller.centerSelection("y"),
+        disabled: !editable,
+      },
+      {
+        name: copy.editor.forward,
+        icon: "forward",
+        run: () => controller.stepOrder("forward"),
+        disabled: !controller.canStepOrder("forward"),
+      },
+      {
+        name: copy.editor.backward,
+        icon: "backward",
+        run: () => controller.stepOrder("backward"),
+        disabled: !controller.canStepOrder("backward"),
+      },
+      {
+        name: copy.editor.duplicate,
+        icon: "duplicate",
+        run: () => controller.duplicate(),
+        disabled: !editable,
+      },
+      {
+        name: single?.garmentPart ? garmentPartCopy[locale].continuePart : copy.seams.toggle,
+        icon: "seamWrap",
+        run: () => controller.setSeamWrap(!wrapped),
+        disabled:
+          !editable ||
+          !single ||
+          !hasSeamRegistration(state.project) ||
+          Boolean(single.garmentPart && !hasPartOnSide(single.garmentPart, otherSide(side))),
+      },
+      {
+        name: copy.editor.delete,
+        icon: "delete",
+        run: () => controller.remove(),
+        disabled: !editable,
+      },
+    ] as const
+  ).filter((a) => wrapToolsAvailable || a.icon !== "seamWrap");
   const layout = compact ? null : toolbarLayout(availableLength, actions.length + 1);
   type Action =
     | (typeof actions)[number]

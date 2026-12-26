@@ -95,7 +95,10 @@ export function vectorDrawing(spec: ShapeSpec | StickerSpec): VectorDrawing {
   }
   const stroke = spec.stroke;
   // All ink fits inside the editable frame, including an acute capped miter or square line cap.
-  const pad = stroke ? stroke.width * (stroke.join === "miter" ? 1 : 0.5) : 0;
+  const pad =
+    stroke && stroke.alignment !== "inner"
+      ? (stroke.alignment === "outer" ? 2 : 1) * stroke.width * (stroke.join === "miter" ? 1 : 0.5)
+      : 0;
   const shade = spec.shadow && spec.shadow.opacity > 0 ? spec.shadow : undefined;
   const feather = 2 * (shade?.blur ?? 0),
     dx = shade?.offsetX ?? 0,

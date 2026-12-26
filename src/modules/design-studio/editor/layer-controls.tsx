@@ -1,3 +1,4 @@
+import { wrapToolsAvailable } from "./availability";
 import { rasterLayer } from "./raster-source";
 import { getImageProps } from "next/image";
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from "react";
@@ -244,32 +245,6 @@ export function LayerControls({
     });
   };
   const others = marker ? rows.filter((id) => id !== marker.id) : [];
-  const actions = [
-    {
-      label: copy.layers.front,
-      icon: "toFront",
-      direction: "forward",
-      run: () => controller.order("front"),
-    },
-    {
-      label: copy.layers.up,
-      icon: "forward",
-      direction: "forward",
-      run: () => controller.stepOrder("forward"),
-    },
-    {
-      label: copy.layers.down,
-      icon: "backward",
-      direction: "backward",
-      run: () => controller.stepOrder("backward"),
-    },
-    {
-      label: copy.layers.back,
-      icon: "toBack",
-      direction: "backward",
-      run: () => controller.order("back"),
-    },
-  ] as const;
   return (
     <div className="ds-editor-layers">
       <header className="ds-layer-heading">
@@ -296,25 +271,6 @@ export function LayerControls({
       </header>
       {rows.length ? (
         <>
-          <div className="ds-layer-order-tools" hidden={!state.selection[side].length}>
-            <div role="group" title={copy.layers.topFirst} aria-label={copy.layers.order}>
-              {actions.map(({ icon, label, direction, run }) => (
-                <button
-                  key={icon}
-                  type="button"
-                  aria-label={label}
-                  title={label}
-                  disabled={!controller.canStepOrder(direction)}
-                  onClick={() => {
-                    run();
-                    announce(state.selection[side][0]!);
-                  }}
-                >
-                  <StudioIcon name={icon} />
-                </button>
-              ))}
-            </div>
-          </div>
           <ol ref={list} className="ds-layer-list" aria-label={copy.layers.topFirst}>
             {rows.map((id, index) => {
               const object = doc.objectsById[id]!;
@@ -433,7 +389,7 @@ export function LayerControls({
                           {garmentPartCopy[locale].parts[logicalRegion(object.garmentPart)]}
                         </small>
                       )}
-                      {object.seamWrap && (
+                      {wrapToolsAvailable && object.seamWrap && (
                         <span
                           className="ds-seam-badge"
                           role="img"
@@ -517,7 +473,9 @@ export function LayerControls({
           </div>
         )
       )}
-      <LinkedLayers parts={incoming} editor={editor} copy={copy} locale={locale} />
+      {wrapToolsAvailable && (
+        <LinkedLayers parts={incoming} editor={editor} copy={copy} locale={locale} />
+      )}
       <span className="ds-layer-announcement" role="status">
         {status}
       </span>

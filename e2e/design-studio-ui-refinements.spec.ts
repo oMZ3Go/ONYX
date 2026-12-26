@@ -412,11 +412,13 @@ for (const locale of ["en", "ar"] as const) {
       await mobileLayers();
       await layerCoverage(1);
       await page.setViewportSize({ width: 1440, height: 900 });
-      for (let i = 0; i < 5; i++)
+      for (let i = 0; i < 5; i++) {
+        await openTool(page, "artwork");
         await page
           .locator(".ds-library-add:visible")
           .nth(i % 4)
           .click();
+      }
       await openTool(page, "upload");
       await page
         .locator(".ds-upload-library:visible input[type=file]")

@@ -78,6 +78,7 @@ export function layoutText(s: TextSettings): TextLayout {
     s.lineHeight,
     s.letterSpacing,
     s.stroke?.width,
+    s.stroke?.alignment,
     s.shadow?.offsetX,
     s.shadow?.offsetY,
     s.shadow?.blur,
@@ -91,7 +92,9 @@ export function layoutText(s: TextSettings): TextLayout {
   if (!measure) throw new Error("Text measurement unavailable");
   const ctx = measure;
   configureText(ctx, s);
-  const stroke = (s.stroke?.width ?? 0) / 2,
+  const stroke =
+      (s.stroke?.width ?? 0) *
+      (s.stroke?.alignment === "inner" ? 0 : s.stroke?.alignment === "outer" ? 1 : 0.5),
     blur = (s.shadow?.blur ?? 0) * 2,
     dx = s.shadow?.offsetX ?? 0,
     dy = s.shadow?.offsetY ?? 0;
@@ -169,13 +172,19 @@ function paintGlyphs(ctx: CanvasRenderingContext2D, s: TextSettings, layout: Tex
       ctx.shadowOffsetX = m.a * s.shadow.offsetX + m.c * s.shadow.offsetY;
       ctx.shadowOffsetY = m.b * s.shadow.offsetX + m.d * s.shadow.offsetY;
     }
+    // A legacy stroke was centered under an opaque fill, leaving half its width visible.
+    const placement = s.stroke?.alignment;
+    const fillFirst = placement === "center" || placement === "inner";
+    if (fillFirst) ctx.fillText(row.text, row.x, row.baseline);
     if (s.stroke?.width) {
-      ctx.lineWidth = s.stroke.width;
+      if (placement === "inner") ctx.globalCompositeOperation = "source-atop";
+      ctx.lineWidth = s.stroke.width * (placement === "outer" || placement === "inner" ? 2 : 1);
       ctx.strokeStyle = s.stroke.color;
       ctx.strokeText(row.text, row.x, row.baseline);
       ctx.shadowColor = "transparent";
     }
-    ctx.fillText(row.text, row.x, row.baseline);
+    if (placement === "inner") ctx.globalCompositeOperation = "source-over";
+    if (!fillFirst) ctx.fillText(row.text, row.x, row.baseline);
     ctx.shadowColor = "transparent";
     const thickness = Math.max(0.7, s.fontSize / 18);
     if (s.underline) ctx.fillRect(row.x, row.baseline + s.fontSize * 0.11, row.width, thickness);
@@ -210,7 +219,12 @@ export function drawText(ctx: CanvasRenderingContext2D, s: TextSettings, layout:
     JSON.stringify([kind, { ...s, scaleX: undefined, scaleY: undefined }]);
   // Some Canvas2D implementations render the stroke but omit its shadow.
   // In those engines cast the shadow from the complete painted text bitmap.
-  if (s.stroke?.width && s.shadow && s.shadow.opacity > 0 && !supportsStrokedTextShadow()) {
+  if (
+    s.stroke?.width &&
+    s.shadow &&
+    s.shadow.opacity > 0 &&
+    (s.stroke.alignment || !supportsStrokedTextShadow())
+  ) {
     const shadow = s.shadow;
     drawIsolated(
       ctx,
@@ -232,6 +246,7 @@ export function drawText(ctx: CanvasRenderingContext2D, s: TextSettings, layout:
     return;
   }
   if (
+    s.stroke?.alignment !== "inner" &&
     !stretchShadow &&
     (ctx.globalAlpha === 1 ||
       !(s.stroke?.width || s.shadow || s.strike || s.underline || layout.rows.length > 1))

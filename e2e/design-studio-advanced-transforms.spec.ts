@@ -309,7 +309,7 @@ test("the rotation grip remains reachable at quarter and half turns near the sel
   await page.getByRole("button", { name: copy.properties.add, exact: true }).click();
   await editSelection(page);
   const surface = surfaceFor(page, "back");
-  await expect(page.locator(".ds-context-toolbar button")).toHaveCount(8);
+  await expect(page.locator(".ds-context-toolbar button")).toHaveCount(7);
   for (const degrees of [90, 180, -90, 0]) {
     if (degrees === -90) {
       const viewport = (await page.locator(".ds-viewport").boundingBox())!,

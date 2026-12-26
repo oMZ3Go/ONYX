@@ -132,17 +132,14 @@
     border-color: var(--drop-accent);
   }
 }
-.ds-drop-border rect:first-child {
-  opacity: 0.55;
-}
 .ds-drop-border .ds-drop-light {
-  opacity: 0;
-  stroke-dasharray: 13 87;
+  opacity: 0.8;
+  stroke-dasharray: 6 5;
   stroke-width: 2;
 }
 @keyframes ds-travel-dash {
   to {
-    stroke-dashoffset: -100;
+    stroke-dashoffset: -11;
   }
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -160,14 +157,13 @@
   }
   .ds-page:not([data-performance="low"]) .ds-drop-light {
     opacity: 0.9;
-    animation: ds-travel-dash 11s linear infinite paused;
+    animation: ds-travel-dash 1.6s linear infinite paused;
   }
   .ds-page:not([data-inactive]):not(:has(dialog:modal)) .ds-drop-light[data-in-view] {
     animation-play-state: running;
   }
   .ds-page[data-performance="high"] .ds-drop-light {
     stroke: color-mix(in srgb, var(--drop-accent) 70%, var(--ds-text));
-    stroke-dasharray: 13 1.2 1.8 1.1 0.9 82;
   }
   .ds-page
     .ds-upload-drop:is([data-state="ready"], [data-state="choosing"], [aria-busy="true"])

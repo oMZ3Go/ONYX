@@ -6,6 +6,7 @@ import { hasSeamRegistration, otherSide } from "../editor/seam-mapping";
 import { verifiedTextFont } from "../editor/text-fonts";
 import { uploadPolicy } from "../editor/upload-policy";
 import { documentLimits, parseEditorProject } from "../editor/validation";
+import { isMaster, masterLimits } from "../pixels/png";
 import { ProjectPaint, registeredHeight, registeredWidth } from "../projects/project-paint";
 import { elementFrame } from "../projects/project-render";
 import type { ProjectContent } from "../projects/project-types";
@@ -49,14 +50,29 @@ function layerIssue(
   )
     return "part";
   if (object.kind === "text" && !verifiedTextFont(project, object.fontId)) return "font";
+  if ((object.kind === "image" || object.kind === "artwork") && object.sourceAssetId) {
+    const master = project.assets[object.assetId];
+    const stored = originals.get(object.assetId);
+    if (
+      !master?.pixels ||
+      master.source.kind !== "local" ||
+      master.mime !== "image/png" ||
+      object.assetId !== "master-" + master.sha256 ||
+      master.byteLength > masterLimits.fileBytes ||
+      stored?.listed !== false ||
+      stored.blob.size !== master.byteLength
+    )
+      return "asset";
+  }
   if (object.kind === "image") {
-    const asset = project.assets[object.assetId];
+    const source = object.sourceAssetId ?? object.assetId;
+    const asset = project.assets[source];
     if (
       !asset?.pixels ||
       asset.source.kind !== "local" ||
-      object.assetId !== "local-" + asset.sha256 ||
+      source !== "local-" + asset.sha256 ||
       asset.byteLength > uploadPolicy.fileBytes ||
-      originals.get(object.assetId)?.blob.size !== asset.byteLength
+      originals.get(source)?.blob.size !== asset.byteLength
     )
       return "asset";
     if (
@@ -68,7 +84,8 @@ function layerIssue(
   if (object.kind === "artwork") {
     try {
       const { asset } = catalogAsset(project, catalog, object.artwork.id);
-      const actual = project.assets[object.assetId];
+      const source = object.sourceAssetId ?? object.assetId;
+      const actual = project.assets[source];
       if (
         object.imageEdit &&
         (!object.crop ||
@@ -78,7 +95,7 @@ function layerIssue(
         return "mask";
       if (
         object.artwork.revision !== project.catalogRevision ||
-        object.assetId !== asset.id ||
+        source !== asset.id ||
         actual?.source.kind !== "catalog" ||
         actual.source.ref.id !== object.artwork.id ||
         actual.source.ref.revision !== project.catalogRevision ||
@@ -146,7 +163,17 @@ export async function validateReview(
       }
     }
     if (issues.length) return issues;
-    parseEditorProject({ ...project, sides });
+    // A hidden layer can be the sole owner of a master. Prune its reference
+    // only in the visible proof, without changing the saved document.
+    const visible = new Set(
+      layers.flatMap(({ object }) =>
+        object.kind === "image" || object.kind === "artwork" ? [object.assetId] : [],
+      ),
+    );
+    const assets = Object.fromEntries(
+      Object.entries(project.assets).filter(([id]) => !isMaster(id) || visible.has(id)),
+    );
+    parseEditorProject({ ...project, sides, assets });
   } catch {
     return [{ level: "error", code: "reference" }];
   }

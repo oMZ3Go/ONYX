@@ -41,7 +41,7 @@ test.beforeEach(async ({ context }) => {
       });
       return;
     }
-    if (!/^(?:editor|projects)\/[\w-]+(?:\.json)?$/.test(key))
+    if (key !== "pixels/png" && !/^(?:editor|projects)\/[\w-]+(?:\.json)?$/.test(key))
       throw new Error("Unexpected test module " + key);
     let body = compiled.get(key);
     if (!body) {

@@ -1,3 +1,4 @@
+import { isAlignment } from "./stroke";
 import type { TextObject, TextTypography } from "./document";
 import { studioFont } from "./text-fonts";
 
@@ -112,7 +113,12 @@ export function checkedText(s: TextSettings): TextSettings {
     typeof s.strike !== "boolean"
   )
     throw new Error("Invalid text settings");
-  if (s.stroke && (!hex(s.stroke.color) || !inRange(s.stroke.width, textLimits.strokeWidth)))
+  if (
+    s.stroke &&
+    ((s.stroke.alignment !== undefined && !isAlignment(s.stroke.alignment)) ||
+      !hex(s.stroke.color) ||
+      !inRange(s.stroke.width, textLimits.strokeWidth))
+  )
     throw new Error("Invalid text outline");
   if (
     s.shadow &&
