@@ -388,12 +388,30 @@ test("Arabic phone restores its recovery draft after reopening and leaves its la
   await addArtwork(page);
   const panel = await showLibrary(page);
   await expect(panel.locator("[data-draft-id]")).toHaveCount(1);
+  await expect(panel.locator(".ds-recovery-card .ds-project-side img")).toHaveCount(2);
+  await expect
+    .poll(() =>
+      page.evaluate(async () => {
+        const db = await new Promise<IDBDatabase>((resolve) => {
+          const open = indexedDB.open("onyx-designs");
+          open.onsuccess = () => resolve(open.result);
+        });
+        const query = db.transaction("drafts").objectStore("drafts").getAll();
+        const dirty = await new Promise<boolean>((resolve) => {
+          query.onsuccess = () => resolve(query.result[0]?.clean === false);
+        });
+        db.close();
+        return dirty;
+      }),
+    )
+    .toBe(true);
   await page.close();
   const reopened = await context.newPage();
   await reopened.setViewportSize({ width: 390, height: 844 });
   await start(reopened, "ar");
+  await expect(reopened.locator(".ds-project-notice")).toContainText(copy.restored);
   const next = await showLibrary(reopened);
-  await next.getByRole("button", { name: copy.recover, exact: true }).click();
+  await expect(next.locator(".ds-project-drafts")).toContainText(copy.active);
   await expect(reopened.locator(".ds-object-hit")).toHaveCount(2);
   await expect(status(reopened)).toHaveText(states.unsaved);
   await expect(reopened.locator(".ds-page")).toHaveAttribute("data-undo-count", "0");
@@ -404,43 +422,116 @@ test("Arabic phone restores its recovery draft after reopening and leaves its la
   await expect(status(reopened)).toHaveText(states.saved);
 });
 
-test("a third recovery draft replaces an existing slot only after confirmation", async ({
-  context,
+test("automatic recovery rotates distinct designs, retains an intentional blank and skips broken data", async ({
   page,
 }) => {
   const copy = projectCopy.en;
   await start(page);
+  const shelf = await showLibrary(page);
+  await expect(shelf.locator("[data-draft-id]")).toHaveCount(0);
+  const newDesign = async () => {
+    await showLibrary(page);
+    await shelf.getByRole("button", { name: copy.create }).click();
+    await dialog(page).getByRole("button", { name: copy.discard, exact: true }).click();
+    await expect(page.locator(".ds-object-hit")).toHaveCount(0);
+  };
+  const rows = shelf.locator("[data-draft-id]");
   await addArtwork(page);
-  const first = await showLibrary(page);
-  await expect(first.locator("[data-draft-id]")).toHaveCount(1);
-  const oldest = await first.locator("[data-draft-id]").getAttribute("data-draft-id");
-  const second = await context.newPage();
-  await start(second);
-  await addArtwork(second);
-  await expect(first.locator("[data-draft-id]")).toHaveCount(2);
-  const before = await first
-    .locator("[data-draft-id]")
-    .evaluateAll((rows) => rows.map((row) => row.getAttribute("data-draft-id")!).sort());
-  const third = await context.newPage();
-  await start(third);
-  await addArtwork(third);
-  const thirdLibrary = await showLibrary(third);
-  await expect(third.locator(".ds-project-notice")).toContainText(copy.draftFull);
-  const replace = thirdLibrary
-    .locator(`[data-draft-id="${oldest}"]`)
-    .getByRole("button", { name: copy.replace, exact: true });
-  await replace.click();
-  await dialog(third).getByRole("button", { name: copy.cancel, exact: true }).click();
-  await expect(thirdLibrary.locator("[data-draft-id]")).toHaveCount(2);
-  await replace.click();
-  await dialog(third).locator("button[type=submit]").click();
-  await expect(thirdLibrary.locator(`[data-draft-id="${oldest}"]`)).toHaveCount(0);
-  const after = await thirdLibrary
-    .locator("[data-draft-id]")
-    .evaluateAll((rows) => rows.map((row) => row.getAttribute("data-draft-id")!));
-  expect(after).toHaveLength(2);
-  expect(after.filter((id) => before.includes(id))).toHaveLength(1);
-  await expect(thirdLibrary.locator(".ds-project-card")).toHaveCount(0);
+  await showLibrary(page);
+  await expect(rows).toHaveCount(1);
+  const first = await rows.first().getAttribute("data-draft-id");
+  await newDesign();
+  await addArtwork(page);
+  await showLibrary(page);
+  await expect(rows).toHaveCount(2);
+  const second = await rows.first().getAttribute("data-draft-id");
+  await newDesign();
+  // One isolated quota fault must leave both committed designs intact.
+  await page.evaluate(() => {
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (...args: Parameters<IDBObjectStore["put"]>) {
+      if (this.name === "drafts") {
+        IDBObjectStore.prototype.put = put;
+        throw new DOMException("Test quota", "QuotaExceededError");
+      }
+      return put.apply(this, args);
+    };
+  });
+  await addArtwork(page);
+  const warning = page.locator('.ds-project-notice[data-tone="warning"]');
+  await expect(warning).toContainText(copy.draftFailed);
+  await expect(warning.getByRole("button", { name: copy.exportShort })).toBeEnabled();
+  await warning.getByRole("button", { name: copy.close }).press("Enter");
+  await showLibrary(page);
+  await expect(rows.first()).toHaveAttribute("data-draft-id", second!);
+  await expect(rows.nth(1)).toHaveAttribute("data-draft-id", first!);
+  await addArtwork(page);
+  await showLibrary(page);
+  await expect(rows.first()).not.toHaveAttribute("data-draft-id", second!);
+  await expect(shelf.locator('[data-draft-id="' + first + '"]')).toHaveCount(0);
+  await addArtwork(page);
+  await showLibrary(page);
+  await expect(rows.nth(1)).toHaveAttribute("data-draft-id", second!);
+  await expect(rows).toHaveCount(2);
+  await expect(rows.locator("img")).toHaveCount(4);
+  await expect(page.locator(".ds-object-hit")).toHaveCount(3);
+  await expect
+    .poll(() =>
+      page.evaluate(async () => {
+        const db = await new Promise<IDBDatabase>((resolve) => {
+          const open = indexedDB.open("onyx-designs");
+          open.onsuccess = () => resolve(open.result);
+        });
+        const query = db.transaction("documents").objectStore("documents").getAll();
+        const committed = await new Promise<boolean>((resolve) => {
+          query.onsuccess = () =>
+            resolve(query.result.some((d) => d.project.sides.back.layerOrder.length === 3));
+        });
+        db.close();
+        return committed;
+      }),
+    )
+    .toBe(true);
+  await page.reload();
+  await expect(page.locator(".ds-object-hit")).toHaveCount(3);
+  const toast = page.locator(".ds-project-notice");
+  await expect(toast).toHaveCount(1);
+  await expect(toast).toContainText(copy.restored);
+  await toast.getByRole("button", { name: copy.blank }).click();
+  await expect(page.locator(".ds-object-hit")).toHaveCount(0);
+  await page.reload();
+  await showLibrary(page);
+  await expect(rows).toHaveCount(2);
+  await expect(toast).toHaveCount(0);
+  await rows.last().locator(".ds-project-more").click();
+  await rows.last().getByRole("menuitem", { name: copy.remove }).click();
+  await expect(dialog(page)).toHaveAccessibleName(copy.discardDraft);
+  await page.keyboard.press("Escape");
+  await expect(rows).toHaveCount(2);
+  await rows.first().getByRole("button", { name: copy.recover }).click();
+  await expect(page.locator(".ds-object-hit")).toHaveCount(3);
+  // Only damage the synthetic newest snapshot in this test's fresh database.
+  await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve) => {
+      const open = indexedDB.open("onyx-designs");
+      open.onsuccess = () => resolve(open.result);
+    });
+    const tx = db.transaction(["drafts", "documents"], "readwrite");
+    const rows = tx.objectStore("drafts").getAll();
+    rows.onsuccess = () =>
+      tx
+        .objectStore("documents")
+        .delete("drafts/" + rows.result.sort((a, b) => b.modified.localeCompare(a.modified))[0].id);
+    await new Promise<void>((resolve) => {
+      tx.oncomplete = () => resolve();
+    });
+    db.close();
+  });
+  await page.reload();
+  await expect(toast).toContainText(copy.fallback);
+  await expect(page.locator(".ds-object-hit")).toHaveCount(1);
+  await addArtwork(page);
+  await expect(toast.getByRole("button", { name: copy.blank })).toHaveCount(0);
 });
 
 test("a missing thumbnail leaves both the affected design and healthy neighboring cards usable", async ({

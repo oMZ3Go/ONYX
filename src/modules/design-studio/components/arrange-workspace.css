@@ -8,9 +8,6 @@
 .ds-page dialog.ds-arrange-dialog[data-onboarding="true"] {
   --ds-overlay-max-width: 740px;
 }
-.ds-page dialog.ds-arrange-dialog[data-onboarding="false"]::backdrop {
-  background: rgb(5 18 26 / 16%);
-}
 .ds-page dialog.ds-arrange-dialog .ds-overlay-heading h2 {
   font-size: 19px;
 }
@@ -554,5 +551,119 @@
   .ds-performance-options input:checked + span,
   .ds-arrange-settings [aria-pressed="true"] span {
     outline: 2px solid Highlight;
+  }
+}
+.ds-welcome-appearance {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  margin-block-end: 16px;
+  background: var(--ds-window-well);
+}
+.ds-welcome-appearance > div {
+  display: flex;
+  gap: 8px;
+}
+.ds-page .ds-welcome-appearance button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  padding: 6px 12px 6px 9px;
+  min-height: 46px;
+  background: var(--ds-control);
+  color: var(--ds-text);
+  border: 1px solid var(--ds-line);
+  border-radius: 11px;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.ds-page .ds-welcome-appearance button[aria-pressed="true"] {
+  border-color: var(--ds-accent);
+  background: var(--ds-selection-fill);
+  box-shadow: inset 0 0 0 1px var(--ds-accent);
+}
+.ds-welcome-appearance button span {
+  display: grid;
+  place-items: center;
+  height: 31px;
+  width: 40px;
+  border-radius: 7px;
+  box-shadow: inset 0 0 0 1px #98b6cc6b;
+  background: linear-gradient(130deg, #061721, #135a72);
+  color: #e4f2fa;
+}
+.ds-welcome-appearance [data-palette="light"] span {
+  background: linear-gradient(130deg, #fff, #cadce4);
+  color: #254657;
+}
+.ds-welcome-appearance [data-palette="dark"] span {
+  background: linear-gradient(130deg, #16191c, #394046);
+  color: #fff;
+}
+.ds-page .ds-welcome-appearance button:hover {
+  border-color: var(--ds-accent);
+}
+.ds-page > .ds-welcome-appearance {
+  position: absolute;
+  z-index: 5;
+  grid-row: 3;
+  inset-inline: 8px;
+  align-self: start;
+  justify-self: center;
+  top: 8px;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  padding: 4px 10px 12px;
+  gap: 4px;
+  background: var(--ds-window);
+  border: 1px solid var(--ds-surface-edge);
+  box-shadow: var(--ds-depth);
+}
+.ds-page > .ds-welcome-appearance > button {
+  grid-area: 1/2;
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+}
+.ds-page > .ds-welcome-appearance > div {
+  grid-column: 1/-1;
+  gap: 5px;
+}
+.ds-page > .ds-welcome-appearance [data-palette] {
+  padding-inline: 8px;
+  gap: 5px;
+  flex: 1;
+}
+@media (max-width: 390px) {
+  .ds-page > .ds-welcome-appearance [data-palette] {
+    flex-direction: column;
+    min-width: 76px;
+  }
+}
+@media (max-height: 620px) {
+  .ds-page > .ds-welcome-appearance {
+    display: flex;
+    padding: 5px 8px;
+    gap: 10px;
+  }
+  .ds-page > .ds-welcome-appearance strong {
+    display: none;
+  }
+  .ds-page > .ds-welcome-appearance [data-palette] {
+    min-width: 0;
+    padding: 4px 8px;
+  }
+  .ds-page > .ds-welcome-appearance button span {
+    width: 30px;
+    height: 24px;
+  }
+  .ds-page > .ds-welcome-appearance button span svg {
+    height: 16px;
   }
 }

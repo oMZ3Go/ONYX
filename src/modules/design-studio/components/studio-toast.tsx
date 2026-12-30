@@ -2,9 +2,10 @@
 
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useEntering } from "../entrance/gate";
 import { StudioIcon } from "./studio-icon";
 
-type Tone = "success" | "warning" | "error" | "progress";
+type Tone = "info" | "success" | "warning" | "error" | "progress";
 export type StudioNotice = { tone: Tone; text: string; key?: string; action?: string };
 const eventName = "onyx-studio-notice";
 export function notifyStudio(notice: StudioNotice) {
@@ -84,10 +85,11 @@ export function StudioToast({
   const [touched, setTouched] = useState(false);
   const [focused, setFocused] = useState(false);
   const time = useRef({ id: "", remaining: 3000 });
-  const message = state.current;
+  const entering = useEntering();
+  const message = entering ? undefined : state.current;
   const queued = target?.tagName === "DIALOG" && target !== message?.modal;
   const duration =
-    message?.tone === "success" ? 3000 : message?.tone === "warning" && message.action ? 10000 : 0;
+    message?.tone === "progress" || message?.tone === "error" ? 0 : message?.action ? 14000 : 4200;
   const [covered, setCovered] = useState(false);
   useEffect(() => {
     const sync = () =>
@@ -148,7 +150,9 @@ export function StudioToast({
     const host = anchor.current;
     if (queued || !host?.isConnected || !target?.isConnected || !message) return;
     host.showPopover?.();
-    const center = document.querySelector<HTMLElement>(".ds-center");
+    const center =
+      document.querySelector<HTMLElement>(".ds-review-stage") ??
+      document.querySelector<HTMLElement>(".ds-center");
     const header = document.querySelector(".ds-header");
     const nav = document.querySelector(".ds-upper-panels");
     const sync = () => {
@@ -198,15 +202,22 @@ export function StudioToast({
     if (track) track.currentTime = duration - time.current.remaining;
     if (paused) return;
     const start = performance.now();
-    const timer = setTimeout(() => dispatch({ type: "dismiss" }), time.current.remaining);
+    const timer = setTimeout(() => {
+      if (message.project && message.id === (key ?? text)) onDismiss();
+      dispatch({ type: "dismiss" });
+    }, time.current.remaining);
     return () => {
       clearTimeout(timer);
       time.current.remaining = Math.max(0, time.current.remaining - (performance.now() - start));
     };
-  }, [message, state.leaving, paused, duration, target]);
+  }, [message, state.leaving, paused, duration, target, key, text, onDismiss]);
   // Completing one exit and receiving an urgent notice can commit together.
   // The next card may already be leaving in its first rendered frame.
   useEffect(() => {
+    if (entering && state.leaving && state.current) {
+      dispatch({ type: "exited", message: state.current });
+      return;
+    }
     if (!state.leaving || !message) return;
     let active = true;
     const animations = (card.current?.getAnimations() ?? []).filter(
@@ -225,7 +236,7 @@ export function StudioToast({
     return () => {
       active = false;
     };
-  }, [state.leaving, message, target]);
+  }, [entering, state, message, target]);
   if (!target || !message || queued) return null;
   // A project question supersedes its progress notice. Moving an exiting
   // popover into the new modal briefly duplicates its Cancel control.
@@ -249,6 +260,7 @@ export function StudioToast({
         inert={inactive}
         aria-hidden={inactive || undefined}
         data-tone={message.tone}
+        data-notice={message.id === "restored" ? "restored" : undefined}
         onPointerDown={(event) => {
           if (event.pointerType !== "mouse") {
             setTouched(true);
@@ -280,11 +292,13 @@ export function StudioToast({
         )}
         <StudioIcon
           name={
-            message.tone === "success"
-              ? "check"
-              : message.tone === "progress"
-                ? "modified"
-                : "notice"
+            message.tone === "info"
+              ? "reset"
+              : message.tone === "success"
+                ? "check"
+                : message.tone === "progress"
+                  ? "modified"
+                  : "notice"
           }
         />
         <span role={message.tone === "error" ? "alert" : "status"} aria-atomic="true">
@@ -300,7 +314,13 @@ export function StudioToast({
             {message.action}
           </button>
         )}
-        <button type="button" aria-label={close} onClick={dismiss}>
+        <button
+          type="button"
+          className="ds-dismiss"
+          title={close}
+          aria-label={close}
+          onClick={dismiss}
+        >
           <StudioIcon name="closePreview" />
         </button>
       </aside>

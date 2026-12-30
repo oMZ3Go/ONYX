@@ -104,9 +104,7 @@ for (const locale of ["en", "ar"] as const) {
   );
 }
 
-test("desktop modal blurs only the backdrop and uses a plain scrim in reduced motion", async ({
-  page,
-}) => {
+test("only the top modal blurs the workspace, including with reduced motion", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("onyx-studio-performance-v1", "high"));
   await page.goto("/en/design-studio");
   await openTool(page, "artwork");
@@ -114,8 +112,8 @@ test("desktop modal blurs only the backdrop and uses a plain scrim in reduced mo
   const dialog = page.locator(".ds-overlay[open]");
   await expect(dialog).toBeVisible();
   const blur = () => dialog.evaluate((el) => getComputedStyle(el, "::backdrop").backdropFilter);
-  await expect.poll(blur).toBe("none");
-  await expect(dialog).toHaveCSS("backdrop-filter", "blur(18px)");
+  await expect.poll(blur).toBe("blur(2.5px)");
+  await expect(dialog).toHaveCSS("backdrop-filter", "blur(14px)");
   await expect(dialog).toHaveCSS("filter", "none");
   await expect(dialog.locator(".ds-preview-image")).toHaveCSS("filter", "none");
   expect(
@@ -124,7 +122,22 @@ test("desktop modal blurs only the backdrop and uses a plain scrim in reduced mo
       .evaluate((el) => getComputedStyle(el, "::before").maskImage),
   ).toContain("brush-stroke.webp");
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await expect.poll(blur).toBe("none");
+  await expect.poll(blur).toBe("blur(2.5px)");
+  await dialog.locator(".ds-image-edit").click();
+  const top = page.locator(".ds-image-editor:modal");
+  await expect(top).toBeVisible();
+  expect(await top.evaluate((el) => getComputedStyle(el, "::backdrop").backdropFilter)).toBe(
+    "blur(2.5px)",
+  );
+  await expect(page.locator(".ds-image-preview:modal")).toHaveAttribute("data-covered", "");
+  expect(
+    await page
+      .locator(".ds-image-preview:modal")
+      .evaluate((el) => getComputedStyle(el, "::backdrop").backdropFilter),
+  ).toBe("none");
+  await page.keyboard.press("Escape");
+  await expect(top).toHaveCount(0);
+  await expect.poll(blur).toBe("blur(2.5px)");
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
 });

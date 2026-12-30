@@ -387,3 +387,80 @@
     }
   }
 }
+
+/* The center already tracks the measured dock bounds and every resize.
+   Swap only the rail slots for a physical right-hand desktop panel group. */
+.ds-page[data-locale="en"][data-focus="false"]:has(
+    .ds-docks[data-edge="right"]:not([data-preset="split"])
+  )
+  .ds-center
+  .ds-canvas[data-mobile="false"] {
+  grid-template-columns: var(--ds-rail-width) minmax(0, 1fr) var(--ds-edit-width);
+  grid-template-areas: "views stage edit" "bottom bottom bottom";
+  &[data-context-edge="top"] {
+    grid-template-areas: "views views views" ". stage edit" "bottom bottom bottom";
+  }
+}
+.ds-page[data-focus] .ds-canvas .ds-mobile-commands.ds-workspace-actions:has(.ds-hood-view) {
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+}
+.ds-page .ds-hood-view.ds-hood-hidden {
+  color: var(--ds-accent);
+  background-color: color-mix(in srgb, var(--ds-accent) 15%, transparent);
+}
+.ds-lifted-hood {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  mask-size: 100% 100%;
+  mask-repeat: no-repeat;
+}
+.ds-garment[data-hood-view="unfold"] .ds-hoodie-outline {
+  overflow: visible;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ds-lifted-hood {
+    animation: ds-unfold 175ms ease-out;
+  }
+}
+@keyframes ds-unfold {
+  from {
+    opacity: 0;
+  }
+}
+.ds-back-group {
+  margin: 0;
+  padding: 0;
+}
+.ds-back-group summary {
+  min-height: var(--ds-panel-control, 34px);
+  align-content: center;
+  padding-inline: 8px;
+  font-weight: 650;
+  font-size: 14px;
+  cursor: pointer;
+  border-radius: 8px;
+}
+.ds-back-group summary span {
+  color: var(--ds-muted);
+  margin-inline-start: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.ds-back-group summary:focus-visible {
+  outline: var(--ds-focus);
+  outline-offset: -3px;
+}
+@media (hover: hover) {
+  .ds-back-group summary:hover {
+    background: var(--ds-hover);
+  }
+}
+.ds-page :is(.ds-hood-view, .ds-context-toolbar [data-action="pencil"]):focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -3px;
+  border-radius: 10px;
+}
+.ds-page .ds-editing-rail #ds-hood-view svg {
+  width: 20px;
+  height: 20px;
+}

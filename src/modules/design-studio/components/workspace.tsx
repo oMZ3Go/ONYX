@@ -1,3 +1,6 @@
+import { HoodToggle } from "./hood-view-menu";
+import { vectorRegistration } from "../editor/garment-parts";
+import { destination } from "../rabbit/guide";
 import { createPortal } from "react-dom";
 import { GarmentScene } from "./garment-scene";
 import type { DockSide, Preset } from "../desktop-layout";
@@ -27,6 +30,7 @@ import {
 import { Icon } from "@/components/icon";
 import { MobileMenu, type MobileMenuItem } from "./mobile-menu";
 import { StudioIcon } from "./studio-icon";
+import { useEntering } from "../entrance/gate";
 import { WorkspaceTooltips } from "./workspace-tooltips";
 import { fitViewport, type PaintViewport } from "../viewport";
 import type {
@@ -77,8 +81,11 @@ export function Workspace({
   compact,
   onCanvasTap,
 }: Props) {
+  const entering = useEntering();
   const viewport = useRef<HTMLDivElement>(null);
-  const tap = useRef<{ id: number; x: number; y: number; revision: number } | null>(null);
+  const tap = useRef<{ id: number; x: number; y: number; revision: number; empty: boolean } | null>(
+    null,
+  );
   const [guides, setGuide] = useStudioGuides();
   const [railSpace, setRailSpace] = useState(500);
   const [canvasWidth, setCanvasWidth] = useState(0);
@@ -159,6 +166,15 @@ export function Workspace({
   const stacked = Boolean(
     focus && viewportSize && viewportSize.height > viewportSize.width && sides.length > 1,
   );
+  const hasHood =
+    workspace.view !== "front" && editor.state.project.garment.registration === vectorRegistration;
+  const hoodToggle = hasHood && (
+    <HoodToggle
+      ar={locale === "ar"}
+      value={editor.state.hoodView}
+      onChange={(mode) => editor.controller.setHoodView(mode)}
+    />
+  );
   const fitted = viewportSize
     ? fitViewport(
         viewportSize.width,
@@ -182,7 +198,7 @@ export function Workspace({
     committedCamera,
     geometry,
     onCamera,
-    editor.controller.cancel,
+    editor.controller,
     snapping,
     Boolean(editor.state.editingText),
   );
@@ -200,7 +216,10 @@ export function Workspace({
   const zoom = camera.zoom;
   // Keep ordinary garment-sized bitmaps composited with their mockup during pan.
   // Only expanded bitmaps repaint their visible origin on camera translation.
-  const compactCamera = useMemo(() => ({ ...initialCamera, zoom }), [zoom]);
+  // Move the existing texture with its garment during a pinch. Reallocate
+  // Konva at final density only when the last pointer is released.
+  const paintZoom = navigation.dragging ? committedCamera.zoom : zoom;
+  const compactCamera = useMemo(() => ({ ...initialCamera, zoom: paintZoom }), [paintZoom]);
   const paintCamera = sides.some((side) =>
     needsViewportPaint(
       editor.state.project.sides[side],
@@ -220,6 +239,7 @@ export function Workspace({
         disabled={!editor.state.undoCount}
         onClick={() => editor.controller.history("undo")}
         aria-label={copy.workspace.undo}
+        ref={destination("undo")}
         aria-keyshortcuts="Control+Z Meta+Z"
       >
         <StudioIcon name="undo" />
@@ -446,7 +466,7 @@ export function Workspace({
       data-context-columns={compact ? contextColumns : undefined}
       data-context-edge={compact ? undefined : horizontal ? "top" : "right"}
     >
-      <WorkspaceTooltips />
+      {!entering && <WorkspaceTooltips />}
       {gridHost &&
         createPortal(
           <div
@@ -471,6 +491,7 @@ export function Workspace({
           >
             {modeTools}
             {viewMenu}
+            {hoodToggle}
             <div className="ds-guidance-tools" role="group" aria-label={copy.workspace.guidance}>
               <button
                 type="button"
@@ -495,15 +516,17 @@ export function Workspace({
             const surface = event.target.closest<HTMLElement>(".ds-editor-surface, .ds-viewport");
             if (surface) surface.dataset.pointerFocus = "true";
             tap.current =
-              onCanvasTap &&
-              event.isPrimary &&
               event.button === 0 &&
+              event.isPrimary &&
               surface &&
               !event.target.closest(
                 ".ds-transform-handle,[data-text-editing],input,textarea,[data-editor-toolbar]",
               )
                 ? {
                     id: event.pointerId,
+                    empty: !event.target.closest(
+                      "button,input,textarea,select,a,[role=button],[data-editor-toolbar],.ds-selection-box,.ds-move-grip,.ds-object-hit",
+                    ),
                     x: event.clientX,
                     y: event.clientY,
                     revision: editor.controller.getSnapshot().project.revision,
@@ -534,8 +557,11 @@ export function Workspace({
             event.detail > 0 &&
             start.revision === editor.controller.getSnapshot().project.revision &&
             Math.hypot(event.clientX - start.x, event.clientY - start.y) < 6
-          )
+          ) {
+            if (start.empty && !navigation.activeHand)
+              editor.controller.select(editor.state.activeSide, []);
             onCanvasTap?.();
+          }
         }}
         onBlurCapture={(event) => {
           delete event.target.dataset.pointerFocus;
@@ -545,14 +571,6 @@ export function Workspace({
         <div
           className="ds-viewport"
           tabIndex={-1}
-          onClick={(event) => {
-            if (event.target === event.currentTarget && !navigation.activeHand)
-              editor.controller.select(editor.state.activeSide, []);
-            if (event.target instanceof HTMLImageElement && !navigation.activeHand) {
-              const side = event.target.closest<HTMLElement>(".ds-garment")?.dataset.side;
-              if (side === "front" || side === "back") editor.controller.select(side, []);
-            }
-          }}
           ref={viewport}
           role="region"
           aria-label={copy.workspace.preview}
@@ -618,6 +636,7 @@ export function Workspace({
             </button>
             {history}
             {viewMenu}
+            {hoodToggle}
             {fitButton}
             {fullscreenButton}
             <MobileMenu

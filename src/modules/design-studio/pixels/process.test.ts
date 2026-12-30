@@ -1,6 +1,7 @@
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
-import { detectGrid, detectInk } from "./mask";
+import { screens } from "./halftone";
+import { classify, detectGrid, detectInk } from "./mask";
 import { encodeMaster, decodePng, type Raster } from "./png";
 import { changed, initial, neutral, processImage } from "./process";
 
@@ -174,5 +175,247 @@ describe("upright sRGB masters", () => {
     const cropped = 1200,
       cm = 30;
     expect(cropped / (cm / 2.54)).toBeCloseTo(101.6, 6);
+  });
+});
+
+describe("pixel sessions", () => {
+  const scene = chart(157, 171, (x, y) =>
+    x === 70 && y < 80 && y > 5
+      ? [242, 183, 25, 255]
+      : y > 78 && y < 160 && x > 30 && x < 119
+        ? [74, 49, 21, 255]
+        : gray(231),
+  );
+  it("protects fine connected details, recovers separated parts and guards the exterior", () => {
+    const paper = classify(scene).paper!;
+    expect(paper).toBeTruthy();
+    const cut = processImage(scene, { ...initial, paper });
+    expect(pixel(cut, 70, 23)).toEqual(pixel(scene, 70, 23));
+    expect(pixel(cut, 45, 144)).toEqual(pixel(scene, 45, 144));
+    expect(pixel(cut, 17, 144)[3]).toBe(0);
+    const stroke = { diameter: 220, softness: 0, restore: false, points: [{ x: 0.5, y: 0.74 }] };
+    const fixed = processImage(scene, {
+      ...initial,
+      paper,
+      strokes: [stroke, { ...stroke, guard: paper, restore: true }],
+    });
+    expect(pixel(fixed, 52, 124)).toEqual(pixel(scene, 52, 124));
+    expect(pixel(fixed, 15, 124)[3]).toBe(0);
+    expect(classify(ink).alpha).toBe(true);
+  });
+  it("shares the contiguous selection for removal, replacement and the mask", () => {
+    const art = chart(56, 32, (x) =>
+      x === 25 ? [173, 110, 15, 255] : x === 26 ? gray(53) : [125, 10, 10, 73],
+    );
+    const choose = { ...key, color: "#7d0a0a", tolerance: 30, softness: 14 };
+    const selected = processImage(art, { ...initial, key: choose }, 1, undefined, true);
+    const remove = processImage(art, { ...initial, key: choose });
+    const blue = processImage(art, { ...initial, key: { ...choose, replace: "#1140ff" } });
+    expect(pixel(selected, 10, 10)[3]).toBe(73);
+    expect(pixel(remove, 10, 10)[3]).toBe(0);
+    expect(pixel(blue, 10, 10)).toEqual([17, 64, 255, 73]);
+    for (const x of [25, 26, 32]) expect(pixel(blue, x, 10)).toEqual(pixel(art, x, 10));
+    const all = processImage(art, {
+      ...initial,
+      key: { ...choose, connected: false, replace: "#1140ff" },
+    });
+    expect(pixel(all, 32, 10)).toEqual(pixel(blue, 10, 10));
+    expect(pixel(all, 26, 10)).toEqual(gray(53));
+  });
+  it.each([5, 11, 23, 49])(
+    "recognizes %i pixel grids with an offset and artwork over part of the border",
+    (tile) => {
+      const src = chart(330, 275, (x, y) =>
+        x > 40 && x < 122 && y < 124
+          ? gray(20)
+          : gray((Math.floor((x + 3) / tile) + Math.floor((y + 1) / tile)) % 2 ? 233 : 189),
+      );
+      const grid = classify(src).grid!;
+      expect(grid?.tile).toBe(tile);
+      const cut = processImage(src, { ...initial, grid });
+      expect(pixel(cut, 24, 150)[3]).toBe(0);
+      expect(pixel(cut, 55, 26)[3]).toBe(255);
+    },
+  );
+  it.each(Object.keys(screens) as (keyof typeof screens)[])(
+    "keeps the %s screen registered and bounded by existing alpha",
+    async (name) => {
+      const src = chart(185, 173, (x, y) => [x, y, 93, (x + y) % 256]);
+      const options = { ...initial, screen: screens[name] };
+      const preview = processImage(src, options);
+      const baked = await encodeMaster(processImage(src, options));
+      expect(
+        (
+          await sharp(Buffer.from(await baked.arrayBuffer()))
+            .raw()
+            .toBuffer()
+        ).equals(Buffer.from(preview.data)),
+      ).toBe(true);
+      const alpha = preview.data.filter((_, i) => i % 4 === 3);
+      expect(alpha.every((v, p) => v <= src.data[p * 4 + 3]!)).toBe(true);
+      expect(alpha.filter((v) => v === 0).length).toBeGreaterThan(500);
+      expect(alpha.some((v) => v > 100)).toBe(true);
+    },
+  );
+});
+
+import { silhouette } from "./distance";
+import { rangeFor } from "./range";
+describe("source-space operations", () => {
+  const colors = [
+    [
+      [165, 216, 240],
+      [193, 232, 248],
+    ],
+    [
+      [10, 16, 30],
+      [48, 41, 86],
+    ],
+    [
+      [200, 11, 214],
+      [7, 230, 51],
+    ],
+    [
+      [153, 143, 184],
+      [162, 152, 193],
+    ],
+    [
+      [126, 22, 121],
+      [48, 114, 34],
+    ],
+  ];
+  it.each(colors.map((c, i) => [i, c] as const))(
+    "keeps thin ink and removes phase-locked grid %d",
+    (_, c) => {
+      const source = chart(227, 181, (x, y) =>
+        x === 70 || (x > 76 && x < 134 && y > 20 && y < 140)
+          ? [201, 35, 18, 255]
+          : [...c[(Math.floor((x + 3) / 13) + Math.floor((y + 6) / 13)) & 1]!, 255],
+      );
+      const grid = classify(source).grid!;
+      expect(grid?.tile).toBe(13);
+      const result = processImage(source, { ...initial, grid });
+      expect(pixel(result, 30, 85)[3]).toBe(0);
+      expect(pixel(result, 70, 25)).toEqual([201, 35, 18, 255]);
+      expect(pixel(result, 120, 125)).toEqual([201, 35, 18, 255]);
+    },
+  );
+  it("recognizes fractional pitch and compression while keeping an opaque subject", async () => {
+    const im = chart(256, 192, (x, y) =>
+      x > 80 && x < 140 && y > 42 && y < 135
+        ? [182, 43, 22, 255]
+        : ((x >> 4) + (y >> 4)) % 2
+          ? [61, 85, 110, 255]
+          : [170, 194, 228, 255],
+    );
+    const buffer = await sharp(im.data, { raw: { width: 256, height: 192, channels: 4 } })
+      .resize(219)
+      .jpeg({ quality: 85 })
+      .toBuffer();
+    const { data, info } = await sharp(buffer)
+      .ensureAlpha()
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+    const image = { data: new Uint8ClampedArray(data), width: info.width, height: info.height };
+    const grid = classify(image).grid!;
+    expect(grid).toBeTruthy();
+    const cut = processImage(image, { ...initial, grid });
+    expect(pixel(cut, 4, 36)[3]).toBe(0);
+    expect(pixel(cut, 85, 66)).toEqual(pixel(image, 85, 66));
+  });
+  it("matches an exhaustive Euclidean search, refreshes the cache after a mask edit", () => {
+    const img = chart(32, 27, (x, y) => [255, 80, 40, (x + y * 11) % 23 ? 255 : 0]);
+    const first = silhouette(img, true);
+    const empty = Array.from(first.mask).flatMap((a, i) => (a === 2 ? [i] : []));
+    first.squared.forEach((value, i) =>
+      expect(value).toBe(
+        Math.min(
+          ...empty.map(
+            (j) => ((i % 32) - (j % 32)) ** 2 + (Math.floor(i / 32) - Math.floor(j / 32)) ** 2,
+          ),
+        ),
+      ),
+    );
+    expect(silhouette(img, true)).toBe(first);
+    img.data[3] = 255;
+    expect(silhouette(img, true).squared[0]).toBeGreaterThan(0);
+  });
+  it("uses the current ring contour and optional hole, protects the core and detached whisker", () => {
+    const img = chart(140, 126, (x, y) => {
+      const r = Math.hypot(x - 65, y - 65);
+      return [35, 74, 130, (r > 16 && r < 50) || x === 125 ? 255 : 0];
+    });
+    const screen = { ...screens.fine, mode: "artwork" as const, band: 10 };
+    const cut = processImage(img, { ...initial, screen }),
+      holes = processImage(img, { ...initial, screen: { ...screen, holes: true } });
+    let changed = 0,
+      inner = 0,
+      errors = 0;
+    for (let i = 3; i < cut.data.length; i += 4) {
+      const x = (i >> 2) % 140,
+        y = Math.floor((i >> 2) / 140),
+        r = Math.hypot(x - 65, y - 65);
+      if (cut.data[i] !== img.data[i]) {
+        changed++;
+        if (r < 40 || !img.data[i] || x === 125) errors++;
+      }
+      if (r < 27 && holes.data[i] !== img.data[i]) inner++;
+    }
+    expect(changed).toBeGreaterThan(500);
+    expect(inner).toBeGreaterThan(60);
+    expect(errors).toBe(0);
+  });
+  it("translates partial alpha once, keeps solid ink and empty space", () => {
+    const img = chart(128, 128, (x) => [65, 194, 7, x < 32 ? 0 : x >= 96 ? 255 : 128]);
+    const out = processImage(img, { ...initial, screen: { ...screens.fine, mode: "fades" } });
+    let on = 0;
+    for (let i = 3; i < out.data.length; i += 4) {
+      if (img.data[i] === 128) {
+        if (out.data[i] === 255) on++;
+        else if (out.data[i] !== 0) throw Error("partial dot");
+      } else if (out.data[i] !== img.data[i]) throw Error("leak");
+    }
+    expect(on / 8192).toBeCloseTo(0.5, 1);
+  });
+  it("stacks red wrap, remove green and gold, respects neutral exclusions and alpha", () => {
+    const src = chart(
+      6,
+      1,
+      (x) =>
+        [
+          [210, 3, 14, 147],
+          [194, 10, 3, 255],
+          [0, 255, 0, 255],
+          [207, 163, 0, 255],
+          gray(222),
+          gray(100),
+        ][x]!,
+    );
+    const k = { ...key, connected: false };
+    const first = {
+      ...initial,
+      key: { ...k, color: "#de0000", range: rangeFor("#de0000"), replace: "#3355ee" },
+    };
+    const second = { ...initial, key: { ...k, color: "#00ff00" } };
+    const final = { ...initial, key: { ...k, color: "#cfa300", replace: "#ffc120" } };
+    const out = processImage(src, { ...final, steps: [first, second] });
+    expect(pixel(out, 0, 0)[3]).toBe(147);
+    expect(pixel(out, 1, 0)[2]).toBeGreaterThan(180);
+    expect(pixel(out, 2, 0)[3]).toBe(0);
+    expect(pixel(out, 3, 0)).toEqual([255, 193, 32, 255]);
+    expect(pixel(out, 4, 0)).toEqual(gray(222));
+    const minus = processImage(src, {
+      ...initial,
+      key: {
+        ...k,
+        range: rangeFor("#dddddd"),
+        color: "#dddddd",
+        include: ["#00ff00"],
+        exclude: ["#dedede"],
+      },
+    });
+    expect(pixel(minus, 2, 0)[3]).toBe(0);
+    expect(pixel(minus, 4, 0)).toEqual(gray(222));
+    expect(pixel(minus, 5, 0)).toEqual(gray(100));
   });
 });

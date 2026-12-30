@@ -1,4 +1,5 @@
 import type { Locale } from "@/i18n/config";
+import type { PricingRules } from "./review/pricing";
 import type { Messages } from "@/i18n/messages";
 import type { DisplayPrice, LocalizedText, ProductDisplay } from "@/modules/catalog/contracts";
 
@@ -34,6 +35,7 @@ export interface SizeMeasurements {
 }
 export type GarmentSize = NonNullable<ProductDisplay["sizes"]>[number] & {
   readonly available: boolean;
+  readonly quantityLimit?: number;
   readonly measurements?: SizeMeasurements;
 };
 export interface GarmentVariant {
@@ -44,6 +46,8 @@ export interface GarmentVariant {
   readonly availability: "preview" | "available" | "unavailable";
   readonly mockups: Readonly<Partial<Record<Side, ImageAsset>>>;
   readonly price: DisplayPrice | null;
+  readonly pricing?: PricingRules;
+  readonly fit?: { readonly id: string; readonly name: LocalizedText };
   readonly printSpecification: PrintSpecification | null;
   readonly sizes?: readonly GarmentSize[];
 }

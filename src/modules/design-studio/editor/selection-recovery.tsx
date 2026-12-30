@@ -19,7 +19,8 @@ import { objectCorners } from "./seam-mapping";
 
 // Never re-read pixels on a transient transform or camera move. Probe only the
 // committed intersection in registered preview coordinates, in bounded tiles.
-const coverage = new WeakMap<DesignObject, boolean>();
+const exposedCoverage = new WeakMap<DesignObject, boolean>();
+const restingCoverage = new WeakMap<DesignObject, boolean>();
 function hasPixels(
   object: DesignObject,
   image: HTMLImageElement,
@@ -61,7 +62,15 @@ function hasPixels(
     canvas.width = canvas.height = 0;
   }
 }
-export function useHiddenLayers(editor: Editor, side: Side, vector: boolean, clip: boolean) {
+export function useHiddenLayers(
+  editor: Editor,
+  side: Side,
+  vector: boolean,
+  clip: boolean,
+  exposed = false,
+) {
+  const unfolded = exposed && editor.state.hoodView === "unfold";
+  const coverage = exposed ? exposedCoverage : restingCoverage;
   const doc = editor.state.project.sides[side];
   const rasterFor = useEffectEvent((object: DesignObject) => rasterLayer(editor, object));
   const [hidden, setHidden] = useState<ReadonlySet<DesignObject>>(() => new Set());
@@ -75,7 +84,13 @@ export function useHiddenLayers(editor: Editor, side: Side, vector: boolean, cli
         return;
       }
       if (!clip && !object.garmentPart) return;
-      if (fullyClippedFrame(side, object.transform, vector, object.garmentPart)) {
+      if (
+        unfolded &&
+        !object.garmentPart &&
+        !fullyClippedFrame(side, object.transform, vector, "hood")
+      )
+        return;
+      if (fullyClippedFrame(side, object.transform, vector, object.garmentPart, exposed)) {
         missing.add(object);
         return;
       }
@@ -90,7 +105,9 @@ export function useHiddenLayers(editor: Editor, side: Side, vector: boolean, cli
             object,
             img,
             raster.draft,
-            vector ? garmentPartClip(side, object.garmentPart) : new Path2D(hitOutline(side)),
+            vector
+              ? garmentPartClip(side, object.garmentPart, exposed)
+              : new Path2D(hitOutline(side)),
           );
           coverage.set(object, visible);
         } catch {
@@ -108,7 +125,7 @@ export function useHiddenLayers(editor: Editor, side: Side, vector: boolean, cli
     return () => {
       active = false;
     };
-  }, [doc, side, vector, clip]);
+  }, [doc, side, vector, clip, exposed, coverage, unfolded]);
   return hidden;
 }
 

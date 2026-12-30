@@ -1,4 +1,4 @@
-﻿.ds-page {
+.ds-page {
   --ds-overlay-enter: 300ms;
   --ds-overlay-exit: 230ms;
   --ds-overlay-ease: cubic-bezier(0.32, 0.16, 0.5, 0.96);
@@ -7,13 +7,13 @@
   --ds-window-heading: #102b38;
   --ds-window-well: #0b212b;
   --ds-window-edge: var(--ds-surface-edge);
-  --ds-overlay-scrim: rgb(5 18 26 / 43%);
+  --ds-overlay-scrim: rgb(3 16 24 / 23%);
 }
 .ds-page[data-theme="light"] {
   --ds-window: #f3f6f7;
   --ds-window-heading: #e2ebef;
   --ds-window-well: #e8eff2;
-  --ds-overlay-scrim: rgb(24 43 53 / 30%);
+  --ds-overlay-scrim: rgb(24 43 53 / 18%);
 }
 .ds-page dialog.ds-overlay {
   --ds-overlay-inline-gutter: max(12px, env(safe-area-inset-left), env(safe-area-inset-right));
@@ -45,28 +45,39 @@
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
 }
-.ds-page dialog.ds-overlay::backdrop {
+.ds-page dialog:modal::backdrop {
   background: var(--ds-overlay-scrim);
-  opacity: 1;
-  transition: opacity var(--ds-overlay-enter) ease-out;
+  backdrop-filter: var(--onyx-backdrop-filter);
 }
-.ds-page dialog.ds-arrange-dialog::backdrop {
-  background: rgb(5 18 26 / 15%);
+@media (prefers-reduced-motion: no-preference) {
+  .ds-page dialog:modal:not([data-stacked])::backdrop {
+    transition: opacity 190ms ease;
+  }
+  .ds-page dialog:modal:not([data-stacked])[data-open="false"]::backdrop {
+    opacity: 0;
+  }
+  @starting-style {
+    .ds-page dialog:modal:not([data-stacked])::backdrop {
+      opacity: 0;
+    }
+  }
 }
-.ds-page dialog.ds-overlay[data-open="false"]::backdrop {
-  opacity: 0;
-  transition-duration: var(--ds-overlay-exit);
+.ds-page dialog:modal[data-covered]::backdrop {
+  background: transparent;
+  backdrop-filter: none;
+}
+.ds-page[data-performance] dialog:modal {
+  backdrop-filter: none;
+}
+.ds-page[data-performance]:has(dialog:modal) .ds-mobile-sheet {
+  backdrop-filter: none;
 }
 .ds-page dialog.ds-overlay[data-concealed] {
   visibility: hidden;
   transition: none;
   opacity: 0;
 }
-@starting-style {
-  .ds-page dialog.ds-overlay[open]::backdrop {
-    opacity: 0;
-  }
-}
+
 /* An opaque reservoir ends in overlapping, split bristles. At either end of its
    travel the entire irregular edge is outside the window. Only moving surfaces use it. */
 .ds-page [data-brushing][data-ink="true"] {
@@ -104,6 +115,7 @@
   transform: rotate(-9deg);
 }
 .ds-overlay-heading h2 {
+  min-width: 0;
   margin: 0;
   color: var(--ds-text);
   font-size: clamp(18px, 1.4vw, 22px);
@@ -157,16 +169,6 @@
   width: 18px;
   height: 18px;
   flex: none;
-}
-.ds-page .ds-overlay button.ds-overlay-close {
-  width: 44px;
-  height: 44px;
-  flex: 0 0 44px;
-  padding: 0;
-}
-.ds-page .ds-overlay button.ds-overlay-close svg {
-  width: 25px;
-  height: 25px;
 }
 .ds-overlay-body {
   min-height: 0;
@@ -386,5 +388,49 @@
   }
   .ds-setting button[aria-pressed="true"] span {
     border-color: Highlight;
+  }
+}
+
+.ds-page[data-theme] [data-check="dark"] {
+  --ds-check-base: #171d22;
+  --ds-check-tile: #30393f;
+}
+.ds-page[data-theme] [data-check="light"] {
+  --ds-check-base: #cad3d9;
+  --ds-check-tile: #f5f7f8;
+}
+.ds-page[data-theme] [data-check="neutral"] {
+  --ds-check-base: #697680;
+  --ds-check-tile: #8997a0;
+}
+/* Inline text commits remove the native editor synchronously. Keep this
+   noninteractive backdrop on the mounted workspace for its exit frames. */
+.ds-page .ds-native-text-dialog:modal:not([data-stacked])::backdrop {
+  background: transparent;
+  backdrop-filter: none;
+}
+.ds-page::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 100;
+  opacity: 0;
+  visibility: hidden;
+  background: var(--ds-overlay-scrim);
+  backdrop-filter: var(--onyx-backdrop-filter);
+}
+.ds-page:has(.ds-native-text-dialog:modal:not([data-stacked], [data-covered]))::after {
+  opacity: 1;
+  visibility: visible;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ds-page::after {
+    transition:
+      opacity 190ms ease,
+      visibility 190ms;
+  }
+  .ds-page:has(dialog.ds-overlay:modal)::after {
+    transition: none;
   }
 }

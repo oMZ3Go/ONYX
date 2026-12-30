@@ -11,7 +11,10 @@ self.onmessage = async ({ data: { name, guide } }) => {
   try {
     if (!Object.hasOwn(models, name)) throw Error("model");
     const [digest, bytes, size] = models[name];
-    const response = await fetch(base + name + ".onnx", { mode: "same-origin", redirect: "error" });
+    const response = await fetch(
+      name === "u2netp" ? "/api/studio-local/object" : base + name + ".onnx",
+      { mode: "same-origin", redirect: "error" },
+    );
     if (!response.ok || Number(response.headers.get("content-length") || bytes) !== bytes)
       throw Error("size");
     const model = await response.arrayBuffer();

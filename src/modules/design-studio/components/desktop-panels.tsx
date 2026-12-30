@@ -29,6 +29,7 @@ interface Props extends LocalizedStudioProps {
   layout: DesktopLayout;
   onChange: UpdateLayout;
   onResizing: (dragging: boolean) => void;
+  onPreview: (layout: DesktopLayout | null) => void;
   library: Pane;
   layers: Pane;
   width: number;
@@ -39,6 +40,7 @@ function panelDuration(node: HTMLElement) {
   const page = node.closest<HTMLElement>(".ds-page");
   if (
     !page ||
+    page.dataset.resizing === "true" ||
     page.dataset.focus === "true" ||
     page.dataset.performance === "low" ||
     matchMedia("(prefers-reduced-motion: reduce), (forced-colors: active)").matches
@@ -190,7 +192,7 @@ function Panel({
     entering.current?.cancel();
     const duration = panelDuration(root);
     if (duration) {
-      const offset = (pane.back ? 1 : -1) * (locale === "ar" ? -1 : 1) * 12;
+      const offset = (pane.back ? 1 : -1) * (side === "left" ? -1 : 1) * 12;
       entering.current = root.animate(
         [
           { opacity: 0.54, transform: `translateX(${offset}px)` },
@@ -203,7 +205,7 @@ function Panel({
       const trigger = document.getElementById("ds-tool-" + prior);
       (back.current ?? trigger)?.focus({ preventScroll: true });
     }
-  }, [key, id, locale, pane.back]);
+  }, [key, id, side, pane.back]);
   return (
     <aside
       className={`ds-panel-host ds-${panel}-host`}
@@ -322,6 +324,7 @@ export function DesktopPanels(props: Props) {
         minimum={260}
         maximum={widths.maximum[id]}
         sign={side === "left" ? 1 : -1}
+        preview={(value) => props.onPreview(value === null ? null : { ...layout, ...patch(value) })}
         commit={(value) => onChange((current) => ({ ...current, ...patch(value) }))}
         onDragging={onResizing}
       />

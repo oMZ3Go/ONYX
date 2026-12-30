@@ -1,3 +1,4 @@
+import { destination } from "../rabbit/guide";
 import { StrokePosition } from "./stroke-alignment";
 import { AddButton } from "./add-button";
 import { useId, useRef, useState } from "react";
@@ -368,7 +369,13 @@ export function VectorLibrary({
         </div>
       )}
       {kind === "shape" ? (
-        <div className="ds-vector-grid" role="group" aria-label={labels.shapes}>
+        <div
+          className="ds-vector-grid"
+          ref={destination("shapes")}
+          tabIndex={-1}
+          role="group"
+          aria-label={labels.shapes}
+        >
           {shapeCatalog.map((item) => (
             <button
               key={item.type}

@@ -1,4 +1,5 @@
-﻿import { useEffectEvent, useLayoutEffect, useRef, type MouseEvent, type RefObject } from "react";
+import { useEntering } from "../entrance/gate";
+import { useEffectEvent, useLayoutEffect, useRef, type MouseEvent, type RefObject } from "react";
 
 function durationInMilliseconds(value: string) {
   const duration = Number.parseFloat(value);
@@ -114,19 +115,38 @@ export function focusDialogButton(event: MouseEvent<HTMLElement>) {
     button.focus({ preventScroll: true });
 }
 
+// Modal paint order can differ from DOM order (including portalled text).
+// Only the highest modal owns the page scrim, including during brush exits.
+const modals: HTMLDialogElement[] = [];
+export function showStudioModal(dialog: HTMLDialogElement) {
+  dialog.toggleAttribute("data-stacked", modals.length > 0);
+  dialog.showModal();
+  modals.at(-1)?.setAttribute("data-covered", "");
+  modals.push(dialog);
+  return () => {
+    dialog.close();
+    const index = modals.indexOf(dialog);
+    if (index >= 0) modals.splice(index, 1);
+    dialog.removeAttribute("data-covered");
+    modals.at(-1)?.removeAttribute("data-covered");
+  };
+}
+
 export function useStudioDialog(open: boolean, onClosed: () => void) {
+  const entering = useEntering();
   const ref = useRef<HTMLDialogElement>(null);
   useLayoutEffect(() => {
+    if (entering) return;
     const dialog = ref.current!;
     const opener = document.activeElement;
-    dialog.showModal();
+    const close = showStudioModal(dialog);
     return () => {
-      dialog.close();
+      close();
       if (opener instanceof HTMLElement && opener.isConnected)
         opener.focus({ preventScroll: true });
     };
-  }, []);
-  useStudioBrush(ref, true, open, onClosed);
+  }, [entering]);
+  useStudioBrush(ref, !entering, open, onClosed);
   return ref;
 }
 

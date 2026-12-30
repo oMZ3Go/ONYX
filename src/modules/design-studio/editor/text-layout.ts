@@ -156,7 +156,7 @@ export function availableTextLayout(settings: TextSettings) {
 function paintGlyphs(ctx: CanvasRenderingContext2D, s: TextSettings, layout: TextLayout) {
   ctx.save();
   configureText(ctx, s);
-  ctx.fillStyle = s.fill;
+  ctx.fillStyle = s.noFill && s.stroke ? s.stroke.color : s.fill;
   ctx.lineJoin = "round";
   const m = ctx.getTransform();
   for (const row of layout.rows) {
@@ -175,20 +175,38 @@ function paintGlyphs(ctx: CanvasRenderingContext2D, s: TextSettings, layout: Tex
     // A legacy stroke was centered under an opaque fill, leaving half its width visible.
     const placement = s.stroke?.alignment;
     const fillFirst = placement === "center" || placement === "inner";
-    if (fillFirst) ctx.fillText(row.text, row.x, row.baseline);
+    if (!s.noFill && fillFirst) ctx.fillText(row.text, row.x, row.baseline);
     if (s.stroke?.width) {
-      if (placement === "inner") ctx.globalCompositeOperation = "source-atop";
+      if (!s.noFill && placement === "inner") ctx.globalCompositeOperation = "source-atop";
       ctx.lineWidth = s.stroke.width * (placement === "outer" || placement === "inner" ? 2 : 1);
       ctx.strokeStyle = s.stroke.color;
       ctx.strokeText(row.text, row.x, row.baseline);
       ctx.shadowColor = "transparent";
     }
     if (placement === "inner") ctx.globalCompositeOperation = "source-over";
-    if (!fillFirst) ctx.fillText(row.text, row.x, row.baseline);
+    if (!s.noFill && !fillFirst) ctx.fillText(row.text, row.x, row.baseline);
     ctx.shadowColor = "transparent";
+  }
+  if (s.noFill && s.stroke && s.stroke.alignment !== "center") {
+    // Composite the full shaped paragraph, so an inner stroke on one line
+    // cannot erase a previous line. Work only on this text's isolated plane.
+    ctx.globalCompositeOperation =
+      s.stroke.alignment === "inner" ? "destination-in" : "destination-out";
+    drawIsolated(ctx, JSON.stringify(["glyphs", s]), layout.width, layout.height, (mask) => {
+      configureText(mask, s);
+      for (const row of layout.rows) {
+        mask.direction = row.direction;
+        mask.fillText(row.text, row.x, row.baseline);
+      }
+    });
+  }
+  if (s.underline || s.strike) {
+    ctx.globalCompositeOperation = "source-over";
     const thickness = Math.max(0.7, s.fontSize / 18);
-    if (s.underline) ctx.fillRect(row.x, row.baseline + s.fontSize * 0.11, row.width, thickness);
-    if (s.strike) ctx.fillRect(row.x, row.baseline - s.fontSize * 0.29, row.width, thickness);
+    for (const row of layout.rows) {
+      if (s.underline) ctx.fillRect(row.x, row.baseline + s.fontSize * 0.11, row.width, thickness);
+      if (s.strike) ctx.fillRect(row.x, row.baseline - s.fontSize * 0.29, row.width, thickness);
+    }
   }
   ctx.restore();
 }
@@ -223,7 +241,7 @@ export function drawText(ctx: CanvasRenderingContext2D, s: TextSettings, layout:
     s.stroke?.width &&
     s.shadow &&
     s.shadow.opacity > 0 &&
-    (s.stroke.alignment || !supportsStrokedTextShadow())
+    (s.noFill || s.stroke.alignment || !supportsStrokedTextShadow())
   ) {
     const shadow = s.shadow;
     drawIsolated(
@@ -246,6 +264,7 @@ export function drawText(ctx: CanvasRenderingContext2D, s: TextSettings, layout:
     return;
   }
   if (
+    !s.noFill &&
     s.stroke?.alignment !== "inner" &&
     !stretchShadow &&
     (ctx.globalAlpha === 1 ||

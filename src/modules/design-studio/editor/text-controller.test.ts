@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { EditorController } from "./controller";
 import { createProject } from "../state";
-import { migrateProject } from "./migration";
+import { createEditorProject, migrateProject } from "./migration";
 import { fixtureStudioCatalog as catalog } from "../catalog/fixtures";
 import { defaultTextSettings, textSettings, type TextSettings } from "./text-model";
 import { parseEditorProject } from "./validation";
@@ -36,6 +36,8 @@ describe("editable text commands", () => {
     [100, 50],
     [100, 170.25],
     [75, 150],
+    [750, 1000],
+    [1000, 750],
   ])("paints %i%% by %i%% without rewrapping and restores editable text", (scaleX, scaleY) => {
     const c = setup();
     const settings = { ...defaultTextSettings("ar"), text: "سَلامٌ\nONYX ١٢٣" };
@@ -67,7 +69,7 @@ describe("editable text commands", () => {
     const c = setup();
     const o = c.addText("back", { ...defaultTextSettings("en"), text: "TEST" });
     for (const axis of ["scaleX", "scaleY"])
-      for (const n of [0, 9, -1, 501, NaN, Infinity, null, "150"]) {
+      for (const n of [0, 9, -1, 1001, NaN, Infinity, null, "150"]) {
         expect(() => c.updateText(o.id, { [axis]: n })).toThrow();
         const p = structuredClone(c.getSnapshot().project);
         Object.assign((p.sides.back.objectsById[o.id] as typeof o).typography!, { [axis]: n });
@@ -113,8 +115,8 @@ describe("editable text commands", () => {
     expect(corner.transform.width).toBeCloseTo(tall.transform.width * 2);
     expect(corner.transform.height).toBeCloseTo(tall.transform.height * 2);
     expect(corner.transform).toMatchObject({ flipX: true, flipY: true, rotationDeg: 90 });
-    const limit = drag("e", 0, t.width * 10);
-    expect(limit.typography!.scaleX).toEqual(500);
+    const limit = drag("e", 0, t.width * 20);
+    expect(limit.typography!.scaleX).toEqual(1000);
     expect(limit.transform.centerY - limit.transform.width / 2).toBeCloseTo(
       t.centerY - t.width / 2,
     );
@@ -223,4 +225,58 @@ describe("editable text commands", () => {
     expect(c.getSnapshot().project.sides.back.layerOrder).toHaveLength(2);
     expect(Object.keys(c.getSnapshot().project.fonts)).toEqual(["inter"]);
   });
+});
+it("keeps the hood independent of edits to Rest and restores geometry/order on transfer", () => {
+  const c = new EditorController(
+    createEditorProject(catalog, "onyx-hoodie", "hoodie-black", {
+      id: "test",
+      now: new Date().toISOString(),
+    }),
+    catalog,
+  );
+  c.setView("back");
+  const hood = c.addText("back", { ...defaultTextSettings("ar"), text: "نور" }, "hood");
+  const body = c.addText("back", { ...defaultTextSettings("en"), text: "WAVE" }, "torso-full");
+  const doc = () => c.getSnapshot().project.sides.back;
+  const verify = () => expect(doc().objectsById[hood.id]).toEqual(hood);
+  const before = structuredClone(doc());
+  c.transforms("back", {
+    [body.id]: { ...body.transform, rotationDeg: 37, centerX: 960, width: 410, height: 115 },
+  });
+  c.updateText(body.id, { fill: "#ff4400" });
+  verify();
+  c.flag(body.id, "locked");
+  expect(c.insertLayer("back", body.id, true, 0)).toBe(false);
+  verify();
+  c.flag(body.id, "locked");
+  c.flag(body.id, "visible");
+  c.setHoodView("hidden");
+  c.setHoodView("unfold");
+  expect(c.getSnapshot().hoodView).toBe("natural");
+  expect(doc().objectsById[body.id]?.visible).toBe(false);
+  verify();
+  c.flag(body.id, "visible");
+  c.select("back", [body.id]);
+  c.duplicate();
+  verify();
+  c.remove();
+  verify();
+  const from = structuredClone(doc());
+  expect(c.insertLayer("back", body.id, true, 1)).toBe(true);
+  const moved = structuredClone(doc());
+  verify();
+  expect(moved.layerOrder).toEqual([body.id, hood.id]);
+  expect(moved.objectsById[body.id]).toMatchObject({
+    garmentPart: "hood",
+    fill: "#ff4400",
+    transform: { rotationDeg: 37 },
+  });
+  expect(
+    parseEditorProject(JSON.parse(JSON.stringify(c.getSnapshot().project))).sides.back,
+  ).toEqual(doc());
+  c.history("undo");
+  expect(doc()).toEqual(from);
+  c.history("redo");
+  expect(doc()).toEqual(moved);
+  expect(before.objectsById[hood.id]).toEqual(hood);
 });

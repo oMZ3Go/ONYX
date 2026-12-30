@@ -1,4 +1,5 @@
-﻿import { ArtworkCategories, focusCategory } from "./artwork-categories";
+import { destination } from "../rabbit/guide";
+import { ArtworkCategories, focusCategory } from "./artwork-categories";
 import { AddButton } from "./add-button";
 import Image from "next/image";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
@@ -197,6 +198,7 @@ export function AssetLibrary({
                                 >
                                   <button
                                     className="ds-artwork"
+                                    ref={destination("artwork")}
                                     type="button"
                                     aria-label={`${compact ? copy.imagePreview.open : copy.library.inspect}: ${name}`}
                                     title={`${compact ? copy.imagePreview.open : copy.library.inspect}: ${name}`}
@@ -331,11 +333,11 @@ export function AssetLibrary({
           copy={copy}
           onClose={finishPreview}
           editor={editor}
-          onAdd={(target, garmentPart, edit) =>
+          onAdd={(target, garmentPart, edit, prepared) =>
             onPlace(
               preview.file
-                ? { kind: "upload", id: preview.id, garmentPart, edit }
-                : { kind: "artwork", id: preview.id, garmentPart, edit },
+                ? { kind: "upload", id: preview.id, garmentPart, edit, prepared }
+                : { kind: "artwork", id: preview.id, garmentPart, edit, prepared },
               target,
             )
           }

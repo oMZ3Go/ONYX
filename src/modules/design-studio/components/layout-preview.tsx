@@ -295,7 +295,7 @@ export function LayoutPreview({ locale, copy, onboarding, draft, change, onPrevi
               <button
                 type="button"
                 data-layout-action="side"
-                onClick={() => change({ ...draft, side })}
+                onClick={() => change({ ...draft, side, followLocale: false })}
               >
                 <StudioIcon name={side === "left" ? "dockLeft" : "dockRight"} />
                 {side === "left" ? copy.arrangement.moveLeft : copy.arrangement.moveRight}

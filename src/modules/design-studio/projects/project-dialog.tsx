@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { StudioOverlayHeading } from "../components/studio-overlay-heading";
 import { useStudioDialog, clickedBackdrop } from "../components/use-studio-dialog";
 import type { ProjectCopy } from "./project-copy";
@@ -34,6 +34,7 @@ export function ProjectDialog({
   answer: (result: ProjectAnswer) => void;
 }) {
   const id = useId();
+  const field = useRef<HTMLInputElement>(null);
   const [name, setName] = useState(question.defaultName ?? "");
   const [decision, setDecision] = useState<ProjectAnswer | null>(null);
   const [invalid, setInvalid] = useState(false);
@@ -75,6 +76,7 @@ export function ProjectDialog({
             (!value || value.length > 120 || /[\p{Cc}\u202a-\u202e\u2066-\u2069]/u.test(value))
           ) {
             setInvalid(true);
+            field.current?.focus();
             return;
           }
           setDecision({ action: "confirm", name: value });
@@ -101,13 +103,18 @@ export function ProjectDialog({
               </div>
             </div>
           )}
-          <p id={id + "-hint"} dir="auto">
+          <p
+            id={id + "-hint"}
+            className={question.storage ? "ds-accessible-help" : undefined}
+            dir="auto"
+          >
             {question.detail}
           </p>
           {question.defaultName !== undefined && (
             <label>
               {copy.name}
               <input
+                ref={field}
                 autoFocus
                 type="text"
                 dir="auto"
@@ -123,9 +130,9 @@ export function ProjectDialog({
               />
             </label>
           )}
-          {invalid && (
+          {question.defaultName !== undefined && (
             <p id={id + "-error"} role="alert">
-              {copy.nameInvalid}
+              {invalid ? copy.nameInvalid : ""}
             </p>
           )}
           {question.storage && (

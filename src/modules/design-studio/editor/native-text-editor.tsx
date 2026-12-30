@@ -1,4 +1,5 @@
 "use client";
+import { showStudioModal } from "../components/use-studio-dialog";
 import { StudioIcon } from "../components/studio-icon";
 import { useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { createPortal } from "react-dom";
@@ -14,12 +15,14 @@ import "./native-text-editor.css";
 export function NativeTextEditor({
   host,
   object,
+  offset = 0,
   editor,
   copy,
   locale,
 }: LocalizedStudioProps & {
   host: RefObject<HTMLDivElement | null>;
   object: TextObject;
+  offset?: number;
   editor: Editor;
 }) {
   const dialog = useRef<HTMLDialogElement>(null),
@@ -50,13 +53,13 @@ export function NativeTextEditor({
       target = host.current!,
       field = input.current!;
     const oldFocus = document.activeElement;
-    el.showModal();
+    const close = showStudioModal(el);
     field.focus({ preventScroll: true });
     const resize = () => {
       const rect = target.getBoundingClientRect(),
         conversion = rect.width / space.width;
       const x = rect.x + t.centerX * conversion,
-        y = rect.y + t.centerY * (rect.height / space.height);
+        y = rect.y + (t.centerY + offset) * (rect.height / space.height);
       const width = t.width * conversion,
         height = t.height * conversion;
       const vv = window.visualViewport,
@@ -122,11 +125,11 @@ export function NativeTextEditor({
       window.removeEventListener("resize", resize);
       window.visualViewport?.removeEventListener("resize", resize);
       window.visualViewport?.removeEventListener("scroll", resize);
-      el.close();
+      close();
       if (oldFocus instanceof HTMLElement && oldFocus.isConnected)
         oldFocus.focus({ preventScroll: true });
     };
-  }, [host, space.width, space.height, t, object, known]);
+  }, [host, space.width, space.height, t, object, known, offset]);
   const apply = async () => {
     if (composing.current || busy || !draft.trim()) return;
     setBusy(true);

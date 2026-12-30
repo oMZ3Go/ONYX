@@ -1,3 +1,4 @@
+import { destination } from "../rabbit/guide";
 import { focusDialogButton } from "../components/use-studio-dialog";
 import { lazy, Suspense } from "react";
 import Image from "next/image";
@@ -144,7 +145,7 @@ export function TransformControls({
   const visible = selected.every((o) => o.visible);
   const locked = selected.every((o) => o.locked);
   const [error, setError] = useState(false);
-  const [editingPixels, setEditingPixels] = useState(false);
+  const [editingPixels, setEditingPixels] = useState<boolean | "auto">(false);
   const [editingImage, setEditingImage] = useState(false);
   const [placementOpen, setPlacementOpen] = useState<false | "area" | "position">(false);
   const linkedSize = state.linkDimensions;
@@ -239,10 +240,13 @@ export function TransformControls({
       className="ds-element-action"
       aria-haspopup="dialog"
       disabled={!editable}
+      ref={raster ? destination("placement") : undefined}
+      aria-expanded={!!placementOpen}
+      onClickCapture={focusDialogButton}
       onClick={() => setPlacementOpen("area")}
     >
-      <StudioIcon name="garmentOutline" />
-      {garmentLabels[locale].title}
+      <StudioIcon name={raster ? "placementMark" : "garmentOutline"} />
+      {raster ? copy.pixels.placement : garmentLabels[locale].title}
     </button>
   );
   return (
@@ -301,30 +305,53 @@ export function TransformControls({
       </header>
       {object && raster && (
         <>
-          <button
-            type="button"
-            className="ds-image-edit"
-            aria-haspopup="dialog"
-            disabled={!editable}
-            onClick={() => setEditingImage(true)}
-          >
-            <StudioIcon name="cropImage" />
-            {copy.imageEditing.title}
-          </button>
-          <button
-            type="button"
-            className="ds-open-pixels"
-            onClickCapture={focusDialogButton}
-            aria-haspopup="dialog"
-            disabled={!editable}
-            onClick={() => setEditingPixels(true)}
-          >
-            <StudioIcon name="eyedropper" />
-            {copy.pixels.title}
-          </button>
+          <div className="ds-raster-actions" role="group" aria-label={copy.pixels.editTools}>
+            <div className="ds-raster-primary">
+              <button
+                type="button"
+                className="ds-image-edit"
+                ref={destination("crop")}
+                onClickCapture={focusDialogButton}
+                aria-expanded={editingImage}
+                aria-haspopup="dialog"
+                disabled={!editable}
+                onClick={() => setEditingImage(true)}
+              >
+                <StudioIcon name="cropImage" />
+                {copy.imageEditing.title}
+              </button>
+              <button
+                type="button"
+                className="ds-open-pixels"
+                aria-expanded={editingPixels === true}
+                ref={destination("pixels")}
+                onClickCapture={focusDialogButton}
+                aria-haspopup="dialog"
+                disabled={!editable}
+                onClick={() => setEditingPixels(true)}
+              >
+                <StudioIcon name="workspaceTools" />
+                {copy.pixels.title}
+              </button>
+            </div>
+            <button
+              type="button"
+              className="ds-remove-background"
+              aria-expanded={editingPixels === "auto"}
+              ref={destination("background")}
+              onClickCapture={focusDialogButton}
+              aria-haspopup="dialog"
+              disabled={!editable}
+              onClick={() => setEditingPixels("auto")}
+            >
+              <StudioIcon name="lasso" />
+              {copy.pixels.auto}
+            </button>
+          </div>
           {editingPixels && (
             <Suspense fallback={<span role="status">{copy.pixels.loading}</span>}>
               <PixelEditor
+                auto={editingPixels === "auto"}
                 key={object.id}
                 controller={controller}
                 t={copy.pixels}

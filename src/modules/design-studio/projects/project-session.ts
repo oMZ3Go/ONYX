@@ -12,6 +12,13 @@ export class ProjectSession {
   draftId: string = projectId();
   draftVersion: number | null = null;
   draftWork: Promise<void> = Promise.resolve();
+  storedSignature: string | null = null;
+  startupComplete = false;
+  skipWelcome = false;
+  recovered?: "latest" | "previous";
+  restoreSignature?: string;
+  draftGeneration = 0;
+  pendingWrites = 0;
   private listeners = new Set<() => void>();
   private changes = 0;
   private warnOnUnload = (event: BeforeUnloadEvent) => {
@@ -31,6 +38,7 @@ export class ProjectSession {
     this.listeners.forEach((listener) => listener());
   }
   useDraft(id: string, version: number | null) {
+    this.draftGeneration++;
     this.draftId = id;
     this.draftVersion = version;
   }
@@ -50,6 +58,7 @@ export function editableSignature(project: EditorProject, library: readonly Uplo
   return JSON.stringify([
     project.garment,
     reviewQuantity(project),
+    project.review?.otherSizes,
     project.sides,
     library.map((a) => a.record.id).sort(),
   ]);

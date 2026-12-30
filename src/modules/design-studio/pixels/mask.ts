@@ -1,16 +1,35 @@
+import { coloredGrid, gridDistance } from "./checker";
+import { matcher, type RangeLimits } from "./range";
 import type { Raster } from "./png";
 export type Point = { x: number; y: number };
 export type ColorKey = Point & {
+  range?: RangeLimits;
+  include?: string[];
+  exclude?: string[];
   color: string;
   connected: boolean;
+  seeds?: Point[];
   tolerance: number;
   softness: number;
   spill: number;
+  strength?: number;
+  replace?: string;
+  solid?: boolean;
 };
-export type Stroke = { points: Point[]; diameter: number; softness: number; restore: boolean };
+export type Stroke = {
+  points: Point[];
+  diameter: number;
+  softness: number;
+  restore: boolean;
+  guard?: Paper;
+  region?: boolean;
+};
 export type Grid = {
   low: number;
   high: number;
+  colors?: number[][];
+  tileY?: number;
+  tolerance?: number;
   tile: number;
   x: number;
   y: number;
@@ -21,6 +40,8 @@ export type Matte = { size: number; values: Float32Array; guide: Uint8ClampedArr
 export type Ink = { paper: number[]; ink: number[] };
 export type Masks = {
   flat?: Ink;
+  paper?: Paper;
+  modelId?: number;
   key?: ColorKey;
   grid?: Grid;
   strokes: Stroke[];
@@ -107,7 +128,10 @@ function recoverInk({ data: d }: Raster, { paper, ink }: Ink) {
 
 // Detect the two modes and their phase along all four outer edges. Requiring
 // agreement across both axes rejects stripes, local textures and partial tiles.
-export function detectGrid({ width: w, height: h, data: d }: Raster): Grid | null {
+export function detectGrid(image: Raster): Grid | null {
+  return neutralGrid(image) ?? coloredGrid(image);
+}
+function neutralGrid({ width: w, height: h, data: d }: Raster): Grid | null {
   if (Math.min(w, h) < 24) return null;
   const colors: number[] = [];
   const rim = (visit: (x: number, y: number) => void) => {
@@ -193,7 +217,7 @@ function connect(
   mask: Uint8Array,
   w: number,
   h: number,
-  start?: number,
+  start?: number | number[],
   pattern?: { grid: Grid; scale: number },
 ) {
   const queue = new Uint32Array(mask.length),
@@ -206,7 +230,8 @@ function connect(
       visited[i] = 1;
     }
   };
-  if (start !== undefined) visit(start);
+  if (Array.isArray(start)) start.forEach(visit);
+  else if (start !== undefined) visit(start);
   else {
     for (let x = 0; x < w; x++) {
       visit(x);
@@ -224,7 +249,7 @@ function connect(
     const step = grid.tile * scale;
     if (step >= 3) {
       const offset = Math.max(1, Math.floor(step * 0.25));
-      for (let v = grid.y * scale; v < h - offset; v += step) {
+      for (let v = grid.y * scale; v < h - offset; v += (grid.tileY ?? grid.tile) * scale) {
         const y = Math.round(v);
         if (y < offset || y + offset >= h) continue;
         for (let u = grid.x * scale; u < w - offset; u += step) {
@@ -295,7 +320,115 @@ function refineGridInk(
       d[i] = d[i + 1] = d[i + 2] = dark;
     }
 }
-export function removeColors(image: Raster, masks: Masks, scale: number) {
+export type Paper = { rgb: number[]; tolerance: number; shadow: number };
+export function classify(source: Raster) {
+  const { data: d, width: w, height: h } = source;
+  for (let i = 3; i < d.length; i += 4)
+    if (d[i] !== 255) return { alpha: true, grid: coloredGrid(source), ink: null, paper: null };
+  const grid = detectGrid(source),
+    ink = grid ? null : detectInk(source);
+  const empty = { alpha: false, grid, ink, paper: null };
+  if (grid || Math.min(w, h) < 4) return empty;
+  const rim: number[] = [];
+  for (let x = 0; x < w; x++) rim.push(x * 4, 4 * ((h - 1) * w + x));
+  for (let y = 1; y < h - 1; y++) rim.push(y * w * 4, 4 * ((y + 1) * w - 1));
+  const rgb = [0, 1, 2].map(
+    (n) => rim.map((i) => d[i + n]!).sort((a, b) => a - b)[rim.length >> 1]!,
+  );
+  const distance = (i: number) =>
+    Math.max(
+      Math.abs(d[i]! - rgb[0]!),
+      Math.abs(d[i + 1]! - rgb[1]!),
+      Math.abs(d[i + 2]! - rgb[2]!),
+    );
+  const deviation = rim.map(distance).sort((a, b) => a - b)[Math.floor(0.84 * rim.length)]!;
+  if (deviation > 15) return empty;
+  let different = 0;
+  for (let i = 0; i < d.length; i += 4) if (distance(i) > Math.max(28, deviation * 4)) different++;
+  if (different < Math.max(3, 0.0001 * w * h)) return empty;
+  return { ...empty, paper: { rgb, tolerance: Math.max(7, deviation + 5), shadow: 0 } };
+}
+export type Profile = ReturnType<typeof classify>;
+
+// Treat all border-connected paper as exterior. Do not rank components by
+// saliency or size. Neutral darkening can be retained as a soft shadow.
+function exterior({ width: w, height: h, data: d }: Raster, { rgb, tolerance, shadow }: Paper) {
+  const result = new Uint8Array(w * h);
+  for (let i = 0; i < result.length; i++) {
+    const j = i * 4;
+    if (!d[j + 3]) continue;
+    const dr = rgb[0]! - d[j]!,
+      dg = rgb[1]! - d[j + 1]!,
+      db = rgb[2]! - d[j + 2]!;
+    const delta = Math.max(Math.abs(dr), Math.abs(dg), Math.abs(db));
+    const shade = Math.min(dr, dg, db) > 0 && Math.max(dr, dg, db) - Math.min(dr, dg, db) < 18;
+    // A narrow dark ridge is evidence of an outline around a highlight,
+    // even if its own average tone is close to a broad drop shadow.
+    if (
+      shade &&
+      delta > tolerance + 4 &&
+      i % w > 1 &&
+      i % w < w - 2 &&
+      i >= 2 * w &&
+      i < (h - 2) * w
+    ) {
+      const center = tone(d, j);
+      const ridge = (step: number) =>
+        Math.min(tone(d, j - step), tone(d, j + step)) - center > Math.max(tolerance, 10);
+      if (ridge(4) || ridge(4 * w) || ridge(8) || ridge(8 * w)) continue;
+    }
+    const inner = tolerance + (shade ? 45 * (1 - shadow / 100) : 5);
+    result[i] = Math.round(255 * smooth(unit(1 - (delta - inner) / (shade ? 34 : 24))));
+  }
+  connect(result, w, h);
+  // Bridge short highlight runs between two strong edges. Require a real
+  // color change within the run to avoid filling background between stems.
+  const span = Math.min(14, Math.max(4, Math.round(Math.min(w, h) * 0.032)));
+  for (const stride of [1, w]) {
+    const len = stride === 1 ? w : h;
+    for (let start = 0; start < (stride === 1 ? h : w); start++) {
+      let last = -span - 2;
+      for (let x = 0; x < len; x++) {
+        const p = stride === 1 ? start * w + x : start + x * w;
+        if (result[p]! > 40) continue;
+        if (x > last + 1 && x - last <= span) {
+          let variation = 0;
+          for (let k = 1; k < x - last; k++) {
+            const offset = (p - k * stride) * 4;
+            if (
+              Math.max(
+                Math.abs(d[offset]! - rgb[0]!),
+                Math.abs(d[offset + 1]! - rgb[1]!),
+                Math.abs(d[offset + 2]! - rgb[2]!),
+              ) >
+              tolerance * 0.7
+            )
+              variation++;
+          }
+          if (variation >= (x - last - 1) * 0.5)
+            for (let k = 1; k < x - last; k++) result[p - k * stride] = 0;
+        }
+        last = x;
+      }
+    }
+  }
+  return result;
+}
+
+export function removeColors(image: Raster, masks: Masks, scale: number, selection = false) {
+  if (masks.paper) {
+    const mask = exterior(image, masks.paper),
+      d = image.data;
+    for (let i = 0; i < mask.length; i++) {
+      const a = 1 - mask[i]! / 255;
+      if (a === 1) continue;
+      const j = 4 * i;
+      if (a > 0)
+        for (let n = 0; n < 3; n++)
+          d[j + n] = d[j + n]! + ((d[j + n]! - masks.paper.rgb[n]!) * (1 - a)) / Math.max(0.15, a);
+      d[j + 3] = d[j + 3]! * a;
+    }
+  }
   if (masks.flat) recoverInk(image, masks.flat);
   const { width: w, height: h, data: d } = image;
   for (const grid of [true, false]) {
@@ -307,11 +440,24 @@ export function removeColors(image: Raster, masks: Masks, scale: number) {
     const a = rgb >> 16,
       b = (rgb >> 8) & 255,
       c = rgb & 255;
+    const u = 2 * a - b - c,
+      v = Math.sqrt(3) * (b - c),
+      chroma = Math.sqrt(u * u + v * v);
+    const match =
+      !grid && k && (k.range || k.include?.length || k.exclude?.length) ? matcher(k) : undefined;
+    const target = parseInt(k?.replace?.slice(1) ?? "0", 16);
     for (let y = 0; y < h; y++)
       for (let x = 0; x < w; x++) {
         const p = y * w + x,
           i = p * 4;
         if (!d[i + 3]) continue;
+        if (grid && g?.colors) {
+          const dist = gridDistance(d, i, g, (x + 0.5) / scale, (y + 0.5) / scale);
+          const inner = g.tolerance ?? Math.min(26, g.high * 0.36);
+          const soft = Math.max(2, Math.min(18, g.high * 0.35));
+          amount[p] = Math.round(255 * smooth(unit(1 - (dist - inner) / soft)));
+          continue;
+        }
         const shade = grid
           ? parity((x + 0.5) / scale, (y + 0.5) / scale, g!)
             ? g!.high
@@ -322,8 +468,25 @@ export function removeColors(image: Raster, masks: Masks, scale: number) {
           t = d[i + 2]! - (grid ? shade : c);
         // Red-mean weighted RGB distance in approximate 8-bit channel units.
         const m = (d[i]! + (grid ? shade : a)) / 512;
-        const dist = Math.sqrt(((2 + m) * r * r + 4 * s * s + (3 - m) * t * t) / 9);
-        const inner = grid ? Math.min(8, (g!.high - g!.low) * 0.29) : k!.tolerance;
+        let dist = Math.sqrt(((2 + m) * r * r + 4 * s * s + (3 - m) * t * t) / 9);
+        if (!grid && chroma >= 65 && dist > 0) {
+          // For chromatic samples compare hue on a continuous opponent
+          // circle. Reject neutral shadows and allow related lighter petals.
+          const X = u + 2 * r - s - t,
+            Y = v + Math.sqrt(3) * (s - t),
+            length = Math.sqrt(X * X + Y * Y);
+          const hue = Math.sqrt(
+            Math.max(0, 2 - (2 * (u * X + v * Y)) / (chroma * Math.max(1, length))),
+          );
+          dist = Math.max(
+            dist * 0.34,
+            hue * 275,
+            Math.max(0, Math.min(96, chroma * 0.65) - length) * 2,
+          );
+        }
+        const inner = grid
+          ? (g!.tolerance ?? Math.min(8, (g!.high - g!.low) * 0.29))
+          : k!.tolerance;
         const soft = grid ? Math.min(12, (g!.high - g!.low) * 0.55) : k!.softness;
         amount[p] =
           dist <= inner
@@ -331,21 +494,40 @@ export function removeColors(image: Raster, masks: Masks, scale: number) {
             : soft
               ? Math.round(255 * smooth(unit(1 - (dist - inner) / soft)))
               : 0;
+        if (match)
+          amount[p] = Math.round(255 * match(d[i]!, d[i + 1]!, d[i + 2]!, amount[p]! / 255));
       }
     if (grid) {
       connect(amount, w, h, undefined, { grid: g!, scale });
-      refineGridInk(image, amount, g!, scale);
+      if (!g!.colors) refineGridInk(image, amount, g!, scale);
     } else if (k!.connected)
       connect(
         amount,
         w,
         h,
-        Math.min(h - 1, Math.floor(k!.y * h)) * w + Math.min(w - 1, Math.floor(k!.x * w)),
+        [k!, ...(k!.seeds ?? [])].map(
+          (p) => Math.min(h - 1, Math.floor(p.y * h)) * w + Math.min(w - 1, Math.floor(p.x * w)),
+        ),
       );
     for (let i = 0; i < amount.length; i++) {
-      const f = amount[i]! / 255;
+      const f = (amount[i]! / 255) * (grid ? 1 : (k!.strength ?? 100) / 100);
+      if (!grid && selection) {
+        d[4 * i + 3] = d[4 * i + 3]! * f;
+        continue;
+      }
       if (!f) continue;
       const j = i * 4;
+      if (!grid && k!.replace) {
+        // Keep local lightness variation around the sampled color.
+        const delta = k!.solid
+          ? 0
+          : 0.2126 * (d[j]! - a) + 0.7152 * (d[j + 1]! - b) + 0.0722 * (d[j + 2]! - c);
+        for (let n = 0; n < 3; n++) {
+          const dye = ((target >> (16 - 8 * n)) & 255) + delta;
+          d[j + n] = d[j + n]! * (1 - f) + Math.max(0, Math.min(255, dye)) * f;
+        }
+        continue;
+      }
       if (!grid && k!.spill && f < 1) {
         const spill = (k!.spill * 0.01 * f) / Math.max(0.09, 1 - f);
         for (let n = 0; n < 3; n++) d[j + n] = d[j + n]! + (d[j + n]! - [a, b, c][n]!) * spill;
@@ -389,40 +571,61 @@ export function paintMask(image: Raster, source: Raster, strokes: Stroke[], scal
   const { width: w, height: h, data: d } = image;
   if (!strokes.length) return;
   const coverage = new Uint8Array(w * h);
+  const guards = new Map<Paper, Uint8Array>();
   for (const stroke of strokes) {
+    let edge;
+    if (stroke.guard) {
+      edge = guards.get(stroke.guard) ?? exterior(source, stroke.guard);
+      guards.set(stroke.guard, edge);
+    }
+    const seed = stroke.points[0];
+    if (stroke.region && edge && seed) {
+      for (let i = 0; i < coverage.length; i++) coverage[i] = edge[i]! < 128 ? 255 : 0;
+      connect(
+        coverage,
+        w,
+        h,
+        Math.min(h - 1, Math.floor(seed.y * h)) * w + Math.min(w - 1, Math.floor(seed.x * w)),
+      );
+    }
     const radius = Math.max(0.5, stroke.diameter * scale * 0.5);
     let minX = w,
       maxX = 0,
       minY = h,
       maxY = 0;
-    for (let i = 0; i < stroke.points.length; i++) {
-      const from = stroke.points[Math.max(0, i - 1)]!,
-        to = stroke.points[i]!;
-      const x0 = from.x * w,
-        y0 = from.y * h,
-        dx = to.x * w - x0,
-        dy = to.y * h - y0;
-      const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) / Math.max(1, radius * 0.35)));
-      for (let s = 0; s <= steps; s++) {
-        const x = x0 + (dx * s) / steps,
-          y = y0 + (dy * s) / steps;
-        const left = Math.max(0, Math.floor(x - radius)),
-          right = Math.min(w, Math.ceil(x + radius)),
-          top = Math.max(0, Math.floor(y - radius)),
-          bottom = Math.min(h, Math.ceil(y + radius));
-        minX = Math.min(minX, left);
-        maxX = Math.max(maxX, right);
-        minY = Math.min(minY, top);
-        maxY = Math.max(maxY, bottom);
-        for (let b = top; b < bottom; b++)
-          for (let a = left; a < right; a++) {
-            const delta = radius - Math.sqrt((x - a - 0.5) ** 2 + (y - b - 0.5) ** 2);
-            const f = unit((delta + 0.5) / Math.max(1, radius * stroke.softness * 0.01));
-            const p = b * w + a;
-            coverage[p] = Math.max(coverage[p]!, Math.round(f * 255));
-          }
+    if (stroke.region && edge) {
+      minX = minY = 0;
+      maxX = w;
+      maxY = h;
+    } else
+      for (let i = 0; i < stroke.points.length; i++) {
+        const from = stroke.points[Math.max(0, i - 1)]!,
+          to = stroke.points[i]!;
+        const x0 = from.x * w,
+          y0 = from.y * h,
+          dx = to.x * w - x0,
+          dy = to.y * h - y0;
+        const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) / Math.max(1, radius * 0.35)));
+        for (let s = 0; s <= steps; s++) {
+          const x = x0 + (dx * s) / steps,
+            y = y0 + (dy * s) / steps;
+          const left = Math.max(0, Math.floor(x - radius)),
+            right = Math.min(w, Math.ceil(x + radius)),
+            top = Math.max(0, Math.floor(y - radius)),
+            bottom = Math.min(h, Math.ceil(y + radius));
+          minX = Math.min(minX, left);
+          maxX = Math.max(maxX, right);
+          minY = Math.min(minY, top);
+          maxY = Math.max(maxY, bottom);
+          for (let b = top; b < bottom; b++)
+            for (let a = left; a < right; a++) {
+              const delta = radius - Math.sqrt((x - a - 0.5) ** 2 + (y - b - 0.5) ** 2);
+              const f = unit((delta + 0.5) / Math.max(1, radius * stroke.softness * 0.01));
+              const p = b * w + a;
+              coverage[p] = Math.max(coverage[p]!, Math.round(f * 255));
+            }
+        }
       }
-    }
     for (let y = minY; y < maxY; y++)
       for (let x = minX; x < maxX; x++) {
         const p = y * w + x,
@@ -430,6 +633,7 @@ export function paintMask(image: Raster, source: Raster, strokes: Stroke[], scal
         if (!f) continue;
         coverage[p] = 0;
         const j = p * 4;
+        if (stroke.restore && edge && edge[p]! >= 128) continue;
         if (stroke.restore) {
           for (let c = 0; c < 4; c++) d[j + c] = d[j + c]! * (1 - f) + source.data[j + c]! * f;
         } else d[j + 3] = d[j + 3]! * (1 - f);

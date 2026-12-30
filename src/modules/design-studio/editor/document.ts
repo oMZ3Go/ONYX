@@ -60,6 +60,7 @@ export interface WrapSetting {
   readonly sourceSide: Side;
 }
 export interface TextTypography {
+  readonly noFill?: boolean;
   readonly layoutWidth: number;
   /** Visual percentages in local axes. Earlier documents omit both (100%). */
   readonly scaleX?: number;
@@ -156,6 +157,10 @@ export interface SideDocument {
   /** Back to front, every object exactly once. */
   readonly layerOrder: readonly string[];
 }
+export interface SizeLine {
+  readonly sizeId: string;
+  readonly quantity: number;
+}
 export interface EditorProject {
   readonly schemaVersion: 2;
   readonly id: string;
@@ -172,7 +177,7 @@ export interface EditorProject {
     readonly color?: HoodieColor;
   };
   /** Independent of artwork history. Earlier documents imply one item. */
-  readonly review?: { readonly quantity: number };
+  readonly review?: { readonly quantity: number; readonly otherSizes?: readonly SizeLine[] };
   readonly sides: Readonly<Record<Side, SideDocument>>;
   readonly assets: Readonly<Record<string, AssetRecord>>;
   readonly fonts: Readonly<Record<string, FontRecord>>;

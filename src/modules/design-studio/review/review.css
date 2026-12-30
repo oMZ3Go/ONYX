@@ -1,23 +1,5 @@
-/* Keep the editor mounted in its original tracks for history, focus and camera. */
-.ds-page[data-review="true"] {
-  --proof-bar: 82px;
-  --proof-gutter: max(4.1667vw, calc((100vw - 1540px) / 2));
-  --proof-edge: #33515f;
-  --proof-panel: #112936;
-  --proof-well: #0c2330;
-  --proof-active: #b5d3e1;
-  --proof-select: #102e40;
-  --proof-glow: rgb(109 178 215 / 23%);
-  --proof-radius: 24px;
-}
-.ds-page[data-review="true"][data-theme="light"] {
-  --proof-edge: #b2c7d0;
-  --proof-panel: #f9fbfc;
-  --proof-well: #f0f5f8;
-  --proof-active: #214965;
-  --proof-select: white;
-  --proof-glow: rgb(42 83 105 / 25%);
-}
+/* Keep the Studio in its original grid tracks. The review spans the rows
+   below the shared header, including the space normally used by Continue. */
 .ds-page[data-review="true"] > :is(.ds-layout, .ds-upper-panels, .ds-workflow) {
   opacity: 0;
   visibility: hidden;
@@ -26,927 +8,869 @@
 .ds-page[data-review="true"] .ds-center {
   pointer-events: none;
 }
-.ds-page[data-review="true"] .ds-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  position: relative;
-  min-height: 0;
-  height: var(--proof-bar);
-  padding: 0 var(--proof-gutter);
-  background: transparent;
-  border-block-end: 1px solid var(--proof-edge);
-  z-index: 6;
-  pointer-events: none;
+.ds-page[data-review="true"] {
+  --rv-line: color-mix(in srgb, var(--ds-muted) 24%, transparent);
+  --rv-glass: var(--ds-panel);
+  --rv-blur: none;
+  --rv-accent: color-mix(in srgb, var(--ds-accent) 82%, white);
+  --rv-cta: linear-gradient(115deg, #c7e4f0, #98bbce);
+  --rv-ink: #102c40;
 }
-.ds-page[data-review="true"] .ds-header :is(a, button) {
-  pointer-events: auto;
+.ds-page[data-review="true"][data-theme="light"] {
+  --rv-accent: var(--ds-accent);
+  --rv-cta: var(--ds-primary);
+  --rv-ink: white;
 }
-.ds-page[data-review="true"] .ds-header::before,
-.ds-page[data-review="true"] .ds-header-workspace,
-.ds-page[data-review="true"] .ds-language span {
-  display: none;
+
+@supports (backdrop-filter: blur(1px)) {
+  @media (prefers-reduced-transparency: no-preference) {
+    .ds-page[data-review="true"]:not([data-performance="low"]) {
+      --rv-glass: color-mix(in srgb, var(--ds-panel) 84%, transparent);
+      --rv-blur: blur(var(--ds-surface-blur));
+    }
+  }
 }
-.ds-page[data-review="true"] .ds-title-status {
-  position: absolute;
-  clip-path: inset(50%);
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-}
-.ds-page[data-review="true"] .ds-header .ds-brand :is(a, img) {
-  width: 80px;
-  height: 56px;
-  flex-basis: 80px;
-  object-fit: contain;
-}
-.ds-page[data-review="true"] .ds-header-utilities {
-  display: flex;
-  flex-direction: row-reverse;
-  align-items: center;
-  gap: 12px;
-}
-.ds-page[data-review="true"] .ds-header-utilities:before {
-  content: "";
-  width: 1px;
-  height: 21px;
-  background: var(--proof-edge);
-  order: 1;
-}
-.ds-page[data-review="true"] .ds-header .ds-language {
-  order: 2;
-}
-.ds-page[data-review="true"] .ds-header .ds-language a {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  width: auto;
-  padding-inline: 8px;
-}
-.ds-page[data-review="true"] .ds-language-name {
-  display: inline;
-  font-size: 15px;
-  font-weight: 550;
-}
-.ds-review {
-  position: absolute;
-  inset: 0;
-  z-index: 5;
-  display: grid;
-  grid-template-rows: var(--proof-bar) minmax(0, 1fr);
-  color: var(--ds-text);
-  font-size: 15px;
-}
-.ds-review :is(button, input) {
-  border: 0;
-  font: inherit;
-  color: inherit;
-  background: transparent;
-}
-.ds-review :is(button, summary, label, input[type="radio"]) {
-  cursor: pointer;
-  touch-action: manipulation;
-}
-.ds-review button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-width: 44px;
-  min-height: 44px;
-  font-size: 14px;
-  font-weight: 650;
-  padding: 0 12px;
-  border-radius: 12px;
-  transition:
-    background-color 0.17s,
-    border-color 0.17s,
-    color 0.17s,
-    opacity 0.17s,
-    transform 0.15s var(--onyx-ease),
-    box-shadow 0.17s;
-}
-.ds-review button:active:enabled {
-  transform: scale(0.975);
-}
-.ds-review :is(button, input):disabled,
-.ds-size-list label:has(:disabled) {
-  opacity: 0.42;
-  cursor: default;
-}
-.ds-review :is(button, input, summary, [tabindex="0"]):focus-visible,
-.ds-size-list label:has(:focus-visible) {
-  outline: 2px solid var(--ds-accent);
-  outline-offset: 3px;
-}
-.ds-review svg {
-  flex: none;
-  width: 19px;
-  height: 19px;
-}
-.ds-review-progress,
-.ds-review-progress :is(ol, li, button) {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  list-style: none;
-  padding: 0;
-  margin: 0;
-}
+
+.ds-review-progress ol,
 .ds-review-progress li,
-.ds-review-progress button {
-  font-size: 14px;
-  font-weight: 600;
+.ds-review-progress button,
+.ds-review-progress i,
+.ds-review-progress .ds-review-short {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+}
+.ds-review-progress ol {
+  margin: 0;
+  padding: 0;
+  gap: 0;
+  list-style: none;
+  font-weight: 550;
+  font-size: 0.94rem;
+}
+.ds-review-progress li {
   color: var(--ds-muted);
-  white-space: nowrap;
 }
-.ds-review-progress li + li:before {
-  content: "";
-  height: 1px;
-  width: clamp(34px, 5vw, 76px);
-  margin-inline: 4px;
-  background: var(--proof-edge);
+.ds-review-progress button {
+  min-height: 44px;
+  padding: 7px 10px;
+  background: none;
+  color: var(--rv-accent);
+  border: 0;
+  border-radius: 10px;
 }
-.ds-review-progress li[aria-current]:before {
-  background: var(--ds-accent);
-  transform-origin: left;
-  animation: proof-progress 0.36s var(--onyx-ease);
+.ds-review-progress button:hover {
+  background: var(--ds-glass);
 }
-.ds-review-progress:dir(rtl) li[aria-current]:before {
-  transform-origin: right;
-}
-.ds-review-progress span {
-  display: grid;
-  place-items: center;
-  width: 29px;
-  height: 29px;
-  border: 1px solid var(--proof-edge);
+.ds-review-progress i {
   border-radius: 50%;
-  font-weight: 650;
+  font-size: 0.8rem;
+  font-style: normal;
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--ds-line);
 }
-.ds-review-progress button span {
-  color: var(--ds-accent);
-  border-color: currentColor;
-  animation: proof-enter 0.34s var(--onyx-ease);
+.ds-review-progress i svg {
+  width: 16px;
+  height: 16px;
 }
 .ds-review-progress li[aria-current] {
   color: var(--ds-text);
-  font-weight: 700;
 }
-.ds-review-progress li[aria-current] span {
-  background: var(--proof-active);
+.ds-review-progress li[aria-current] i {
+  background: var(--rv-accent);
+  color: var(--rv-ink);
   border-color: transparent;
-  color: var(--proof-select);
-  box-shadow: 0 0 0 4px var(--proof-glow);
-  animation: proof-enter 0.4s var(--onyx-ease);
 }
-.ds-review-scroll {
-  overflow: auto;
-  overscroll-behavior: contain;
-  padding: 0 var(--proof-gutter) max(30px, env(safe-area-inset-bottom));
+.ds-review-progress li > svg {
+  width: 15px;
+  height: 15px;
+  margin-inline: clamp(2px, 1vw, 18px);
+  color: var(--ds-muted);
 }
-.ds-review-title {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  padding: clamp(24px, 4.2vh, 46px) 0 clamp(23px, 3.8vh, 38px);
-}
-.ds-review-title h1 {
-  font-family: var(--font-heading);
-  font-weight: 700;
-  font-size: clamp(38px, 3.35vw, 54px);
-  line-height: 1.12;
-  letter-spacing: -0.043em;
-  margin: 0;
-  outline: none;
-}
-.ds-review-title h1:dir(rtl),
-.ds-review-options h2:dir(rtl) {
-  font-family: var(--font-heading-arabic);
-  letter-spacing: normal;
-  line-height: 1.4;
-}
-.ds-review-title h1 span {
-  display: inline-block;
-  position: relative;
-  color: var(--ds-accent);
-}
-.ds-review-title h1 svg {
-  position: absolute;
-  bottom: -0.24em;
-  inset-inline: 0;
-  width: 100%;
-  height: 0.27em;
-  opacity: 0.85;
-  animation: proof-brush 0.5s var(--onyx-ease) both;
-}
-.ds-review-title h1:dir(rtl) svg {
+.ds-review-progress:dir(rtl) li > svg,
+.ds-review:dir(rtl) :is(.ds-review-next, .ds-proof-mark, .ds-review-total) > svg:last-child {
   transform: scaleX(-1);
-  bottom: -0.07em;
 }
-.ds-review .ds-review-edit {
-  font-weight: 650;
+.ds-review-progress h1 {
+  font-size: 1.04rem;
+  position: relative;
+  font-weight: 730;
+  line-height: 1.35;
+  outline: 0;
+}
+.ds-review-progress h1 svg {
+  position: absolute;
+  width: 90%;
+  height: 8px;
+  top: 100%;
+  left: 5%;
   color: var(--ds-accent);
-  padding-inline: 17px;
-  border-radius: 24px;
-  border: 1px solid var(--proof-edge);
 }
-.ds-review-grid {
+.ds-review-progress .ds-review-short {
+  display: none;
+}
+.ds-review-progress li[aria-disabled] {
+  color: color-mix(in srgb, var(--ds-muted) 86%, var(--ds-panel));
+}
+@media (min-width: 681px) and (max-width: 999px) {
+  .ds-page[data-review] .ds-header {
+    min-height: 50px;
+  }
+}
+@media (max-width: 999px) {
+  .ds-page[data-review="true"] .ds-header {
+    grid-template-columns: auto 1fr auto;
+  }
+  .ds-page[data-review="true"] .ds-title-status {
+    display: none;
+  }
+  .ds-review-progress ol {
+    font-size: 0.875rem;
+  }
+  .ds-review-progress li > svg {
+    margin-inline: 2px;
+  }
+}
+@media (max-width: 680px) {
+  .ds-review-progress button > span:not(.ds-review-short),
+  .ds-review-progress .ds-review-short svg {
+    display: none;
+  }
+  .ds-review-progress .ds-review-short {
+    display: inline;
+  }
+  .ds-review-progress :is(li, button) {
+    gap: 4px;
+  }
+  .ds-review-progress button {
+    padding: 0 3px;
+    min-width: 44px;
+  }
+  .ds-review-progress ol {
+    font-size: 13px;
+    gap: 2px;
+  }
+  .ds-review-progress h1 {
+    font-size: 14px;
+  }
+  .ds-review-progress li > svg {
+    width: 12px;
+    margin: 0;
+  }
+  .ds-review-progress i {
+    width: 22px;
+    height: 22px;
+    font-size: 12px;
+  }
+  .ds-page[data-review="true"] .ds-header-utilities {
+    gap: 0;
+  }
+  .ds-page[data-review="true"] .ds-header {
+    padding-inline: max(4px, env(safe-area-inset-left)) max(4px, env(safe-area-inset-right));
+  }
+}
+@media (max-width: 490px) {
+  .ds-review-progress .ds-review-order span {
+    display: none;
+  }
+  .ds-review-progress button .ds-review-short {
+    display: none;
+  }
+  .ds-review-progress ol {
+    gap: 0;
+  }
+  .ds-review-progress li {
+    gap: 3px;
+  }
+}
+@media (max-width: 376px) {
+  .ds-review-progress h1 {
+    font-size: 13px;
+    line-height: 1.16;
+    white-space: normal;
+    max-width: 5.2em;
+    text-align: center;
+  }
+  .ds-review-progress button {
+    min-width: 36px;
+  }
+  .ds-review-progress li > svg {
+    width: 9px;
+  }
+}
+.ds-review {
+  container: review / size;
+  --rv-margin: clamp(14px, 2.4vmin, 32px);
+  --rv-gutter: max(2.6vw, calc((100vw - 1600px) / 2));
+  --rv-gap: clamp(14px, 1.8vw, 32px);
+  --rv-radius: 20px;
+  position: absolute;
+  grid-row: 2/-1;
+  inset: 0;
   display: grid;
-  grid-template-columns: minmax(0, 1.58fr) minmax(365px, 1fr);
-  gap: clamp(18px, 2.2vw, 34px);
+  min-width: 0;
+  min-height: 0;
+  grid-template-columns: minmax(0, 1.56fr) minmax(365px, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: var(--rv-gap);
+  padding: max(var(--rv-margin), env(safe-area-inset-top))
+    max(var(--rv-gutter), env(safe-area-inset-right))
+    max(var(--rv-margin), env(safe-area-inset-bottom))
+    max(var(--rv-gutter), env(safe-area-inset-left));
+  z-index: 2;
+  color: var(--ds-text);
+  font-size: 0.94rem;
+  line-height: 1.45;
+}
+.ds-review :where(button, input) {
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  background: transparent;
+  border: 0;
+}
+.ds-review :where(button) {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 7px;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 10px;
+  touch-action: manipulation;
+}
+.ds-review button:disabled {
+  opacity: 0.55;
+}
+.ds-review button > svg {
+  height: 18px;
+  width: 18px;
 }
 .ds-review-stage,
 .ds-review-options {
+  position: relative;
+  min-height: 0;
   min-width: 0;
-  border: 1px solid var(--proof-edge);
-  border-radius: var(--proof-radius);
+  border: 1px solid var(--rv-line);
+  border-radius: var(--rv-radius);
+  backdrop-filter: var(--rv-blur);
+  box-shadow:
+    var(--ds-rim),
+    0 8px 36px var(--ds-shadow);
 }
 .ds-review-stage {
-  position: relative;
+  container: proof / size;
   display: grid;
-  grid-template-rows: 58px minmax(0, 1fr) 80px;
-  min-height: clamp(515px, 45.55vw, 750px);
-  padding: 16px 1.5% 18px;
-  background: radial-gradient(ellipse at center, var(--proof-glow), transparent 69%);
-  overflow: hidden;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
+  padding: clamp(12px, 1.6vw, 26px);
+  gap: 8px;
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--ds-panel) 28%, transparent),
+    transparent 55%,
+    color-mix(in srgb, var(--ds-bg) 26%, transparent)
+  );
+  --rv-halo: rgb(158 214 245 / 40%);
+}
+.ds-review-stage[data-color="blue"] {
+  --rv-halo: rgb(142 204 243 / 50%);
+}
+.ds-review-stage[data-color="white"] {
+  --rv-halo: rgb(143 201 239 / 21%);
+}
+[data-theme="light"] .ds-review-stage {
+  --rv-halo: rgb(52 104 135 / 25%);
+}
+[data-theme="light"] .ds-review-stage[data-color="white"] {
+  --rv-halo: rgb(17 60 93 / 54%);
+}
+.ds-review-stage::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(ellipse 58% 49% at 50% 49%, var(--rv-halo) 5%, transparent 99%);
+  pointer-events: none;
 }
 .ds-proof-tools,
 .ds-review-controls {
+  pointer-events: none;
+  z-index: 2;
+}
+.ds-review-stage button {
+  pointer-events: auto;
+}
+.ds-proof-tools,
+.ds-review-controls,
+.ds-proof-tools > div {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: center;
+  position: relative;
   gap: 8px;
-  z-index: 1;
 }
 .ds-proof-tools {
-  padding-inline: 1.6%;
-  color: var(--ds-text);
+  justify-content: space-between;
+  font-size: 0.855rem;
+  font-weight: 550;
+  gap: 0;
 }
-.ds-proof-mark,
 .ds-proof-tools > div,
-.ds-review .ds-face-arrow,
+.ds-proof-tools .ds-proof-mark,
 .ds-review-controls button {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  border: 1px solid color-mix(in srgb, var(--ds-muted) 32%, transparent);
-  border-radius: 30px;
-  background: color-mix(in srgb, var(--proof-well) 86%, transparent);
-}
-.ds-proof-mark {
-  min-height: 36px;
-  font-weight: 600;
-  padding: 5px 13px;
-  font-size: 13px;
-}
-.ds-proof-mark svg {
-  color: var(--ds-accent);
+  background: var(--rv-glass);
+  backdrop-filter: var(--rv-blur);
+  border: 1px solid var(--rv-line);
+  box-shadow: var(--ds-rim);
+  border-radius: 14px;
 }
 .ds-proof-tools > div {
   gap: 0;
 }
-.ds-proof-tools button,
-.ds-review .ds-face-arrow {
-  padding: 0;
-  border-radius: 50%;
+.ds-proof-tools .ds-proof-mark {
+  padding: 0 14px;
+  min-height: 46px;
 }
-.ds-proof-tools button svg {
-  width: 21px;
-  height: 21px;
-}
-.ds-review .ds-face-arrow {
-  position: absolute;
-  top: 50%;
-  margin-top: -22px;
-  z-index: 1;
-}
-.ds-review .previous {
-  left: 2%;
-}
-.ds-review .next {
-  right: 2%;
-}
-.ds-review .previous svg {
-  rotate: 180deg;
-}
-.ds-review-preview {
-  min-width: 0;
-  min-height: 0;
-  overflow: auto;
-  scrollbar-width: none;
-  display: grid;
-  grid-template: 100% / 100%;
-  touch-action: pan-y;
-  overscroll-behavior-x: contain;
-  border-radius: 14px;
-}
-.ds-review-preview[data-zoomed="true"] {
-  touch-action: none;
-  cursor: grab;
-}
-.ds-review-preview[data-zoomed="true"]:active {
-  cursor: grabbing;
-}
-.ds-review-faces,
-.ds-review-loading,
-.ds-proof-bridge {
-  grid-area: 1/1;
-}
-.ds-proof-bridge {
-  display: grid;
-  grid-auto-rows: minmax(0, 1fr);
-  justify-items: center;
-  align-items: center;
-  visibility: hidden;
-  pointer-events: none;
-}
-.ds-proof-bridge[data-painted] {
-  visibility: visible;
-}
-.ds-proof-bridge canvas {
-  width: 100%;
-  height: auto;
-  max-height: 100%;
-  object-fit: contain;
-}
-.ds-proof-bridge[data-painted] + .ds-review-loading {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-}
-.ds-review-faces {
-  width: calc(100% * var(--review-zoom));
-  height: calc(100% * var(--review-zoom));
-  display: grid;
-  grid-template: 100%/100%;
-  min-width: 0;
-  min-height: 0;
-  pointer-events: none;
-}
-.ds-review-faces[data-both="true"] {
-  grid-template-rows: repeat(2, minmax(0, 1fr));
-}
-.ds-review-faces figure {
-  margin: 0;
-  min-width: 0;
-  min-height: 0;
-  display: grid;
-  grid-template-rows: minmax(0, 1fr) auto;
-  transition:
-    opacity 0.2s,
-    transform 0.26s var(--onyx-ease),
-    visibility 0.2s;
-}
-.ds-review-faces[data-both="false"] figure {
-  grid-area: 1/1;
-}
-.ds-review-faces figure[aria-hidden="true"] {
-  visibility: hidden;
-  opacity: 0;
-  transform: translateX(-1.6%) scale(0.985);
-}
-.ds-review-faces figure:last-child[aria-hidden="true"] {
-  transform: translateX(1.6%) scale(0.985);
-}
-.ds-review-faces img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  display: block;
-  filter: drop-shadow(0 11px 15px rgb(1 11 19 / 20%));
-}
-.ds-review-faces figcaption {
-  text-align: center;
-  color: var(--ds-muted);
-  font-size: 13px;
-}
-.ds-review-loading {
-  display: grid;
-  place-content: center;
-  justify-items: center;
-  color: var(--ds-muted);
-  gap: 10px;
-}
-.ds-review-loading svg {
-  width: 32px;
-  height: 32px;
-}
-.ds-review-controls {
-  justify-content: center;
-  gap: 10px;
-}
-.ds-review-controls button {
-  border-radius: 14px;
-  min-height: 56px;
-  padding: 5px 16px 5px 12px;
-}
-.ds-review-controls img {
-  width: 56px;
-  height: auto;
-  filter: drop-shadow(0 2px 2px rgb(0 0 0 / 24%));
-}
-.ds-review-controls [data-face="both"] {
-  padding: 0;
-  min-height: 44px;
-  min-width: 44px;
-  border-radius: 50%;
-}
-.ds-review-controls [aria-pressed="true"] {
-  background: color-mix(in srgb, var(--ds-accent) 24%, var(--proof-well));
-  box-shadow: inset 0 0 0 1px var(--ds-accent);
-  border-color: var(--ds-accent);
-}
-.ds-review-options {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 22px;
-  padding: clamp(20px, 2.1vw, 34px);
-  background: var(--proof-panel);
-  box-shadow: 0 14px 42px var(--ds-shadow);
-  animation: proof-enter 0.36s var(--onyx-ease);
-}
-.ds-review-options :is(p, h2) {
-  margin: 0;
-}
-.ds-review-options header {
-  padding-bottom: 22px;
-  border-bottom: 1px solid var(--proof-edge);
-}
-.ds-page .ds-review .ds-review-options h2 {
-  font: 700 clamp(24px, 1.95vw, 32px)/1.3 var(--font-heading);
-  letter-spacing: -0.025em;
-}
-.ds-review-color {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  color: var(--ds-muted);
-  margin-top: 10px !important;
-}
-.ds-review-color i {
-  width: 18px;
-  height: 18px;
-  border: 1px solid var(--ds-muted);
-  border-radius: 50%;
-}
-.ds-review .ds-size-field {
-  min-width: 0;
-  position: relative;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-.ds-size-field legend,
-.ds-quantity-row > label {
-  padding: 0;
-  font-size: 17px;
-  font-weight: 700;
-}
-.ds-review .ds-size-guide {
-  position: absolute;
-  inset-inline-end: 0;
-  top: -35px;
+.ds-proof-tools .ds-proof-mark svg {
   color: var(--ds-accent);
-  padding: 0 3px;
 }
-.ds-size-list {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
-  gap: 8px;
-  margin-top: 18px;
+.ds-proof-tools .ds-proof-mark svg:last-child {
+  width: 13px;
 }
-.ds-size-list label {
-  position: relative;
+.ds-proof-tools button[aria-pressed="true"] {
+  background: var(--ds-pressed);
+  color: var(--rv-accent);
+}
+.ds-review-fit {
+  pointer-events: none;
+}
+.ds-review-window {
+  position: absolute;
+  inset: 0;
+  border-radius: calc(var(--rv-radius) - 1px);
   display: grid;
   place-items: center;
-  min-height: 48px;
-  cursor: pointer;
-  background: var(--proof-well);
-  border: 1px solid var(--proof-edge);
-  border-radius: 11px;
-  font-size: 15px;
-  font-weight: 700;
-  transition:
-    background 0.16s,
-    color 0.16s,
-    border-color 0.16s,
-    transform 0.15s;
 }
-.ds-size-list label:has(:checked) {
-  background: var(--proof-active);
-  color: var(--proof-select);
-  border-color: transparent;
+.ds-review-preview {
+  position: absolute;
+  inset: 0;
+  /* Only the camera aperture crops a zoomed image. No UI lives in it. */
+  overflow: clip;
+  touch-action: none;
+  cursor: grab;
+  border-radius: inherit;
 }
-.ds-size-list label:active {
-  transform: scale(0.975);
+.ds-review-preview:focus-visible {
+  outline: var(--ds-focus);
+  outline-offset: -3px;
 }
-.ds-size-list input {
+.ds-review-preview[data-dragging="true"] {
+  cursor: grabbing;
+}
+.ds-review-arrival,
+.ds-review-loading {
+  position: absolute;
+  pointer-events: none;
+}
+.ds-review-arrival {
+  z-index: 1;
+}
+.ds-review-loading {
+  color: var(--ds-muted);
+  font-size: 0.88rem;
+}
+.ds-review-loading button {
+  padding: 8px 14px;
+  pointer-events: auto;
+}
+.ds-review-window:has([data-painted="true"]) .ds-review-loading,
+.ds-review-faces[data-pending="true"] {
+  opacity: 0;
+}
+.ds-proof-bridge,
+.ds-review-faces {
+  display: flex;
+  gap: 12px;
+  direction: ltr;
+  pointer-events: none;
+}
+.ds-proof-bridge {
+  width: 100%;
+  height: 100%;
+}
+.ds-review-window[data-stacked="true"] :is(.ds-proof-bridge, .ds-review-faces) {
+  flex-direction: column;
+}
+.ds-review-faces figure,
+.ds-proof-bridge canvas {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  min-width: 0;
+  width: 100%;
+  height: 100%;
+}
+.ds-review-faces img,
+.ds-page .ds-review-faces svg {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-  opacity: 0;
-  margin: 0;
-  cursor: pointer;
+  object-fit: contain;
 }
-.ds-size-field small {
-  display: block;
-  color: var(--ds-muted);
-  font-size: 13px;
-  margin-top: 12px;
+.ds-review-faces figure::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse closest-side, var(--rv-halo), transparent);
+  opacity: 0.48;
 }
-.ds-quantity-row,
-.ds-quantity-row > div,
-.ds-review-summary summary,
-.ds-review-summary summary span,
-.ds-review-summary > div {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
+.ds-proof-outline {
+  color: #daf2ff;
 }
-.ds-quantity-row > div {
-  background: var(--proof-well);
-  border: 1px solid var(--proof-edge);
-  border-radius: 12px;
-  gap: 0;
+.ds-review-stage[data-color="white"] .ds-proof-outline {
+  color: var(--onyx-navy);
 }
-.ds-quantity-row button {
+.ds-review-controls button {
+  height: 54px;
+  padding-inline: 14px;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.ds-review-controls button[data-face="both"] {
   padding: 0;
+  width: 54px;
 }
-.ds-review .ds-review-quantity {
-  font-weight: 700;
-  font-size: 16px;
-  text-align: center;
-  appearance: textfield;
-  width: clamp(38px, 4ch, 90px);
-  height: 44px;
-  font-variant-numeric: tabular-nums;
-  padding: 0;
+.ds-review-controls img {
+  width: 58px;
+  height: auto;
+  filter: drop-shadow(0 1px 5px var(--ds-light));
 }
-.ds-review-quantity::-webkit-inner-spin-button,
-.ds-review-quantity::-webkit-outer-spin-button {
-  appearance: none;
-}
-.ds-review-options [role="alert"] {
-  color: var(--ds-danger);
-  font-size: 14px;
-}
-.ds-review-summary {
-  border-top: 1px solid var(--proof-edge);
-  padding-top: 16px;
-}
-.ds-review-summary summary {
-  list-style: none;
-  min-height: 44px;
-  font-weight: 700;
-  font-size: 17px;
-}
-.ds-review-summary summary::-webkit-details-marker {
-  display: none;
-}
-.ds-review-summary[open] summary svg {
-  rotate: 90deg;
-}
-.ds-review-summary summary bdi {
-  font-size: 20px;
-  unicode-bidi: isolate;
-  direction: ltr;
-}
-.ds-review-summary > div {
-  font-size: 14px;
-  color: var(--ds-muted);
-}
-.ds-review-summary > div span {
-  margin-inline-start: auto;
-}
-.ds-review-summary button {
-  min-width: 40px;
-  padding: 0;
-  color: var(--ds-accent);
-}
-.ds-review-summary button svg {
-  width: 16px;
-}
-.ds-review-issues {
-  display: grid;
-  gap: 5px;
+.ds-review-controls button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--ds-accent) 23%, var(--rv-glass));
+  border-color: var(--rv-accent);
+  box-shadow:
+    inset 0 0 0 1px var(--rv-accent),
+    0 0 16px var(--ds-shadow);
 }
 .ds-review-issues button {
-  line-height: 1.5;
-  text-align: start;
-  padding: 9px 10px;
-  background: var(--proof-well);
-  color: var(--ds-danger);
+  background: var(--ds-panel);
+  color: var(--ds-warning);
+  padding: 0 8px;
+  border: 1px solid var(--ds-warning);
 }
-.ds-review-issues button[data-level="warning"] {
-  color: var(--ds-accent);
+.ds-review-missing {
+  display: grid;
+  place-items: center;
+  grid-template-columns: 1fr;
 }
-.ds-review .ds-review-save {
-  width: 100%;
-  min-height: 56px;
-  gap: 16px;
-  border-radius: 14px;
-  color: #102e40;
-  background: linear-gradient(112deg, #c7e1ed, #94b8cc);
-  font-size: 17px;
-  font-weight: 750;
-}
-.ds-page[data-theme="light"] .ds-review-save {
-  background: var(--onyx-navy);
-  color: white;
-}
-.ds-review-save svg {
-  transition: translate 0.2s var(--onyx-ease);
-}
-.ds-review-save:dir(rtl) svg {
-  scale: -1 1;
-}
-.ds-review-options .ds-review-availability {
-  margin-top: 12px;
-  color: var(--ds-muted);
-  font-size: 12px;
+.ds-review-missing section {
+  background: var(--ds-panel);
+  border: 1px solid var(--rv-line);
+  border-radius: 16px;
+  padding: 24px;
   text-align: center;
 }
-.ds-size-dialog .ds-size-body {
-  overflow: auto;
-  overscroll-behavior: contain;
-  padding: 20px;
+.ds-review-missing p {
+  margin: 8px 0 16px;
 }
-.ds-page .ds-size-dialog {
-  --ds-overlay-max-width: 540px;
+.ds-review-missing button {
+  background: var(--ds-control);
+  margin: 4px;
+  padding-inline: 12px;
 }
-.ds-page .ds-size-dialog .ds-size-body > svg {
-  display: block;
-  width: min(100%, 345px);
-  height: auto;
-  margin: auto;
-  color: var(--ds-accent);
+.ds-review-missing button:first-of-type {
+  background: var(--rv-cta);
+  color: var(--rv-ink);
 }
-.ds-size-body p {
-  text-align: center;
-  color: var(--ds-muted);
-  margin: 8px 0;
+@container proof (max-width:450px) or (max-height:300px) {
+  .ds-review-issues button span:first-of-type {
+    display: none;
+  }
+  .ds-review-controls button {
+    padding-inline: 10px;
+    height: 44px;
+    font-size: 0.82rem;
+  }
+  .ds-review-controls button[data-face="both"] {
+    width: 44px;
+  }
+  .ds-review-controls img {
+    width: 41px;
+  }
+  .ds-proof-tools .ds-proof-mark {
+    padding: 0 8px;
+    gap: 4px;
+    font-size: 0.79rem;
+  }
+  .ds-proof-tools .ds-proof-mark svg:last-child {
+    display: none;
+  }
+  .ds-proof-tools > div,
+  .ds-proof-tools .ds-proof-mark,
+  .ds-review-controls button {
+    border-radius: 11px;
+  }
 }
-.ds-size-body table {
-  width: 100%;
-  font-size: 13px;
-  text-align: start;
+@container proof (max-width:337px) {
+  .ds-proof-tools .ds-proof-mark span {
+    max-width: 78px;
+    line-height: 1.25;
+  }
+  .ds-proof-tools .ds-proof-mark {
+    padding: 0 4px;
+  }
+  .ds-review-controls {
+    gap: 5px;
+  }
+  .ds-review-controls button {
+    gap: 4px;
+    padding-inline: 6px;
+  }
 }
-.ds-size-body :is(th, td) {
-  padding: 6px;
-  border-bottom: 1px solid var(--proof-edge);
+@container proof (max-width:285px) {
+  .ds-proof-tools .ds-proof-mark span {
+    max-width: 68px;
+  }
+  .ds-proof-tools .ds-proof-mark svg:first-child {
+    display: none;
+  }
+  .ds-review-controls img {
+    width: 32px;
+  }
 }
-.ds-size-body tr[data-selected="true"] {
-  background: var(--ds-selection-fill);
+@container proof (max-width:260px) {
+  .ds-proof-tools .ds-proof-mark span {
+    display: none;
+  }
+  .ds-proof-tools .ds-proof-mark svg:first-child {
+    display: block;
+  }
+}
+@container proof (max-width:230px) {
+  .ds-proof-tools > div[role="group"] button {
+    min-width: 38px;
+  }
+  .ds-review-controls button:not([data-face="both"]) {
+    font-size: 0;
+    gap: 0;
+  }
+}
+@media (max-width: 999px) {
+  .ds-review {
+    --rv-gutter: 12px;
+    --rv-margin: 12px;
+    --rv-radius: 15px;
+    --rv-gap: 12px;
+    grid-template-columns: minmax(0, 1.3fr) minmax(330px, 1fr);
+  }
+}
+@media (max-width: 799px) and (min-height: 521px),
+  (max-aspect-ratio: 9/10) and (max-width: 999px),
+  (max-width: 539px) {
+  .ds-review:not(.ds-review-missing) {
+    --rv-form: clamp(268px, calc(70dvh - 144px), 500px);
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) var(--rv-form);
+  }
+  .ds-review-stage {
+    padding: 10px;
+    gap: 3px;
+  }
+}
+@media (max-width: 480px) {
+  .ds-review {
+    --rv-gutter: 10px;
+    --rv-margin: 9px;
+    --rv-gap: 9px;
+  }
+}
+@media (max-height: 700px) {
+  .ds-review {
+    --rv-margin: 7px;
+    --rv-gap: 8px;
+    --rv-gutter: 10px;
+  }
+  .ds-review-stage {
+    padding: 7px;
+    gap: 3px;
+  }
+}
+@media (max-height: 520px) and (min-width: 540px) {
+  .ds-review:not(.ds-review-missing) {
+    --rv-margin: 5px;
+    --rv-gutter: 5px;
+    --rv-gap: 6px;
+    grid-template-columns: minmax(0, 1.5fr) minmax(304px, 1fr);
+  }
+  .ds-review-stage {
+    padding: 5px;
+  }
+}
+.ds-review .ds-review-pager {
+  display: none;
+}
+/* When browser chrome or a keyboard leaves too little room for both panels,
+   switch the available track between the two without losing either state. */
+@container review (max-width:520px) and (max-height:450px) {
+  .ds-review .ds-review-pager {
+    display: flex;
+    position: absolute;
+    inset-inline: var(--rv-gutter);
+    top: var(--rv-margin);
+    background: var(--rv-glass);
+    border: 1px solid var(--rv-line);
+  }
+  .ds-review :is(.ds-review-options, .ds-review-stage) {
+    grid-column: 1/-1;
+    grid-row: 1/-1;
+    margin-block-start: 50px;
+  }
+  .ds-review[data-inspect-only="false"] .ds-review-stage,
+  .ds-review[data-inspect-only="true"] .ds-review-options {
+    display: none;
+  }
+}
+@container review (max-width:520px) and (max-height:300px) {
+  .ds-review:has(.ds-review-quantity:focus) .ds-review-pager {
+    display: none;
+  }
+  .ds-review:has(.ds-review-quantity:focus) .ds-review-options {
+    margin-block-start: 0;
+  }
 }
 @media (hover: hover) {
-  .ds-review button:enabled:hover:not(.ds-review-save, [aria-pressed="true"]) {
+  .ds-review
+    :where(.ds-review-stage, .ds-review-form)
+    button:enabled:not(.ds-review-next, [aria-pressed="true"]):hover,
+  .ds-size-list input:enabled:not(:checked):hover + bdi {
     background-color: var(--ds-hover);
-    color: var(--ds-text);
+    border-color: color-mix(in srgb, var(--rv-accent) 60%, transparent);
   }
-  .ds-review .ds-review-save:enabled:hover {
-    box-shadow: 0 6px 21px var(--proof-glow);
-  }
-  .ds-review-save:hover svg {
-    translate: 3px;
-  }
-  .ds-review-save:dir(rtl):hover svg {
-    translate: -3px;
-  }
-  .ds-size-list label:hover {
-    border-color: var(--ds-accent);
+  .ds-review button[aria-pressed="true"]:enabled:hover {
+    box-shadow: inset 0 0 0 2px var(--rv-accent);
   }
 }
-@keyframes proof-brush {
+.ds-review :is(button:enabled:active, .ds-size-list input:enabled:active + bdi),
+.ds-review-progress button:active {
+  box-shadow:
+    inset 0 0 0 2px var(--ds-accent),
+    inset 0 0 0 80px var(--ds-shadow);
+}
+.ds-review :is(.ds-stepper input, .ds-size-actions select, button):focus-visible {
+  outline: var(--ds-focus);
+  outline-offset: -3px;
+}
+.ds-review .ds-review-next:focus-visible {
+  outline-color: var(--rv-ink);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ds-review button,
+  .ds-review label bdi {
+    transition:
+      background-color 0.17s,
+      border-color 0.17s,
+      box-shadow 0.17s,
+      color 0.17s,
+      opacity 0.17s;
+  }
+  .ds-review-progress h1 svg {
+    transform-origin: left;
+    animation: rv-brush 0.42s var(--ds-ease) both;
+  }
+  .ds-review-progress:dir(rtl) h1 svg {
+    transform-origin: right;
+  }
+  .ds-review-options {
+    animation: rv-enter 0.36s var(--ds-ease) both;
+  }
+  .ds-review-controls,
+  .ds-proof-tools {
+    animation: rv-enter 0.3s 0.06s var(--ds-ease) both;
+  }
+  .ds-review-faces[data-switched="true"] figure:not([hidden]) {
+    animation: rv-face 0.26s var(--ds-ease) both;
+  }
+  .ds-review-availability bdi {
+    animation: rv-enter 0.22s var(--ds-ease);
+  }
+}
+@keyframes rv-brush {
   from {
-    clip-path: inset(0 100% 0 0);
-  }
-  to {
-    clip-path: inset(0);
+    transform: scaleX(0);
   }
 }
-@keyframes proof-enter {
+@keyframes rv-enter {
   from {
     opacity: 0;
     transform: translateY(8px);
   }
 }
-@keyframes proof-progress {
+@keyframes rv-face {
   from {
-    transform: scaleX(0);
+    opacity: 0.3;
+    transform: scale(0.984);
   }
 }
-@media (min-width: 881px) and (max-height: 810px) {
-  .ds-page[data-review="true"] {
-    --proof-bar: 68px;
+.ds-return-bridge {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 3;
+}
+.ds-page[data-returning] .ds-garment-scene {
+  opacity: 0;
+}
+
+/* Keep the startup animation names stable. Replacing them restarts entrance
+   animations when the moving garment hands off to the live canvas. */
+.ds-page[data-review="true"] .ds-garment-scene {
+  visibility: hidden;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ds-page[data-review][data-focus] > :is(.ds-upper-panels, .ds-workflow) {
+    transition:
+      opacity 160ms ease,
+      visibility 160ms;
   }
-  .ds-review-title {
-    padding: 17px 0 24px;
-  }
-  .ds-review-title h1 {
-    font-size: 38px;
-  }
-  .ds-review-options {
-    padding: 20px 24px;
-    gap: 13px;
-  }
-  .ds-review-options header,
-  .ds-review-summary {
-    padding-block-end: 10px;
-  }
-  .ds-review-summary {
-    padding-block: 7px 0;
-  }
-  .ds-review-stage {
-    min-height: 490px;
-  }
-  .ds-size-list {
-    margin-top: 12px;
-  }
-  .ds-review-options .ds-review-save {
-    min-height: 48px;
+  .ds-page[data-review][data-focus] > .ds-layout {
+    transition:
+      grid-template-rows var(--ds-reveal) var(--ds-ease),
+      opacity 160ms ease,
+      visibility 160ms;
   }
 }
-@media (max-width: 1050px) {
-  .ds-page[data-review="true"] {
-    --proof-gutter: 3vw;
-    --proof-radius: 18px;
-  }
-  .ds-review-progress li + li:before {
-    width: 3.2vw;
-  }
-  .ds-review-progress li,
-  .ds-review-progress button {
-    font-size: 13px;
-  }
-}
-@media (max-width: 880px) {
-  .ds-page[data-review="true"] {
-    --proof-gutter: max(16px, 4.1vw);
-    --proof-bar: 108px;
-  }
-  .ds-page[data-review="true"] .ds-header {
-    height: 56px;
-    border: 0;
-  }
-  .ds-page[data-review="true"] .ds-header .ds-brand :is(a, img) {
-    width: 64px;
-    height: 44px;
-    flex-basis: 64px;
-  }
-  .ds-review-progress {
-    padding: 50px 0 10px;
-    border-bottom: 1px solid var(--proof-edge);
-  }
-  .ds-review-grid {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 14px;
-  }
-  .ds-review-title {
-    padding: 21px 0;
-  }
-  .ds-review-stage {
-    min-height: 0;
-    height: calc(46vw + 118px);
-    padding: 9px 2%;
-    grid-template-rows: 46px minmax(0, 1fr) 54px;
-  }
-  .ds-review-stage[data-view="both"] {
-    height: calc(85vw + 144px);
-  }
-  .ds-review .ds-face-arrow {
-    display: none;
-  }
-  .ds-review-controls button {
-    min-height: 44px;
-    padding: 3px 12px;
-  }
-  .ds-review-options {
-    gap: 20px;
-    padding: clamp(18px, 4vw, 27px);
-  }
-}
-@media (max-width: 540px) {
-  .ds-review-progress :is(li, ol, button) {
-    gap: clamp(4px, 1.2vw, 8px);
-    font-size: clamp(10px, 3vw, 13px);
-  }
-  .ds-review-progress li + li:before {
-    width: clamp(11px, 6.6vw, 32px);
-    margin: 0 3px;
-  }
-  .ds-review-progress span {
-    width: 23px;
-    height: 23px;
-  }
-  .ds-review-progress svg {
-    width: 16px;
-    height: 16px;
-  }
-  .ds-review-title h1 {
-    font-size: clamp(24px, 7.15vw, 34px);
-  }
-  .ds-review-title {
-    padding: 15px 0;
-  }
-  .ds-review .ds-review-edit {
+@container proof (max-width: 390px) {
+  .ds-proof-tools:has(.ds-hood-view) :is(.ds-proof-mark, .ds-review-issues button) {
+    font-size: 0;
+    gap: 0;
+    min-width: 44px;
     padding: 0;
   }
-  .ds-review-edit span {
+  .ds-proof-tools:has(.ds-hood-view) .ds-proof-mark svg:first-child {
+    display: block;
+  }
+  .ds-proof-tools:has(.ds-hood-view) :is(.ds-proof-mark, .ds-review-issues button) span {
     display: none;
   }
-  .ds-review-stage {
-    height: calc(46vw + 102px);
-    grid-template-rows: 40px minmax(0, 1fr) 48px;
-    padding-block: 6px;
+}
+@container proof (max-width: 264px) {
+  .ds-proof-tools:has(.ds-hood-view) > div[role="group"] button {
+    min-width: 36px;
+    width: 36px;
+    padding: 0;
   }
-  .ds-proof-mark {
-    font-size: 12px;
-    gap: 6px;
-    padding: 4px 10px;
-    min-height: 32px;
+}
+.ds-page .ds-review-controls button .ds-face-icon {
+  display: none;
+}
+@media (max-width: 999px), (pointer: coarse) {
+  .ds-page .ds-review-stage {
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) 44px;
+    column-gap: 5px;
+    row-gap: 5px;
   }
-  .ds-review-controls {
-    gap: 7px;
+  .ds-page .ds-review-stage:dir(rtl) {
+    grid-template-columns: 44px minmax(0, 1fr);
   }
-  .ds-review-controls img {
-    width: 40px;
+  .ds-proof-tools {
+    grid-column: 1/-1;
   }
-  .ds-review-controls button {
-    font-size: 13px;
-    gap: 6px;
+  .ds-review-fit {
+    grid-row: 2;
+    grid-column: 1;
   }
-  .ds-size-field legend,
-  .ds-quantity-row > label {
-    font-size: 16px;
+  .ds-review-fit:dir(rtl) {
+    grid-column: 2;
   }
-  .ds-size-list label {
+  .ds-page .ds-review-controls {
+    grid-column: 2;
+    grid-row: 2;
+    flex-direction: column;
+    justify-content: center;
+    align-self: center;
+    gap: 3px;
+  }
+  .ds-page .ds-review-controls:dir(rtl) {
+    grid-column: 1;
+  }
+  .ds-page .ds-review-controls button[data-face] {
+    padding: 0;
+    width: 44px;
+    height: 44px;
     min-height: 44px;
+    gap: 0;
+    justify-content: center;
   }
-  .ds-page .ds-review .ds-review-options h2 {
-    font-size: 22px;
+  .ds-page .ds-review-controls button[data-face] :is(span, img) {
+    display: none;
   }
-  .ds-review-options header {
-    padding-bottom: 16px;
+  .ds-page .ds-review-controls button .ds-face-icon {
+    display: block;
   }
-  .ds-review-summary summary {
-    font-size: 16px;
+  .ds-page .ds-review-controls button[data-face] svg {
+    height: 23px;
+    width: 23px;
   }
-  .ds-review-summary > div {
-    font-size: 13px;
-  }
-  .ds-review .ds-size-guide {
-    font-size: 13px;
-    gap: 6px;
-  }
-  .ds-review-options .ds-review-save {
-    font-size: 16px;
+  .ds-page .ds-review-controls button[aria-pressed="true"] {
+    color: var(--rv-accent);
+    background: var(--ds-pressed);
+    box-shadow: inset 0 0 0 1px var(--rv-accent);
   }
 }
-@media (max-width: 360px) {
-  .ds-page[data-review="true"] {
-    --proof-gutter: 11px;
+@container proof (max-height:186px) {
+  .ds-page .ds-review-stage .ds-review-controls {
+    gap: 1px;
   }
-  .ds-review-controls button {
-    padding-inline: 8px;
-  }
-  .ds-review .ds-size-guide {
-    font-size: 12px;
-  }
-  .ds-proof-mark {
-    font-size: 11px;
-  }
-  .ds-review-options {
-    padding: 14px;
-  }
-  .ds-size-list {
-    gap: 5px;
-  }
-  .ds-review-progress li + li:before {
-    width: 12px;
-  }
-  .ds-review-title h1 {
-    font-size: 23px;
+  .ds-page .ds-review-stage .ds-review-controls button[data-face] {
+    height: 38px;
+    min-height: 38px;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .ds-review *,
-  .ds-review *:before {
-    transition: none !important;
-    animation: none !important;
-  }
+/* Inset the painted surface while keeping the original pointer targets and Fit slot. */
+.ds-page
+  .ds-review-stage
+  :is(.ds-proof-tools > div[role="group"], .ds-proof-mark, .ds-review-controls button[data-face]) {
+  --rv-control-fill: color-mix(in srgb, var(--rv-glass) 73%, transparent);
+  background: var(--rv-control-fill) padding-box;
+  border-color: color-mix(in srgb, var(--rv-line) 68%, transparent);
+  border-radius: 12px;
+  box-shadow: none;
 }
-@media (forced-colors: active) {
-  .ds-size-list label:has(:checked) {
-    outline: 3px solid Highlight;
-    outline-offset: -4px;
+.ds-page .ds-proof-tools > div[role="group"] button svg,
+.ds-page .ds-review-controls button[data-face] svg,
+.ds-page .ds-proof-mark svg:first-child {
+  width: 20px;
+  height: 20px;
+}
+.ds-page .ds-proof-tools .ds-proof-mark {
+  min-height: 44px;
+  font-size: 0.81rem;
+  gap: 5px;
+}
+.ds-page .ds-review-stage .ds-review-controls button[data-face][aria-pressed="true"] {
+  color: var(--rv-accent);
+  background: color-mix(in srgb, var(--ds-pressed) 76%, var(--rv-control-fill));
+  border-color: var(--rv-accent);
+  box-shadow: inset 0 0 0 0.5px var(--rv-accent);
+}
+.ds-page .ds-review-stage :is(.ds-proof-tools, .ds-review-controls) button:focus-visible {
+  outline: 2px solid var(--rv-accent);
+  outline-offset: -3px;
+}
+@media (max-width: 999px), (pointer: coarse) {
+  .ds-page .ds-review-stage .ds-review-controls button[data-face] {
+    border: 2px solid transparent;
+    background-clip: padding-box;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rv-line) 68%, transparent);
+  }
+  .ds-page .ds-review-stage .ds-review-controls button[data-face][aria-pressed="true"] {
+    box-shadow: inset 0 0 0 1.5px var(--rv-accent);
+    background-clip: padding-box;
+    border-color: transparent;
   }
 }

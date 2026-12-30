@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { setRequestLocale } from "next-intl/server";
 import { direction, isLocale, locales } from "@/i18n/config";
 import { getDictionary } from "@/i18n/messages";
+import { StudioEntrance } from "@/modules/design-studio/entrance/studio-entrance";
 import { NativeScrollActivity } from "@/components/native-scroll-activity";
 import "../../styles/font-fallbacks.css";
 import "../globals.css";
@@ -73,6 +74,7 @@ export default async function LocaleLayout({
     >
       <body>
         <NativeScrollActivity />
+        <StudioEntrance locale={locale} />
         <a className="skip-link" href="#main-content">
           {messages.common.skip}
         </a>

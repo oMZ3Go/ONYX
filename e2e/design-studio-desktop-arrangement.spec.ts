@@ -198,7 +198,7 @@ for (const locale of ["en", "ar"] as const) {
     await expect(pane(page, "library")).toHaveAttribute("data-first", "true");
     await expect(pane(page, "library")).toHaveAttribute(
       "data-side",
-      locale === "ar" ? "right" : "left",
+      locale === "ar" ? "left" : "right",
     );
     await expect(left).toHaveAttribute("aria-valuenow", "320");
     expect(await store(page, panelPreferenceKey)).toBe(legacy);
@@ -570,7 +570,7 @@ test.describe("first workspace choice", () => {
         await expect(page.locator(".ds-page")).toHaveAttribute("data-layout", "stacked");
         await expect(page.locator(".ds-docks")).toHaveAttribute(
           "data-edge",
-          locale === "ar" ? "right" : "left",
+          locale === "ar" ? "left" : "right",
         );
         const library = (await pane(page, "library").boundingBox())!,
           layers = (await pane(page, "layers").boundingBox())!;
@@ -601,19 +601,19 @@ test.describe("first workspace choice", () => {
     await page.locator(".ds-arrange-done").click();
     const library = pane(page, "library"),
       layers = pane(page, "layers");
-    await expect(library).toHaveAttribute("data-side", "right");
-    await expect(layers).toHaveAttribute("data-side", "right");
+    await expect(library).toHaveAttribute("data-side", "left");
+    await expect(layers).toHaveAttribute("data-side", "left");
     await expect(layers).toHaveAttribute("data-first", "true");
     const w1 = library.locator(".ds-panel-resizer"),
       w2 = layers.locator(".ds-panel-resizer");
     await w1.press("End");
-    await w2.press("ArrowLeft");
+    await w2.press("ArrowRight");
     await expect(w1).toHaveAttribute("aria-valuenow", "440");
     await expect(w2).toHaveAttribute("aria-valuenow", "336");
     const c = (await page.locator(".ds-center").boundingBox())!,
       l = (await library.boundingBox())!,
       r = (await layers.boundingBox())!;
-    expect(c.x + c.width).toBeLessThan(r.x);
+    expect(l.x + l.width).toBeLessThan(c.x);
     expect(r.x + r.width).toBeLessThan(l.x);
     expect(l.y).toBe(r.y);
     const stored = await store(page);

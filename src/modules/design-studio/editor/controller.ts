@@ -1,3 +1,4 @@
+import { type HoodView, hoodVisibility, hoodTarget, isHood, transferPlacement } from "./hood-view";
 import type { Side, StudioCatalog, ViewMode } from "../types";
 import {
   currentWrapMapping,
@@ -6,6 +7,7 @@ import {
   type DesignObject,
   type EditorProject,
   type SideDocument,
+  type SizeLine,
   type Transform,
   type TextObject,
 } from "./document";
@@ -51,6 +53,7 @@ type Transforms = Readonly<Record<string, Transform>>;
 type Entry = {
   side: Side;
   before: SideDocument;
+  transfer?: { before: SideDocument; after: SideDocument };
   after: SideDocument;
   assetsBefore: EditorProject["assets"];
   assetsAfter: EditorProject["assets"];
@@ -64,6 +67,7 @@ export interface EditorState {
   project: EditorProject;
   activeSide: Side;
   view: ViewMode;
+  hoodView: HoodView;
   clipGarment: boolean;
   linkDimensions: boolean;
   textResize: "frame" | "stretch";
@@ -135,6 +139,7 @@ export class EditorController {
       project: parseEditorProject(project),
       activeSide: "back",
       view: "back",
+      hoodView: "natural",
       clipGarment: true,
       linkDimensions: true,
       textResize: "frame",
@@ -162,7 +167,19 @@ export class EditorController {
       this.listeners.delete(listener);
     };
   };
+  private epoch = 0;
+  get actionEpoch() {
+    return this.epoch;
+  }
   private emit(patch: Partial<EditorState>) {
+    if (
+      patch.project ||
+      patch.selection ||
+      patch.activeSide ||
+      patch.view ||
+      patch.editingText !== undefined
+    )
+      this.epoch++;
     this.state = {
       ...this.state,
       ...patch,
@@ -204,6 +221,10 @@ export class EditorController {
     this.cancel();
     this.emit({ activeSide: side, editingText: null, textAppearance: null });
   }
+  setHoodView(stored: HoodView) {
+    const hoodView = hoodVisibility(stored);
+    if (!this.gesture && this.state.hoodView !== hoodView) this.emit({ hoodView });
+  }
   setClip(clipGarment: boolean) {
     this.emit({ clipGarment });
   }
@@ -214,15 +235,25 @@ export class EditorController {
     if (this.state.textResize !== textResize) this.emit({ textResize });
   }
   /** Persist review choices without spending an artwork Undo or discarding Redo. */
-  setReview(sizeId: string | null, quantity: number) {
+  setReview(sizeId: string | null, quantity: number, others: readonly SizeLine[] = []) {
     const { project } = this.state;
+    const sizes = reviewSizes(project, "en", this.catalog);
+    const available = (id: string) => sizes.some((s) => s.id === id && s.available);
+    const otherSizes = others.map(({ sizeId, quantity }) => ({ sizeId, quantity }));
     if (
       !isQuantity(quantity) ||
-      (project.garment.sizeId === sizeId && reviewQuantity(project) === quantity) ||
-      (sizeId !== null &&
-        !reviewSizes(project, "en", this.catalog).some(
-          (size) => size.id === sizeId && size.available,
-        ))
+      (sizeId !== null && !available(sizeId)) ||
+      (sizeId === null && others.length > 0) ||
+      others.length > 63 ||
+      new Set([sizeId, ...others.map((s) => s.sizeId)]).size !== others.length + 1 ||
+      others.some((line) => !available(line.sizeId) || !isQuantity(line.quantity)) ||
+      (project.garment.sizeId === sizeId &&
+        reviewQuantity(project) === quantity &&
+        (project.review?.otherSizes?.length ?? 0) === others.length &&
+        others.every((line, index) => {
+          const previous = project.review?.otherSizes?.[index];
+          return line.sizeId === previous?.sizeId && line.quantity === previous.quantity;
+        }))
     )
       return false;
     this.cancel();
@@ -232,10 +263,108 @@ export class EditorController {
         revision: project.revision + 1,
         updatedAt: this.now(),
         garment: { ...project.garment, sizeId },
-        review: { quantity },
+        review: otherSizes.length ? { quantity, otherSizes } : { quantity },
       },
     });
     return true;
+  }
+  get availableArtworks() {
+    return this.catalog.artworks;
+  }
+
+  // Stage a multi-operation edit on an isolated document. The draft may resolve
+  // listed uploads, but the live repository retains ownership of every blob.
+  async transaction(
+    side: Side,
+    ids: readonly string[],
+    valid: () => boolean,
+    stage: (draft: EditorController) => Promise<boolean>,
+  ) {
+    if (!valid() || this.gesture || this.state.editingText) return false;
+    const base = this.state.project;
+    const draft = new EditorController(base, this.catalog, this.now, this.newId);
+    draft.sourceUploads = this.uploads;
+    draft.setView(side);
+    draft.setHoodView(this.state.hoodView);
+    draft.select(side, ids);
+    if (!(await stage(draft)) || !valid() || base !== this.state.project) return false;
+    const { project, activeSide, selection } = draft.state;
+    const other = otherSide(activeSide);
+    const changed = (key: Side) =>
+      JSON.stringify(base.sides[key]) !== JSON.stringify(project.sides[key]);
+    const transfer = changed(other);
+    if (!transfer && !changed(activeSide) && base.garment.color === project.garment.color)
+      return false;
+    this.commit(
+      activeSide,
+      project.sides[activeSide],
+      project.assets,
+      project.fonts,
+      project.garment,
+      transfer ? project.sides[other] : undefined,
+    );
+    if (this.state.view !== "both" && this.state.view !== activeSide) this.setView(activeSide);
+    this.select(activeSide, selection[activeSide]);
+    return (
+      this.state.project.revision === base.revision + 1 &&
+      this.state.project.garment.color === project.garment.color &&
+      JSON.stringify(this.state.project.sides) === JSON.stringify(project.sides) &&
+      JSON.stringify(this.state.selection[activeSide]) === JSON.stringify(selection[activeSide])
+    );
+  }
+  private sourceUploads?: UploadRepository;
+
+  // Build an entire one-face suggestion in an isolated editor. Normal
+  // validation, text layout and placement budgets apply to each operation.
+  // Only the final validated side enters the live undo history.
+  applyComposition(
+    side: Side,
+    changes: { color?: HoodieColor; art?: string; text?: TextSettings },
+  ) {
+    if (this.gesture || this.state.editingText) return false;
+    const base = this.state.project;
+    const draft = new EditorController(base, this.catalog, this.now, this.newId);
+    draft.setView(side);
+    if (
+      changes.color &&
+      changes.color !== base.garment.color &&
+      !draft.setHoodieColor(changes.color)
+    )
+      return false;
+    draft.setHoodView(this.state.hoodView);
+    const part = hoodTarget(side, base);
+    const art = changes.art ? draft.add(side, changes.art, part) : undefined;
+    const text = changes.text ? draft.addText(side, changes.text, part) : undefined;
+    if (!art && !text && draft.state.project.garment.color === base.garment.color) return false;
+    const ids = [art?.id, text?.id].filter((v): v is string => !!v);
+    const project = draft.state.project;
+    const doc = project.sides[side];
+    let after = doc;
+    if (art && text) {
+      const offset = (art.transform.height + text.transform.height) * 0.5 + 14;
+      after = {
+        ...doc,
+        objectsById: {
+          ...doc.objectsById,
+          [text.id]: {
+            ...text,
+            transform: {
+              ...text.transform,
+              centerY: art.transform.centerY + offset,
+            },
+          },
+        },
+      };
+    }
+    this.commit(side, after, project.assets, project.fonts, project.garment);
+    if (ids.length) {
+      if (this.state.view !== "both" && this.state.view !== side) this.setView(side);
+      this.select(side, ids);
+    }
+    return (
+      this.state.project.revision === base.revision + 1 &&
+      ids.every((id) => !!this.state.project.sides[side].objectsById[id])
+    );
   }
   setHoodieColor(color: HoodieColor) {
     const { project, activeSide } = this.state;
@@ -371,6 +500,69 @@ export class EditorController {
     this.commit(side, { ...doc, layerOrder: order });
     return true;
   }
+  /** Insertion indices are top-first, excluding the moving row. */
+  insertLayer(
+    side: Side,
+    id: string,
+    hood: boolean,
+    index: number,
+    revision = this.state.project.revision,
+  ) {
+    const { project, activeSide } = this.state;
+    const doc = project.sides[side],
+      o = doc.objectsById[id];
+    if (
+      side !== activeSide ||
+      revision !== project.revision ||
+      !o?.visible ||
+      o.locked ||
+      this.gesture ||
+      this.state.editingText ||
+      !Number.isInteger(index) ||
+      index < 0
+    )
+      return false;
+    if (side !== "back" || project.garment.registration !== vectorRegistration)
+      return !hood && this.moveLayer(side, id, doc.layerOrder.length - 1 - index, revision);
+    const top = [...doc.layerOrder].reverse();
+    const matches = (key: string) => isHood(doc.objectsById[key]?.garmentPart) === hood;
+    const group = top.filter(matches);
+    const from = group.indexOf(id);
+    if (from >= 0) {
+      if (index === from || index >= group.length) return false;
+      group.splice(from, 1);
+      group.splice(index, 0, id);
+      let i = 0;
+      this.commit(side, {
+        ...doc,
+        layerOrder: top.map((key) => (matches(key) ? group[i++]! : key)).reverse(),
+      });
+      return true;
+    }
+    if (index > group.length) return false;
+    const order = top.filter((key) => key !== id);
+    const at = group[index]
+      ? order.indexOf(group[index]!)
+      : group.length
+        ? order.indexOf(group.at(-1)!) + 1
+        : hood
+          ? 0
+          : order.length;
+    order.splice(at, 0, id);
+    const moved: DesignObject = {
+      ...o,
+      garmentPart: hood ? "hood" : "torso-full",
+      transform: transferPlacement(o.transform, hood),
+    };
+    this.commit(side, {
+      ...doc,
+      objectsById: { ...doc.objectsById, [id]: moved },
+      layerOrder: order.reverse(),
+    });
+    this.select(side, [id]);
+    this.setHoodView(hood ? "natural" : "hidden");
+    return true;
+  }
   canStepOrder(direction: "forward" | "backward") {
     const { activeSide, project, selection } = this.state;
     const doc = project.sides[activeSide];
@@ -393,6 +585,7 @@ export class EditorController {
     assets = this.state.project.assets,
     fonts = this.state.project.fonts,
     garment = this.state.project.garment,
+    movedFrom?: SideDocument,
   ) {
     this.cancel();
     const p = this.state.project,
@@ -404,7 +597,7 @@ export class EditorController {
       fonts === p.fonts
     )
       return;
-    const sides = { ...p.sides, [side]: after };
+    const sides = { ...p.sides, [side]: after, ...(movedFrom && { [otherSide(side)]: movedFrom }) };
     const referenced = new Set(
       Object.values(sides).flatMap((doc) =>
         Object.values(doc.objectsById).flatMap((object) =>
@@ -432,6 +625,9 @@ export class EditorController {
       side,
       before,
       after: next.sides[side],
+      ...(movedFrom && {
+        transfer: { before: p.sides[otherSide(side)], after: next.sides[otherSide(side)] },
+      }),
       assetsBefore: p.assets,
       assetsAfter: next.assets,
       fontsBefore: p.fonts,
@@ -472,11 +668,44 @@ export class EditorController {
     }
     if (garment.registration !== vectorRegistration || !hasPartOnSide(part, side))
       throw new RangeError("Unavailable garment part");
+    if (side === "back" && part === "torso-full" && this.state.hoodView === "hidden")
+      return { centerX: 887, centerY: 205 };
     const { x, y } = garmentPartAnchor(side, part);
     return { centerX: x, centerY: y };
   }
+  previewAsset(id: string) {
+    return (
+      this.uploads.resolve(id)?.record ?? catalogAsset(this.state.project, this.catalog, id).asset
+    );
+  }
   add(side: Side, artworkId: string, part?: GarmentPart, draft?: ImageDraft) {
-    const { artwork, asset } = catalogAsset(this.state.project, this.catalog, artworkId);
+    return this.prepareImage(side, artworkId, part, draft).commit();
+  }
+  addUpload(side: Side, assetId: string, part?: GarmentPart, draft?: ImageDraft) {
+    if (!(this.sourceUploads ?? this.uploads).resolve(assetId)) throw Error("Image unavailable");
+    return this.prepareImage(side, assetId, part, draft).commit();
+  }
+  prepareImage(side: Side, id: string, part?: GarmentPart, draft?: ImageDraft, masterId?: string) {
+    const base = this.state.project;
+    resolvePlacementProduct(base, this.catalog);
+    const repository = this.sourceUploads ?? this.uploads;
+    const upload = repository.resolve(id);
+    if (upload) {
+      if (!repository.getSnapshot().includes(upload)) throw Error("Image unavailable");
+      return this.place(
+        side,
+        upload.record,
+        upload.name,
+        {
+          kind: "image",
+          crop: draft?.crop ?? { x: 0, y: 0, ...upload.record.pixels },
+          ...(draft && { imageEdit: draft.imageEdit }),
+        },
+        part,
+        masterId,
+      );
+    }
+    const { artwork, asset } = catalogAsset(base, this.catalog, id);
     return this.place(
       side,
       asset,
@@ -488,23 +717,7 @@ export class EditorController {
         ...(draft && { crop: draft.crop, imageEdit: draft.imageEdit }),
       },
       part,
-    );
-  }
-  addUpload(side: Side, assetId: string, part?: GarmentPart, draft?: ImageDraft) {
-    resolvePlacementProduct(this.state.project, this.catalog);
-    const upload = this.uploads.resolve(assetId);
-    if (!upload || !this.uploads.getSnapshot().includes(upload))
-      throw new Error("Image unavailable");
-    return this.place(
-      side,
-      upload.record,
-      upload.name,
-      {
-        kind: "image",
-        crop: draft?.crop ?? { x: 0, y: 0, ...upload.record.pixels },
-        ...(draft && { imageEdit: draft.imageEdit }),
-      },
-      part,
+      masterId,
     );
   }
   /** Only the target reference changes. The first source remains a direct dependency,
@@ -596,6 +809,12 @@ export class EditorController {
     });
     return true;
   }
+  private placementScale(side: Side, part?: GarmentPart) {
+    if (side === "back" && part === "hood") return { width: 264, height: 148 };
+    if (side === "back" && part === "torso-full" && this.state.hoodView === "hidden")
+      return { width: 180, height: 100 };
+    return undefined;
+  }
   private newVector(side: Side, name: string, width: number, height: number, part?: GarmentPart) {
     resolvePlacementProduct(this.state.project, this.catalog);
     const doc = this.state.project.sides[side];
@@ -604,7 +823,12 @@ export class EditorController {
         .length >= vectorLimits.objects
     )
       throw new Error("Vector object budget");
-    const scale = Math.min(1, (doc.space.width * 0.6) / width, (doc.space.height * 0.65) / height);
+    const limits = this.placementScale(side, part);
+    const scale = Math.min(
+      1,
+      (limits?.width ?? doc.space.width * 0.6) / width,
+      (limits?.height ?? doc.space.height * 0.65) / height,
+    );
     return {
       id: this.newId(),
       name,
@@ -745,10 +969,11 @@ export class EditorController {
     )
       throw new Error("Text object budget");
     const layout = stretchedSize(layoutText(values), values);
+    const limits = this.placementScale(side, part);
     const scale = Math.min(
       1,
-      (doc.space.width * 0.6) / layout.width,
-      (doc.space.height * 0.65) / layout.height,
+      (limits?.width ?? doc.space.width * 0.6) / layout.width,
+      (limits?.height ?? doc.space.height * 0.65) / layout.height,
     );
     const object: TextObject = {
       id: this.newId(),
@@ -897,19 +1122,25 @@ export class EditorController {
           "kind" | "artwork" | "rights" | "crop" | "imageEdit"
         >,
     part?: GarmentPart,
+    masterId?: string,
   ) {
+    const base = this.state.project;
+    const master = masterId ? this.uploads.resolve(masterId) : undefined;
+    if (masterId && !master) throw Error("Image unavailable");
     const pixels = source.crop ?? asset.pixels!;
     const doc = this.state.project.sides[side],
+      limits = this.placementScale(side, part),
       width = Math.min(
-        doc.space.width * 0.15,
-        (doc.space.height * 0.28 * pixels.width) / pixels.height,
+        limits?.width ?? doc.space.width * 0.15,
+        ((limits?.height ?? doc.space.height * 0.28) * pixels.width) / pixels.height,
       );
     const id = this.newId();
     const object: DesignObject = {
       id,
       ...source,
       name,
-      assetId: asset.id,
+      assetId: masterId ?? asset.id,
+      ...(master && { sourceAssetId: asset.id }),
       visible: true,
       locked: false,
       opacity: 1,
@@ -923,22 +1154,42 @@ export class EditorController {
         flipY: false,
       },
     };
-    this.commit(
-      side,
-      {
-        ...doc,
-        objectsById: { ...doc.objectsById, [id]: object },
-        layerOrder: [...doc.layerOrder, id],
+    const after = {
+      ...doc,
+      objectsById: { ...doc.objectsById, [id]: object },
+      layerOrder: [...doc.layerOrder, id],
+    };
+    const assets = {
+      ...base.assets,
+      [asset.id]: asset,
+      ...(master && { [master.record.id]: master.record }),
+    };
+    return {
+      get project() {
+        return parseEditorProject({
+          ...base,
+          sides: { ...base.sides, [side]: after },
+          assets,
+          revision: base.revision + 1,
+        });
       },
-      { ...this.state.project.assets, [asset.id]: asset },
-    );
-    this.select(side, [id]);
-    return object;
+      commit: () => {
+        if (
+          base !== this.state.project ||
+          (masterId && (this.gesture || this.uploads.resolve(masterId) !== master))
+        )
+          throw Error("stale");
+        this.commit(side, after, assets);
+        this.select(side, [id]);
+        return object;
+      },
+    };
   }
   transforms(
     side: Side,
     transforms: Transforms,
     shaped: Readonly<Record<string, TextObject>> = {},
+    ink?: string,
   ) {
     const doc = this.state.project.sides[side],
       objects = { ...doc.objectsById };
@@ -954,6 +1205,14 @@ export class EditorController {
               ...object,
               transform: { ...transform, rotationDeg: angle(transform.rotationDeg) },
             });
+      if (ink !== undefined) {
+        const next = objects[id]!;
+        if (!/^#[a-f0-9]{6}$/i.test(ink)) throw Error("Invalid ink");
+        if (next.kind === "text") objects[id] = { ...next, fill: ink };
+        else if (next.kind === "shape")
+          objects[id] = { ...next, fill: { color: ink, opacity: next.fill?.opacity ?? 1 } };
+        else throw Error("Object cannot be recolored");
+      }
     }
     this.commit(side, { ...doc, objectsById: objects });
   }
@@ -1092,6 +1351,22 @@ export class EditorController {
     }
     this.transforms(this.state.activeSide, { [object.id]: next });
   }
+  setSelectionInk(fill: string) {
+    const { activeSide: side, selection, project } = this.state;
+    const ids = selection[side],
+      doc = project.sides[side];
+    if (!ids.length || !/^#[0-9a-f]{6}$/i.test(fill)) return;
+    const objectsById = { ...doc.objectsById };
+    for (const id of ids) {
+      const o = doc.objectsById[id];
+      if (!o || o.locked || !o.visible) return;
+      if (o.kind === "text") objectsById[id] = { ...o, fill };
+      else if (o.kind === "shape")
+        objectsById[id] = { ...o, fill: { color: fill, opacity: o.fill?.opacity ?? 1 } };
+      else return;
+    }
+    this.commit(side, { ...doc, objectsById });
+  }
   setOpacity(value: number) {
     const side = this.state.activeSide;
     const object = this.editable()[0];
@@ -1132,6 +1407,7 @@ export class EditorController {
     selection: readonly DesignObject[],
     place: (t: Transform, object: DesignObject) => Transform,
     partForCopy: (part: GarmentPart) => GarmentPart | undefined = (part) => part,
+    move = false,
   ) {
     if (!selection.length) return false;
     const doc = this.state.project.sides[side];
@@ -1156,7 +1432,8 @@ export class EditorController {
       const transform = place(o.transform, o);
       if (Math.max(Math.abs(transform.centerX), Math.abs(transform.centerY)) > documentNumberLimit)
         return false;
-      const id = this.newId();
+      const id = move ? o.id : this.newId();
+      if (objects[id]) return false;
       ids.push(id);
       objects[id] = {
         ...o,
@@ -1173,13 +1450,30 @@ export class EditorController {
       }
       order.push(id);
     }
-    this.commit(side, { ...doc, objectsById: objects, layerOrder: order });
+    const from = this.state.project.sides[otherSide(side)];
+    const moving = new Set(ids);
+    this.commit(
+      side,
+      { ...doc, objectsById: objects, layerOrder: order },
+      undefined,
+      undefined,
+      undefined,
+      move
+        ? {
+            ...from,
+            objectsById: Object.fromEntries(
+              Object.entries(from.objectsById).filter(([id]) => !moving.has(id)),
+            ),
+            layerOrder: from.layerOrder.filter((id) => !moving.has(id)),
+          }
+        : undefined,
+    );
     if (this.state.view !== "both" && this.state.view !== side) this.setView(side);
     this.select(side, ids);
     return true;
   }
   placeSelection(
-    operation: "mirror" | "mirrorCopy" | "oppositeCopy",
+    operation: "mirror" | "mirrorCopy" | "oppositeCopy" | "oppositeMove",
     axis: "x" | "y" = "x",
     keepOrientation = false,
     fallback?: GarmentPart | "entire",
@@ -1192,7 +1486,7 @@ export class EditorController {
     // Layer order, not checkbox click order, controls the copies' stacking.
     const objects = doc.layerOrder.filter((id) => ids.has(id)).map((id) => doc.objectsById[id]!);
     const origin = garmentCenter(side, doc.space);
-    if (operation === "oppositeCopy") {
+    if (operation === "oppositeCopy" || operation === "oppositeMove") {
       const target = otherSide(side),
         destination = garmentCenter(target, project.sides[target].space);
       const needsTarget = objects.some(
@@ -1221,6 +1515,7 @@ export class EditorController {
         },
         (part) =>
           hasPartOnSide(part, target) ? part : fallback === "entire" ? undefined : fallback,
+        operation === "oppositeMove",
       );
     }
     const reflect = (t: Transform) => reflectPlacement(t, origin, axis, keepOrientation);
@@ -1336,7 +1631,13 @@ export class EditorController {
       ...p,
       revision: p.revision + 1,
       updatedAt: this.now(),
-      sides: { ...p.sides, [entry.side]: undo ? entry.before : entry.after },
+      sides: {
+        ...p.sides,
+        [entry.side]: undo ? entry.before : entry.after,
+        ...(entry.transfer && {
+          [otherSide(entry.side)]: undo ? entry.transfer.before : entry.transfer.after,
+        }),
+      },
       assets: undo ? entry.assetsBefore : entry.assetsAfter,
       fonts: undo ? entry.fontsBefore : entry.fontsAfter,
       garment: {
@@ -1351,8 +1652,13 @@ export class EditorController {
       editingText: null,
       textAppearance: null,
       selection: this.prune(project),
-      activeSide: entry.side,
-      view: this.state.view === "both" ? "both" : entry.side,
+      activeSide: undo && entry.transfer ? otherSide(entry.side) : entry.side,
+      view:
+        this.state.view === "both"
+          ? "both"
+          : undo && entry.transfer
+            ? otherSide(entry.side)
+            : entry.side,
     });
   }
 }

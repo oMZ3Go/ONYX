@@ -1372,3 +1372,40 @@ h2 em {
   -webkit-user-select: text;
   user-select: text;
 }
+/* One page-level backdrop. Defer to the device's transparency settings. */
+:root {
+  --onyx-backdrop-blur: 2.5px;
+  --onyx-backdrop-filter: blur(var(--onyx-backdrop-blur));
+}
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  :root {
+    --onyx-backdrop-filter: none;
+    --onyx-backdrop-blur: 0px;
+  }
+}
+@media (max-width: 999px) {
+  .site-header:has(.mobile-navigation[open]) {
+    backdrop-filter: none;
+  }
+  .mobile-navigation[open]::before {
+    content: "";
+    position: fixed;
+    inset: var(--header-height) 0 0;
+    background: rgb(8 28 40 / 20%);
+    backdrop-filter: var(--onyx-backdrop-filter);
+    pointer-events: none;
+  }
+}
+@media (max-width: 999px) and (prefers-reduced-motion: no-preference) {
+  .mobile-navigation[open]::before {
+    transition: opacity 180ms ease;
+  }
+  .mobile-navigation[open][data-open="false"]::before {
+    opacity: 0;
+  }
+  @starting-style {
+    .mobile-navigation[open]::before {
+      opacity: 0;
+    }
+  }
+}

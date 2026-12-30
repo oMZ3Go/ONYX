@@ -1,4 +1,5 @@
-﻿import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { hoodTarget, hoodViewFor, isHood } from "../editor/hood-view";
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { LocalizedStudioProps, Side } from "../types";
 import type { DesignObject } from "../editor/document";
 import type { Editor } from "../editor/use-editor";
@@ -304,19 +305,17 @@ export function usePartDraft(
   side = editor.state.activeSide,
   initial?: GarmentPart,
 ) {
-  const [draft, setDraft] = useState<{ project: string; part?: GarmentPart }>({
-    project: editor.state.project.id,
-    part: initial,
-  });
   const project = editor.state.project;
+  const mode = hoodViewFor(editor.state, side);
+  const key = project.id + "-" + side + "-" + mode;
+  const [draft, setDraft] = useState<{ key: string; part?: GarmentPart }>();
+  const part = draft?.key === key ? draft.part : (initial ?? hoodTarget(side, project));
   return {
     value:
-      draft.project === project.id &&
-      project.garment.registration === vectorRegistration &&
-      hasPartOnSide(draft.part, side)
-        ? draft.part
+      project.garment.registration === vectorRegistration && hasPartOnSide(part, side)
+        ? part
         : undefined,
-    change: (part?: GarmentPart) => setDraft({ project: project.id, part }),
+    change: (part?: GarmentPart) => setDraft({ key, part }),
   };
 }
 
@@ -394,7 +393,14 @@ export function GarmentPartControl({
           editor={editor}
           side={editor.state.activeSide}
           value={part}
-          onChange={(value) => editor.controller.setGarmentPart(value)}
+          onChange={(value) => {
+            if (
+              editor.controller.setGarmentPart(value) &&
+              isHood(value) &&
+              hoodViewFor(editor.state, editor.state.activeSide) === "hidden"
+            )
+              editor.controller.setHoodView("natural");
+          }}
         />
       </div>
       {part && (

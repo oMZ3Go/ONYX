@@ -199,6 +199,7 @@ export function TextEffects({
           onChange={(e) =>
             update({
               stroke: e.target.checked ? { color: "#102e40", width: 2 } : null,
+              ...(!e.target.checked && { noFill: false }),
             })
           }
         />{" "}
@@ -222,7 +223,7 @@ export function TextEffects({
           <TypeNumber
             label={labels.strokeWidth}
             value={s.stroke.width}
-            range={textLimits.strokeWidth}
+            range={s.noFill ? { ...textLimits.strokeWidth, min: 0.5 } : textLimits.strokeWidth}
             error={labels.invalidNumber}
             commit={(width) => update({ stroke: { ...s.stroke!, width } })}
           />

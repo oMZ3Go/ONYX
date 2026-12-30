@@ -20,11 +20,6 @@ const sources = [
     "92e49898c3e05a6d7a944fc67a8cb87c4aad754ffb6ebd949528c7d1105fee3a",
     "https://huggingface.co/Xenova/modnet/resolve/fa2fa546052fba4c08921230a26cc69a333fca12/onnx/model_quantized.onnx",
   ],
-  [
-    "u2netp.onnx",
-    "309c8469258dda742793dce0ebea8e6dd393174f89934733ecc8b14c76f4ddd8",
-    "https://github.com/danielgatis/rembg/releases/download/v0.0.0/u2netp.onnx",
-  ],
 ];
 for (const [name, sha, url] of sources) {
   const matches = (bytes) => createHash("sha256").update(bytes).digest("hex") === sha;

@@ -82,7 +82,7 @@ test("registered pocket picking, Layers recovery, opposite copy and sleeve mirro
   await row.getByRole("checkbox").uncheck();
   await row.getByRole("checkbox").check();
   await page.locator(".ds-layer-edit").click();
-  const placement = inspector.getByRole("button", { name: "Design Placement" });
+  const placement = inspector.getByRole("button", { name: "Placement" });
   await placement.click();
   const actions = page.locator(".ds-garment-actions:modal");
   const copy = actions.getByRole("button", { name: "Copy to back" });

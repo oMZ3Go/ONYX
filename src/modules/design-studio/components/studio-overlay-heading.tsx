@@ -25,12 +25,17 @@ export function StudioOverlayHeading({
         {title}
       </h2>
       <button
-        className={closeClassName ? `ds-overlay-close ${closeClassName}` : "ds-overlay-close"}
+        className={
+          closeClassName
+            ? `ds-overlay-close ds-dismiss ${closeClassName}`
+            : "ds-overlay-close ds-dismiss"
+        }
         type="button"
+        title={closeLabel}
         aria-label={closeLabel}
         onClick={onClose}
       >
-        <StudioIcon name="closePreview" viewBox="3 3 18 18" />
+        <StudioIcon name="closePreview" />
       </button>
     </header>
   );

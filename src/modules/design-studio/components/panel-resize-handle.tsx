@@ -36,8 +36,7 @@ export function ResizeSeparator({
     frame: number | null;
   } | null>(null);
   const vertical = orientation === "vertical";
-  // Width changes affect garment fit and every transformed layer. Track the proposed
-  // edge locally, then resize the real grid exactly once on release.
+  // Preview actual grid tracks once per frame. Persist only on release.
   const [edge, setEdge] = useState<number | null>(null);
   const clamp = (pixels: number) => Math.max(minimum, Math.min(maximum, pixels));
   function finish(save: boolean) {
@@ -62,7 +61,6 @@ export function ResizeSeparator({
     <div
       className={className}
       data-moving={edge !== null}
-      style={edge === null ? undefined : { transform: `translateX(${(edge - value) * sign}px)` }}
       role="separator"
       tabIndex={0}
       aria-orientation={orientation}
@@ -97,7 +95,7 @@ export function ResizeSeparator({
           state.frame = requestAnimationFrame(() => {
             state.frame = null;
             if (vertical) setEdge(Math.round(state.latest));
-            else preview?.(state.latest);
+            preview?.(state.latest);
           });
       }}
       onPointerUp={(event) => {

@@ -1,10 +1,24 @@
+import cuts from "./hood-body.json";
 import type { Side } from "../types";
 import type { GarmentPart, HoodieColor } from "./garment-parts";
 import geometry from "./vector-hoodie-geometry.json";
 import regions from "./hoodie-regions.json";
 
+export const unfoldedOutline = cuts.openOutline;
+export const exposedOutline = cuts.body;
+// Whole-garment legacy prints retain their original visible coverage.
+// Only explicitly assigned torso layers reach the new under-hood fabric.
+const restingBody = Object.entries(geometry.back.parts)
+  .filter(([id]) => !id.startsWith("hood"))
+  .map(([, path]) => path)
+  .join("");
 /** Canonical 1774 × 887 material boundaries, after fabric paint-order and aperture subtraction. */
-export function garmentPartPath(side: Side, part?: GarmentPart) {
+export function garmentPartPath(side: Side, part?: GarmentPart, exposed = false) {
+  if (side === "back" && exposed) {
+    if (!part) return restingBody;
+    if (part === "hood") return cuts.openHood;
+    if (part === "torso" || part === "torso-full") return cuts.torso;
+  }
   const view = geometry[side];
   if (!part) return view.surface;
   if (part === "hood" || part === "torso-full") return regions[side][part].path;
@@ -31,11 +45,11 @@ export function garmentPartAnchor(side: Side, part: GarmentPart) {
 }
 
 const paths = new Map<string, Path2D>();
-export function garmentPartClip(side: Side, part?: GarmentPart) {
-  const key = side + ":" + (part ?? "entire");
+export function garmentPartClip(side: Side, part?: GarmentPart, exposed = false) {
+  const key = side + (exposed ? ":exposed:" : ":") + (part ?? "entire");
   let path = paths.get(key);
   if (!path) {
-    path = new Path2D(garmentPartPath(side, part));
+    path = new Path2D(garmentPartPath(side, part, exposed));
     paths.set(key, path);
   }
   return path;

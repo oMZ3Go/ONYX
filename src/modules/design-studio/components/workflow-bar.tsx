@@ -1,3 +1,4 @@
+import { destination } from "../rabbit/guide";
 import { focusDialogButton } from "./use-studio-dialog";
 import Image from "next/image";
 import { Icon } from "@/components/icon";
@@ -17,26 +18,39 @@ export function WorkflowBar({
   variant,
   onReview,
   reviewing,
+  rabbitOpen,
+  onRabbit,
   save = { state: "notSaved" },
 }: LocalizedStudioProps & {
   product: GarmentProduct;
   variant: AvailableVariant;
   onReview: () => void;
   reviewing: boolean;
+  rabbitOpen: boolean;
+  onRabbit: () => void;
   save?: SaveLifecycle;
 }) {
   return (
     <footer className="ds-workflow" inert={reviewing}>
       <div className="ds-workflow-product">
-        <Image
-          draggable={false}
+        <button
+          type="button"
           className="ds-rabbit"
-          src="/brand/onyx-rabbit.png"
-          alt=""
-          width={205}
-          height={318}
-          unoptimized
-        />
+          aria-label={locale === "ar" ? "مساعد أونيكس" : "ONYX assistant"}
+          title={locale === "ar" ? "مساعد أونيكس" : "ONYX assistant"}
+          aria-expanded={rabbitOpen}
+          aria-controls={rabbitOpen ? "ds-conversation" : undefined}
+          onClick={onRabbit}
+        >
+          <Image
+            draggable={false}
+            src="/brand/onyx-rabbit.png"
+            alt=""
+            width={205}
+            height={318}
+            unoptimized
+          />
+        </button>
         <div>
           <strong>{product.name[locale]}</strong>
           <p>
@@ -71,6 +85,7 @@ export function WorkflowBar({
         <button
           type="button"
           className="ds-continue"
+          ref={destination("review")}
           onClick={onReview}
           disabled={save.state === "saving"}
           aria-describedby="ds-workflow-note"

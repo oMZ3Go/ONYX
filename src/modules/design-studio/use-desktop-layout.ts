@@ -50,7 +50,7 @@ function subscribe(notify: () => void) {
 export function useDesktopLayout(defaultWidth: number, locale: Locale) {
   const raw = useSyncExternalStore(subscribe, snapshot, () => null);
   const base = useMemo(
-    () => defaultDesktopLayout(defaultWidth, locale === "ar" ? "right" : "left"),
+    () => defaultDesktopLayout(defaultWidth, locale === "ar" ? "left" : "right"),
     [defaultWidth, locale],
   );
   const layout = useMemo(() => readDesktopLayout(raw, base), [raw, base]);

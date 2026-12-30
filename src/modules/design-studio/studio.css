@@ -797,7 +797,7 @@
   border-radius: 14px;
   color: var(--ds-text);
   background: var(--ds-control);
-  backdrop-filter: blur(18px);
+  backdrop-filter: blur(var(--ds-surface-blur));
   box-shadow: 0 6px 24px #0003;
 }
 .ds-context-toolbar button {
@@ -2409,7 +2409,7 @@
     .ds-desktop-toggle,
     .ds-panel-dialog {
       background: color-mix(in srgb, var(--ds-glass) 70%, var(--ds-bg));
-      backdrop-filter: blur(6px);
+      backdrop-filter: blur(var(--ds-surface-blur));
     }
   }
 }
@@ -2471,7 +2471,7 @@
   border: 1px solid var(--ds-line);
   border-radius: 28px;
   background: var(--ds-control);
-  backdrop-filter: blur(12px);
+  backdrop-filter: blur(var(--ds-surface-blur));
 }
 .ds-workspace-actions {
   display: flex;
@@ -2847,4 +2847,45 @@
     margin-inline: -6px;
     max-width: calc(100% + 12px);
   }
+}
+.ds-page[data-restoring="true"] > :not(.ds-environment) {
+  visibility: hidden;
+}
+.ds-page[data-performance="low"] {
+  --onyx-backdrop-filter: none;
+}
+
+.ds-page[data-theme][data-performance] button.ds-dismiss {
+  box-sizing: border-box;
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  flex: 0 0 44px;
+  padding: 0;
+  color: var(--ds-text);
+  border: 1px solid transparent;
+  background: color-mix(in srgb, currentColor 5%, transparent);
+  border-radius: 12px;
+  touch-action: manipulation;
+  transform: none;
+}
+.ds-page[data-theme][data-performance] button.ds-dismiss svg {
+  width: 24px;
+  height: 24px;
+  stroke-width: 1.85;
+}
+@media (hover: hover) {
+  .ds-page[data-theme][data-performance] button.ds-dismiss:hover {
+    background: color-mix(in srgb, currentColor 11%, transparent);
+    border-color: var(--ds-surface-edge);
+  }
+}
+.ds-page[data-theme][data-performance] button.ds-dismiss:active {
+  background: color-mix(in srgb, currentColor 18%, transparent);
+}
+.ds-page[data-theme][data-performance] button.ds-dismiss:focus-visible {
+  outline: var(--ds-focus);
+  outline-offset: -3px;
 }

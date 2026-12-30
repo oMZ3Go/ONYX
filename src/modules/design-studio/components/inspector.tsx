@@ -1,12 +1,13 @@
+import { destination } from "../rabbit/guide";
 import Image from "next/image";
 import { Icon } from "@/components/icon";
 import { StudioIcon } from "./studio-icon";
 import { InspectorLayout } from "./inspector-layout";
 import { TransformControls } from "../editor/editor-controls";
 import { LayerControls } from "../editor/layer-controls";
-import type { Editor } from "../editor/use-editor";
+import { useInspectSelection, type Editor } from "../editor/use-editor";
 import type { PlaceDraft } from "./placement-draft";
-import { useState, useSyncExternalStore } from "react";
+import { useRef, useState, useSyncExternalStore } from "react";
 import { PlacementInspector, type LibraryInspection } from "./placement-inspector";
 import { useStudioGuides } from "../use-studio-guides";
 import { hasSeamRegistration } from "../editor/seam-mapping";
@@ -54,6 +55,8 @@ export function Inspector({
   compact,
   section,
 }: Props) {
+  const inspectSelection = useInspectSelection();
+  const backgroundTap = useRef<{ x: number; y: number } | null>(null);
   const [mobileDock, setMobileDock] = useState<HTMLDivElement | null>(null);
   const uploads = editor.controller.uploads;
   const garment = editor.state.project.garment;
@@ -134,7 +137,7 @@ export function Inspector({
                 {vectorGarment ? (
                   <fieldset className="ds-fabric">
                     <legend>{copy.properties.color}</legend>
-                    <div className="ds-dyes">
+                    <div className="ds-dyes" ref={destination("color")} tabIndex={-1}>
                       {hoodieColors.map((color, index) => (
                         <button
                           key={color}
@@ -252,13 +255,36 @@ export function Inspector({
         </section>
       }
       layers={
-        <section className="ds-layers" aria-labelledby="ds-layers-title">
-          <LayerControls
-            editor={editor}
-            copy={copy}
-            locale={locale}
-            onInspect={editor.inspectSelection}
-          />
+        <section
+          className="ds-layers"
+          aria-labelledby="ds-layers-title"
+          onPointerDownCapture={(e) => {
+            backgroundTap.current =
+              e.isPrimary &&
+              e.button === 0 &&
+              e.target instanceof HTMLElement &&
+              e.target.matches(
+                ".ds-layers,.ds-editor-layers,.ds-layer-list,.ds-layer-heading,.ds-empty,.ds-back-group",
+              )
+                ? { x: e.clientX, y: e.clientY }
+                : null;
+          }}
+          onPointerCancelCapture={() => {
+            backgroundTap.current = null;
+          }}
+          onPointerMoveCapture={(e) => {
+            const point = backgroundTap.current;
+            if (point && Math.hypot(point.x - e.clientX, point.y - e.clientY) > 5)
+              backgroundTap.current = null;
+          }}
+          onClick={(e) => {
+            const point = backgroundTap.current;
+            backgroundTap.current = null;
+            if (e.detail > 0 && point && Math.hypot(point.x - e.clientX, point.y - e.clientY) <= 5)
+              editor.controller.select(editor.state.activeSide, []);
+          }}
+        >
+          <LayerControls editor={editor} copy={copy} locale={locale} onInspect={inspectSelection} />
         </section>
       }
     />

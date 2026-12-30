@@ -1,21 +1,25 @@
 import { decodePng, encodeMaster, type Raster } from "./png";
-import { detectInk, detectGrid, type Matte, type Point } from "./mask";
-import { processImage, type Settings } from "./process";
+import { classify, type Profile, type Matte, type Point } from "./mask";
+import { initial, processImage, type Settings } from "./process";
 
 type Job = { id: number } & (
   | { op: "open"; file: Blob; width: number; height: number; master: boolean }
   | { op: "decoded"; image: Raster }
-  | { op: "sample"; point: Point }
-  | { op: "guide"; size: number }
-  | { op: "preview"; settings: Settings; native: boolean; before: boolean; matte?: Matte }
-  | { op: "apply"; settings: Settings; matte?: Matte }
+  | { op: "sample"; point: Point; settings: Settings }
+  | { op: "mask"; key: number; matte: Matte }
+  | { op: "profile"; steps: Settings["steps"] }
+  | { op: "guide"; size: number; steps: Settings["steps"] }
+  | {
+      op: "preview";
+      settings: Settings;
+      selection?: boolean;
+      native: boolean;
+      before: boolean;
+    }
+  | { op: "apply"; settings: Settings }
 );
 export type Request = Job extends infer J ? (J extends unknown ? Omit<J, "id"> : never) : never;
-export type Reply =
-  | Raster
-  | Blob
-  | { ink: ReturnType<typeof detectInk>; grid: ReturnType<typeof detectGrid> }
-  | { color: string };
+export type Reply = true | Raster | Blob | Profile | { color: string };
 
 async function decode(file: Blob, width: number, height: number, master: boolean): Promise<Raster> {
   if (file.type === "image/png" || master) {
@@ -97,7 +101,13 @@ function resize(input: Raster, width: number, height: number): Raster {
     src.width = src.height = target.width = target.height = 0;
   }
 }
-let source: Raster, proxy: Raster, matte: Matte | undefined;
+let source: Raster, proxy: Raster;
+const mattes = new Map<number, Matte>();
+function preceding(steps: Settings["steps"]) {
+  return steps?.length
+    ? processImage(source, { ...initial, steps }, 1, undefined, false, mattes)
+    : source;
+}
 async function execute(job: Job): Promise<Reply> {
   switch (job.op) {
     case "decoded":
@@ -115,37 +125,50 @@ async function execute(job: Job): Promise<Reply> {
               Math.max(1, Math.round(source.width * scale)),
               Math.max(1, Math.round(source.height * scale)),
             );
-      return { ink: detectInk(source), grid: detectGrid(source) };
+      return classify(source);
     }
+    case "mask":
+      mattes.set(job.key, job.matte);
+      return true;
+    case "profile":
+      return classify(preceding(job.steps));
     case "guide":
-      return resize(source, job.size, job.size);
+      return resize(preceding(job.steps), job.size, job.size);
     case "sample": {
       const x = Math.min(source.width - 1, Math.floor(job.point.x * source.width));
       const y = Math.min(source.height - 1, Math.floor(job.point.y * source.height));
       const i = (y * source.width + x) * 4;
-      if (!source.data[i + 3]) throw Error("transparent");
+      const data =
+        !job.settings.steps?.length &&
+        !job.settings.subject &&
+        !job.settings.grid &&
+        !job.settings.flat &&
+        !job.settings.paper &&
+        !job.settings.strokes.length
+          ? source.data
+          : processImage(source, { ...job.settings, key: undefined }, 1, undefined, true, mattes)
+              .data;
+      if (!data[i + 3]) throw Error("transparent");
       return {
         color:
           "#" +
-          Array.from(source.data.subarray(i, i + 3), (v) => v.toString(16).padStart(2, "0")).join(
-            "",
-          ),
+          Array.from(data.subarray(i, i + 3), (v) => v.toString(16).padStart(2, "0")).join(""),
       };
     }
     case "preview": {
-      if (job.matte) matte = job.matte;
       const input = job.native ? source : proxy;
       if (job.before) return { ...input, data: input.data.slice() };
       return processImage(
         input,
         job.settings,
         Math.max(input.width, input.height) / Math.max(source.width, source.height),
-        matte,
+        undefined,
+        job.selection,
+        mattes,
       );
     }
     case "apply": {
-      if (job.matte) matte = job.matte;
-      const image = processImage(source, job.settings, 1, matte);
+      const image = processImage(source, job.settings, 1, undefined, false, mattes);
       if (!image.data.some((v, i) => source.data[i] !== v)) throw Error("unchanged");
       return encodeMaster(image);
     }
@@ -158,7 +181,10 @@ const scope = self as unknown as {
 scope.onmessage = ({ data }) => {
   void execute(data).then(
     (result) =>
-      scope.postMessage({ id: data.id, result }, "data" in result ? [result.data.buffer] : []),
+      scope.postMessage(
+        { id: data.id, result },
+        result !== true && "data" in result ? [result.data.buffer] : [],
+      ),
     (e) => scope.postMessage({ id: data.id, error: e instanceof Error ? e.message : "failed" }, []),
   );
 };

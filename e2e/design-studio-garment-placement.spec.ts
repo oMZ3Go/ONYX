@@ -469,7 +469,7 @@ for (const mobile of [false, true])
       } else
         await page
           .locator(".ds-transform-controls [aria-haspopup=dialog]")
-          .filter({ hasText: "Design Placement" })
+          .filter({ hasText: "Placement" })
           .click();
       await page
         .getByRole("button", { name: mobile ? "نقل إلى مركز الهودي" : "Bring to hoodie center" })

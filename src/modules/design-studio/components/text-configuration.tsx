@@ -1,7 +1,12 @@
 import { useId, useState, type ReactNode } from "react";
 import type { StudioCopy } from "../types";
 import { studioFont } from "../editor/text-fonts";
-import { supportsLetterSpacing, textLimits, type TextSettings } from "../editor/text-model";
+import {
+  outlineOnly,
+  supportsLetterSpacing,
+  textLimits,
+  type TextSettings,
+} from "../editor/text-model";
 import { StudioIcon } from "./studio-icon";
 import { TextEffects, TextEmphasis, TypeNumber } from "./text-format-controls";
 import { TextFontPicker } from "./text-font-picker";
@@ -137,15 +142,25 @@ export function TextConfiguration({
         {numeric("layoutWidth", labels.boxWidth)}
       </div>
       <TextStretch settings={s} editor={editor} labels={labels} update={update} />
-      <Ink
-        label={creation ? labels.customColor : labels.ink}
-        value={s.fill}
-        textInk
-        copy={copy}
-        creationPalette={labels.ink}
-        preview={previewInk}
-        change={commitInk}
-      />
+      <label className="ds-no-fill">
+        <input
+          type="checkbox"
+          checked={!!s.noFill}
+          onChange={(event) => update(outlineOnly(s, event.target.checked))}
+        />
+        {labels.noFill}
+      </label>
+      {!s.noFill && (
+        <Ink
+          label={creation ? labels.customColor : labels.ink}
+          value={s.fill}
+          textInk
+          copy={copy}
+          creationPalette={labels.ink}
+          preview={previewInk}
+          change={commitInk}
+        />
+      )}
       <details className="ds-type-details ds-draft-effects" open={!creation}>
         <summary>{labels.appearance}</summary>
         <div className="ds-type-section">

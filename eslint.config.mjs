@@ -7,6 +7,8 @@ export default defineConfig([
   globalIgnores([
     ".next/**",
     "public/studio-models/**",
+    "public/onyx/v8/**",
+    "vendor/onyx-v8/**",
     ".cache/**",
     "out/**",
     "coverage/**",

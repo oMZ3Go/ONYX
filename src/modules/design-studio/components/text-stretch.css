@@ -58,3 +58,38 @@
 .ds-page .ds-scale-fields button:last-of-type {
   grid-column: 4;
 }
+.ds-scale-sliders {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.ds-scale-sliders label {
+  min-width: 0;
+  font-size: 12px;
+}
+.ds-scale-sliders input {
+  width: 100%;
+  margin: 0;
+  min-height: var(--ds-panel-control);
+  accent-color: var(--ds-accent);
+}
+.ds-scale-sliders span {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.ds-no-fill {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  min-height: var(--ds-panel-control);
+  font-size: 13px;
+  font-weight: 600;
+}
+.ds-no-fill input {
+  accent-color: var(--ds-accent);
+  width: 18px;
+  height: 18px;
+}

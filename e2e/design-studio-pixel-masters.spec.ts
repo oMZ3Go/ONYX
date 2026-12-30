@@ -189,11 +189,7 @@ test("two placements, native hue, color key, fade, shared revisions and independ
     )
     .toEqual(project(single).revision);
   await page.reload();
-  await (
-    await savedArea(page)
-  )
-    .getByRole("button", { name: projectCopy.en.recover, exact: true })
-    .click();
+  await expect(page.locator(".ds-project-notice")).toContainText(projectCopy.en.restored);
   await expect(hits(page)).toHaveCount(1);
   await namedSave(page, "Master");
   await page.reload();

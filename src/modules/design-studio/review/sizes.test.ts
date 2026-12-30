@@ -6,7 +6,7 @@ import { parseEditorProject } from "../editor/validation";
 import { editableSignature, prepareProject } from "../projects/project-session";
 import { captureProject } from "../projects/project-types";
 import type { StudioCatalog } from "../types";
-import { isQuantity, reviewQuantity, reviewSizes } from "./sizes";
+import { chooseSize, isQuantity, reviewQuantity, reviewSizes } from "./sizes";
 
 const project = createEditorProject(catalog, "onyx-hoodie", "hoodie-black", {
   id: "review-design",
@@ -14,6 +14,21 @@ const project = createEditorProject(catalog, "onyx-hoodie", "hoodie-black", {
 });
 
 describe("review selection", () => {
+  it("replaces only the active line and requires an explicit addition for extra sizes", () => {
+    const large = chooseSize([{ sizeId: "M", quantity: 2 }], "L");
+    expect(large).toEqual([{ sizeId: "L", quantity: 2 }]);
+    expect(chooseSize(large, "L")).toBe(large);
+    expect(chooseSize([], "L", "add")).toEqual([]);
+    const pair = chooseSize(large, "S", "add");
+    expect(pair).toEqual([{ sizeId: "S", quantity: 1 }, ...large]);
+    expect(chooseSize(pair, "L", "add")).toBe(pair);
+    const updated = chooseSize(chooseSize(pair, "L"), "XL");
+    expect(updated).toEqual([
+      { sizeId: "XL", quantity: 2 },
+      { sizeId: "S", quantity: 1 },
+    ]);
+    expect(chooseSize(updated, "S")).toEqual([pair[0], updated[0]]);
+  });
   it("defaults old designs to no size and one item, with no manufactured dimensions", () => {
     expect(project.garment.sizeId).toBeNull();
     expect(project).not.toHaveProperty("review");

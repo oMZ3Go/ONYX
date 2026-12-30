@@ -1,10 +1,12 @@
+import { hoodOffset, hoodViewFor, shiftTransform } from "./hood-view";
+import { coveredByHood } from "./decoration-surface";
 import { wrapToolsAvailable } from "./availability";
 import { useState } from "react";
 import { MobileMenu, type MobileMenuItem } from "../components/mobile-menu";
 import { garmentLabels, GarmentActions } from "./garment-actions";
 import { StudioIcon } from "../components/studio-icon";
 import type { LocalizedStudioProps } from "../types";
-import type { Editor } from "./use-editor";
+import { useInspectSelection, type Editor } from "./use-editor";
 import { bounds } from "./controller";
 import { apply, documentToClient, type SurfaceGeometry } from "./coordinates";
 import { toolbarLayout } from "./render-quality";
@@ -27,13 +29,15 @@ export function ContextToolbar({
   geometry: SurfaceGeometry;
 }) {
   const [placementOpen, setPlacementOpen] = useState(false);
+  const inspectSelection = useInspectSelection();
   const { state, controller } = editor,
     side = state.activeSide,
     doc = state.project.sides[side];
+  const hood = hoodViewFor(state, side);
   const selected = state.selection[side]
     .map((id) => doc.objectsById[id]!)
-    .filter((o) => o?.visible);
-  if (!selected.length) return null;
+    .filter((o) => o?.visible && !coveredByHood(side, hood, o));
+  if (!selected.length || selected.length !== state.selection[side].length) return null;
   const single =
     state.selection[side].length === 1 && selected.length === 1 ? selected[0] : undefined;
   const text = single?.kind === "text" ? single : undefined;
@@ -46,7 +50,14 @@ export function ContextToolbar({
     const last = Math.max(0, geometry.viewport.height - railHeight);
     const center = last / 2;
     const map = documentToClient(geometry);
-    const box = bounds(selected.map((object) => state.transient[object.id] ?? object.transform));
+    const box = bounds(
+      selected.map((object) =>
+        shiftTransform(
+          state.transient[object.id] ?? object.transform,
+          hoodOffset(hood, object.garmentPart),
+        ),
+      ),
+    );
     const far = apply(map, { x: box.right, y: box.bottom });
     const near = apply(map, { x: box.left, y: box.top });
     // Leave the rotation/resize targets free when a selection near the right
@@ -68,6 +79,12 @@ export function ContextToolbar({
   const wrapped = Boolean(single?.seamWrap);
   const actions = (
     [
+      {
+        name: locale === "ar" ? "خصائص العنصر" : "Element properties",
+        icon: "pencil",
+        run: () => inspectSelection?.(),
+        disabled: !editable,
+      },
       ...(text
         ? [
             {
@@ -140,6 +157,7 @@ export function ContextToolbar({
       type="button"
       key={action.icon}
       aria-label={action.name}
+      title={action.name}
       data-action={action.icon}
       aria-keyshortcuts={
         action.icon === "duplicate"
@@ -193,6 +211,7 @@ export function ContextToolbar({
         ...actions.filter(
           ({ icon }) => icon === "editText" || icon === "forward" || icon === "backward",
         ),
+        ...extremes.slice(1),
         ...mirrors,
         ...actions.filter(
           ({ icon }) =>
@@ -210,15 +229,14 @@ export function ContextToolbar({
         ...(action.icon === "seamWrap" ? { kind: "checkbox" as const, selected: wrapped } : {}),
       }))
     : [];
-  if (compact)
-    options.push({
-      id: "garmentPlacement",
-      label: garmentLabels[locale].title,
-      icon: <StudioIcon name="garmentOutline" />,
-      onSelect: () => setPlacementOpen(true),
-      disabled: !canPlace,
-      separatorBefore: true,
-    });
+  options.push({
+    id: "garmentPlacement",
+    label: garmentLabels[locale].title,
+    icon: <StudioIcon name="garmentOutline" />,
+    onSelect: () => setPlacementOpen(true),
+    disabled: !canPlace,
+    separatorBefore: true,
+  });
   return (
     <>
       <div
@@ -241,28 +259,17 @@ export function ContextToolbar({
               : undefined
         }
       >
-        {(compact ? [...duplicates, ...extremes] : actions).map(button)}
-        {!compact && (
-          <button
-            type="button"
-            data-action="garmentPlacement"
-            aria-label={garmentLabels[locale].title}
-            aria-haspopup="dialog"
-            disabled={!canPlace}
-            onClick={() => setPlacementOpen(true)}
-          >
-            <StudioIcon name="more" />
-          </button>
-        )}
-        {compact && (
-          <MobileMenu
-            id="ds-object-more"
-            label={copy.workspace.moreActions}
-            align="end"
-            trigger={<StudioIcon name="more" />}
-            items={options}
-          />
-        )}
+        {(compact
+          ? [...actions.filter((a) => a.icon === "pencil"), ...duplicates, ...extremes.slice(0, 1)]
+          : actions
+        ).map(button)}
+        <MobileMenu
+          id="ds-object-more"
+          label={copy.workspace.moreActions}
+          align="end"
+          trigger={<StudioIcon name="more" />}
+          items={options}
+        />
       </div>
       {placementOpen && (
         <GarmentActions

@@ -1,3 +1,4 @@
+import { hoodOffset, isHood, projectedParts, type HoodView } from "../editor/hood-view";
 import { vectorRegistration } from "../editor/garment-parts";
 import { garmentPartClip } from "../editor/vector-hoodie";
 import { cottonMaterial, garmentMaterialSrc } from "../editor/garment-material";
@@ -86,11 +87,24 @@ export class ProjectPaint {
   private decoded = new Map<string, ImageBitmap>();
   private pixels = 0;
   constructor(
-    private readonly content: ProjectContent,
+    private content: ProjectContent,
     private readonly signal?: AbortSignal,
     private readonly preview?: { id: string; canvas: HTMLCanvasElement },
   ) {
     if (!hasSeamRegistration(content.project)) throw new Error("Unsupported hoodie registration");
+  }
+  /** Reuse immutable decoded assets between frames of the same view. */
+  update(content: ProjectContent) {
+    if (!hasSeamRegistration(content.project)) throw new Error("Unsupported hoodie registration");
+    if (
+      content.project.id !== this.content.project.id ||
+      content.resources !== this.content.resources ||
+      [...this.decoded.keys()].some(
+        (id) => this.content.originals.get(id)?.blob !== content.originals.get(id)?.blob,
+      )
+    )
+      this.dispose();
+    this.content = content;
   }
   dispose() {
     for (const image of this.decoded.values()) image.close();
@@ -269,19 +283,27 @@ export class ProjectPaint {
     };
   }
   /** Same bottom-to-top policy as the editable surface: transferred paint, then native layers. */
-  async side(ctx: Context, side: Side, only?: string) {
+  async side(ctx: Context, side: Side, only?: string, mode: HoodView | "coverage" = "natural") {
     const project = this.content.project,
       doc = project.sides[side];
     const vector = project.garment.registration === vectorRegistration;
     ctx.save();
-    if (vector) ctx.clip(garmentPartClip(side));
+    const exposed = vector && side === "back" && mode !== "natural";
+    const restrict = (part: DesignObject["garmentPart"]) => {
+      if (!vector) return;
+      if (exposed && mode !== "coverage") ctx.translate(0, hoodOffset(mode, part));
+      if (part || exposed)
+        ctx.clip(garmentPartClip(side, part, exposed && (mode !== "coverage" || !!part)));
+    };
+    if (vector && !exposed) ctx.clip(garmentPartClip(side));
     const { incoming, outgoing } = seamScene(project, side);
     for (const part of incoming) {
       if (only && part.object.id !== only) continue;
+      if (exposed && mode === "hidden" && isHood(part.object.garmentPart)) continue;
       const draw = await this.painter(part.object);
       for (const patch of part.patches) {
         ctx.save();
-        if (part.object.garmentPart) ctx.clip(garmentPartClip(side, part.object.garmentPart));
+        restrict(part.object.garmentPart);
         ctx.clip(registeredClip(ctx, patch));
         ctx.translate(patch.x, patch.y);
         if (patch.rotation) ctx.rotate((patch.rotation * Math.PI) / 180);
@@ -292,14 +314,21 @@ export class ProjectPaint {
     }
     for (const id of only ? [only] : doc.layerOrder) {
       const object = doc.objectsById[id];
-      if (!object?.visible) continue;
+      if (!object?.visible || (exposed && mode === "hidden" && isHood(object.garmentPart)))
+        continue;
       const draw = await this.painter(object),
         parts = outgoing.get(id);
-      ctx.save();
-      if (object.garmentPart) ctx.clip(garmentPartClip(side, object.garmentPart));
-      if (parts) ctx.clip(sourceRemainderClip(parts), "evenodd");
-      draw(ctx);
-      ctx.restore();
+      const cuts =
+        exposed && mode !== "coverage"
+          ? projectedParts(mode, object.garmentPart, object.transform)
+          : [object.garmentPart];
+      for (const cut of cuts) {
+        ctx.save();
+        restrict(cut);
+        if (parts) ctx.clip(sourceRemainderClip(parts), "evenodd");
+        draw(ctx);
+        ctx.restore();
+      }
     }
     ctx.restore();
     if (vector) return;

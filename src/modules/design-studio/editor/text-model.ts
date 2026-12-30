@@ -11,7 +11,7 @@ export const textLimits = {
   lineHeight: { min: 0.7, max: 3 },
   letterSpacing: { min: -4, max: 24 },
   layoutWidth: { min: 24, max: 4096 },
-  scale: { min: 10, max: 500 },
+  scale: { min: 10, max: 1000 },
   strokeWidth: { min: 0, max: 24 },
   shadowBlur: { min: 0, max: 48 },
   shadowOffset: { min: -96, max: 96 },
@@ -28,7 +28,8 @@ export type TextSettings = Pick<
   | "align"
   | "direction"
 > &
-  Required<TextTypography>;
+  Required<Omit<TextTypography, "noFill">> &
+  Pick<TextTypography, "noFill">;
 export function defaultTextSettings(locale: "en" | "ar"): TextSettings {
   return {
     text: "",
@@ -109,6 +110,8 @@ export function checkedText(s: TextSettings): TextSettings {
     !["auto", "rtl", "ltr"].includes(s.direction) ||
     !["left", "right", "center"].includes(s.align) ||
     !hex(s.fill) ||
+    (s.noFill !== undefined && typeof s.noFill !== "boolean") ||
+    (s.noFill && !s.stroke?.width) ||
     typeof s.underline !== "boolean" ||
     typeof s.strike !== "boolean"
   )
@@ -136,13 +139,24 @@ export function checkedText(s: TextSettings): TextSettings {
   };
 }
 export function textFields(settings: TextSettings) {
-  const { layoutWidth, scaleX, scaleY, letterSpacing, underline, strike, stroke, shadow, ...base } =
-    settings;
+  const {
+    noFill,
+    layoutWidth,
+    scaleX,
+    scaleY,
+    letterSpacing,
+    underline,
+    strike,
+    stroke,
+    shadow,
+    ...base
+  } = settings;
   return {
     ...base,
     name: textName(base.text),
     language: /\p{Script=Arabic}/u.test(base.text) ? "ar" : "en",
     typography: {
+      ...(noFill && { noFill: true }),
       layoutWidth,
       ...(scaleX !== 100 && { scaleX }),
       ...(scaleY !== 100 && { scaleY }),
@@ -152,5 +166,14 @@ export function textFields(settings: TextSettings) {
       stroke,
       shadow,
     },
+  };
+}
+export function outlineOnly(s: TextSettings, enabled: boolean): Partial<TextSettings> {
+  return {
+    noFill: enabled,
+    stroke:
+      enabled && !s.stroke?.width
+        ? { color: s.stroke?.color ?? s.fill, width: 2, alignment: s.stroke?.alignment ?? "center" }
+        : s.stroke,
   };
 }

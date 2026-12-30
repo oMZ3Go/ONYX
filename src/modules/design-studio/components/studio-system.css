@@ -175,19 +175,19 @@
   color: var(--ds-disabled);
 }
 @media (min-width: 1000px) {
-  .ds-page[data-review="false"] .ds-header {
+  .ds-page[data-review] .ds-header {
     min-height: 64px;
     padding: 6px 20px;
     gap: var(--ds-gutter);
   }
-  .ds-page[data-review="false"] .ds-brand {
+  .ds-page[data-review] .ds-brand {
     gap: var(--ds-gutter);
   }
-  .ds-page[data-review="false"] .ds-brand .brand-logo {
+  .ds-page[data-review] .ds-brand .brand-logo {
     width: 62px;
     flex-basis: 62px;
   }
-  .ds-page[data-review="false"] .ds-brand img {
+  .ds-page[data-review] .ds-brand img {
     width: 62px;
     height: 44px;
   }
@@ -265,10 +265,10 @@
   }
 }
 @media (max-width: 999px) {
-  .ds-page[data-review="false"] .ds-header .ds-language {
+  .ds-page[data-review] .ds-header .ds-language {
     padding: 0;
   }
-  .ds-page[data-review="false"] .ds-header .ds-language :is(bdi, svg:last-child) {
+  .ds-page[data-review] .ds-header .ds-language :is(bdi, svg:last-child) {
     display: none;
   }
 }
@@ -367,4 +367,52 @@
     height: auto;
     pointer-events: none;
   }
+}
+.ds-page[data-theme="light"] .ds-workflow {
+  background: rgb(249 251 253 / 91%);
+  border-block-start: 1px solid #cddbe4;
+  box-shadow: none;
+  color: var(--onyx-navy);
+}
+.ds-page[data-theme="light"] .ds-workflow :is(.ds-steps, .ds-workflow-product small) {
+  color: #445e70;
+}
+.ds-page[data-theme="light"] .ds-workflow button.ds-continue {
+  background: #1b4e76;
+  color: #fff;
+  border: 1px solid transparent;
+  box-shadow: none;
+  gap: 10px;
+  justify-content: center;
+  align-items: center;
+}
+.ds-page[data-theme="light"] .ds-workflow button.ds-continue::before,
+.ds-page[data-theme="light"] .ds-workflow button.ds-continue::after {
+  display: none;
+}
+.ds-page[data-theme="light"] .ds-workflow button.ds-continue:enabled:hover {
+  background: #123d61;
+  box-shadow: none;
+}
+.ds-page[data-theme="light"] .ds-workflow button.ds-continue:enabled:active {
+  background: #102f49;
+  transform: none;
+}
+.ds-page[data-theme="light"] .ds-workflow button.ds-continue:focus-visible {
+  outline: 2px solid #1b4e76;
+  outline-offset: 3px;
+}
+.ds-page[data-theme="light"] .ds-workflow button.ds-continue:disabled {
+  background: #dce5eb;
+  color: #455969;
+  opacity: 1;
+}
+.ds-page[data-theme="light"] .ds-workflow button.ds-save {
+  background: transparent;
+  color: var(--onyx-navy);
+  border-color: #b9cbd6;
+  box-shadow: none;
+}
+.ds-page[data-theme="light"] .ds-workflow button.ds-save:enabled:hover {
+  background: #e5eef5;
 }

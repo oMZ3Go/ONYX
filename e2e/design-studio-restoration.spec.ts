@@ -54,8 +54,8 @@ test("glass, motion and dedicated paintings follow quality without changing the 
   const canvas = await page.locator(".ds-artwork-render canvas").elementHandle();
   const panel = page.locator(".ds-library-host");
   for (const [quality, blur, theme, asset] of [
-    ["high", "blur(18px)", "dark", "canvas-charcoal"],
-    ["balanced", "blur(6px)", "light", "canvas-light"],
+    ["high", "blur(14px)", "dark", "canvas-charcoal"],
+    ["balanced", "blur(5px)", "light", "canvas-light"],
     ["low", "none", "main", "canvas-petrol"],
   ] as const) {
     await openStudioSettings(page);

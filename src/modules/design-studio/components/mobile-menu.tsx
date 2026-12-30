@@ -29,6 +29,7 @@ interface MobileMenuProps {
   trigger: ReactNode;
   items: MobileMenuItem[];
   className?: string;
+  title?: string;
   align?: "start" | "center" | "end";
 }
 
@@ -48,6 +49,7 @@ export function MobileMenu({
   trigger,
   items,
   className,
+  title,
   align = "start",
 }: MobileMenuProps) {
   const anchor = useRef<HTMLButtonElement>(null);
@@ -196,6 +198,7 @@ export function MobileMenu({
         type="button"
         className={className}
         aria-label={label}
+        title={title}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={menuId}

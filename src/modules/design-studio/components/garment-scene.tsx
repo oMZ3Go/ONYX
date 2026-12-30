@@ -1,9 +1,11 @@
+import { hoodLift, hoodViewFor, workingBack, workingHood } from "../editor/hood-view";
+import { garmentOutlinePath, exposedOutline, unfoldedOutline } from "../editor/vector-hoodie";
 import { useLayoutEffect, useRef, useState } from "react";
 import { GarmentImage } from "./garment-image";
 import { useStudioGuides } from "../use-studio-guides";
 import { silhouetteOutline } from "../editor/edge-profile";
 import { vectorRegistration } from "../editor/garment-parts";
-import { garmentOutlinePath } from "../editor/vector-hoodie";
+
 import { hasSeamRegistration } from "../editor/seam-mapping";
 import { SurfaceBoundary } from "../editor/surface-boundary";
 import type { Editor } from "../editor/use-editor";
@@ -47,6 +49,33 @@ export function GarmentScene({
   });
   if (transition.view !== view) setTransition({ view, previous: transition.view });
   const scene = useRef<HTMLDivElement>(null);
+  const { garment, sides } = editor.state.project;
+  const look = [garment.color, sides.front.layerOrder.length, sides.back.layerOrder.length].join(
+    "-",
+  );
+  const lastLook = useRef(look);
+  useLayoutEffect(() => {
+    if (lastLook.current === look) return;
+    lastLook.current = look;
+    if (
+      matchMedia("(prefers-reduced-motion: reduce)").matches ||
+      document.documentElement.dataset.motionPaused === "true"
+    )
+      return;
+    const highlights = Array.from(
+      scene.current!.querySelectorAll(".ds-garments .ds-garment-image"),
+      (image) =>
+        image.animate(
+          [
+            { filter: "brightness(1)" },
+            { filter: "brightness(1.075)", offset: 0.34 },
+            { filter: "brightness(1)" },
+          ],
+          { duration: 270, easing: "ease-out" },
+        ),
+    );
+    return () => highlights.forEach((a) => a.cancel());
+  }, [look]);
   useLayoutEffect(() => {
     const element = scene.current!;
     const incoming = element.querySelector<HTMLElement>(".ds-garments")!;
@@ -82,12 +111,14 @@ export function GarmentScene({
     const stacked = Boolean(
       focus && viewport && viewport.height > viewport.width && sides.length > 1,
     );
+    const hood = hoodViewFor(editor.state, "back");
+    const unfolded = mode !== "front" && hood === "unfold";
     const fitted = viewport
       ? fitViewport(
           viewport.width,
           viewport.height,
           sides.map((side) => variant.mockups[side]),
-          { captions, stacked, focus, compact },
+          { captions, stacked, focus, compact, unfolded },
         )
       : null;
     return (
@@ -100,13 +131,17 @@ export function GarmentScene({
         data-clipped={editor.state.clipGarment}
         aria-hidden={exiting || undefined}
         inert={exiting || undefined}
-        style={exiting ? { width: fitted?.width } : undefined}
+        style={{
+          width: exiting ? fitted?.width : undefined,
+          gap: stacked ? fitted?.gap : undefined,
+        }}
       >
         {sides.map((side, index) => (
           <figure
             key={side}
             className="ds-garment"
             data-side={side}
+            data-hood-view={side === "back" ? hood : undefined}
             style={
               stacked && fitted
                 ? {
@@ -118,7 +153,11 @@ export function GarmentScene({
             <span className="ds-garment-light" aria-hidden="true" />
             <div className="ds-garment-image">
               <GarmentImage
-                asset={variant.mockups[side]}
+                asset={
+                  side === "back" && hood !== "natural"
+                    ? { ...variant.mockups.back, originalSrc: workingBack(garment.color) }
+                    : variant.mockups[side]
+                }
                 highResolution={focus || zoom > 100}
                 renderedWidth={
                   ((((fitted?.imageHeight ?? 200) * variant.mockups[side].width) /
@@ -128,6 +167,20 @@ export function GarmentScene({
                 }
                 alt={exiting ? "" : `${copy.workspace[side]} - ${variant.name[locale]}`}
               />
+              {side === "back" && unfolded && (
+                <div
+                  className="ds-lifted-hood"
+                  aria-hidden="true"
+                  style={{ transform: "translateY(" + (-hoodLift / 887) * 100 + "%)" }}
+                >
+                  <GarmentImage
+                    asset={{ ...variant.mockups.back, originalSrc: workingHood(garment.color) }}
+                    highResolution
+                    renderedWidth={1774}
+                    alt=""
+                  />
+                </div>
+              )}
               {guides.outline && hasSeamRegistration(editor.state.project) && (
                 <svg
                   aria-hidden="true"
@@ -139,7 +192,11 @@ export function GarmentScene({
                   <path
                     d={
                       editor.state.project.garment.registration === vectorRegistration
-                        ? garmentOutlinePath(side)
+                        ? side === "back" && hood !== "natural"
+                          ? unfolded
+                            ? unfoldedOutline
+                            : exposedOutline
+                          : garmentOutlinePath(side)
                         : silhouetteOutline(side)
                     }
                     fill="none"

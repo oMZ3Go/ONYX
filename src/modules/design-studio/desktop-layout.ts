@@ -9,6 +9,8 @@ export interface DesktopLayout {
   version: 3;
   preset: Preset;
   side: DockSide;
+  /** Only implicit defaults follow the UI locale. */
+  followLocale?: boolean;
   /** Physical top or left, independent of the interface language. */
   first: DesktopPanel;
   widths: Record<DesktopPanel, number>;
@@ -58,7 +60,8 @@ export function readDesktopLayout(
         version: 3,
         preset: saved.preset,
         first: saved.first,
-        side: saved.side,
+        side: saved.followLocale === true ? base.side : saved.side,
+        ...(saved.followLocale === true && { followLocale: true }),
         widths: { library: width(saved.widths?.library), layers: width(saved.widths?.layers) },
         stackWidth: width(saved.stackWidth),
         collapsed: {

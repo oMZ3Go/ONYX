@@ -1,3 +1,4 @@
+import { hoodLift } from "./editor/hood-view";
 import type { Camera } from "./camera";
 import type { ImageAsset } from "./types";
 
@@ -6,11 +7,17 @@ export function fitViewport(
   width: number,
   height: number,
   images: readonly Pick<ImageAsset, "width" | "height" | "originalHeight">[],
-  options: { captions?: boolean; stacked?: boolean; focus?: boolean; compact?: boolean } = {},
+  options: {
+    unfolded?: boolean;
+    captions?: boolean;
+    stacked?: boolean;
+    focus?: boolean;
+    compact?: boolean;
+  } = {},
 ) {
   const ratios = images.map((image) => image.width / image.height);
   const totalRatio = ratios.reduce((sum, ratio) => sum + ratio, 0);
-  const gap = images.length > 1 ? 20 : 0;
+  let gap = images.length > 1 ? 20 : 0;
   const caption = options.captions === false ? 0 : 30;
   // Fit is a camera reference, independent of the clipped inspection zoom range.
   // Compact workspaces reserve a small edge inset around the fitted garment.
@@ -19,6 +26,7 @@ export function fitViewport(
     ? 4
     : Math.min(20, Math.max(options.focus ? 16 : 8, width * 0.016));
   const stacked = options.stacked && images.length > 1;
+  const extra = options.unfolded ? hoodLift / 887 : 0;
   const imageHeight = Math.max(
     1,
     Math.min(
@@ -26,11 +34,12 @@ export function fitViewport(
         ? (width - 2 * gutter) / Math.max(...ratios)
         : (width - 2 * gutter - gap) / totalRatio,
       stacked
-        ? (height - 2 * gutter - gap) / images.length - caption
-        : height - 2 * gutter - caption,
+        ? (height - 2 * gutter - gap - caption * images.length) / (images.length + extra)
+        : (height - 2 * gutter - caption) / (1 + 2 * extra),
       ...images.map((image) => image.height),
     ),
   );
+  if (stacked) gap += extra * imageHeight;
   const fittedWidth = stacked ? imageHeight * Math.max(...ratios) : imageHeight * totalRatio + gap;
   const fittedHeight = stacked
     ? (imageHeight + caption) * images.length + gap
@@ -56,7 +65,7 @@ export function fitViewport(
     rowX += imageWidth + gap;
     return { x, y: stacked ? index * (imageHeight + caption + gap) : 0, width: imageWidth };
   });
-  return { width: fittedWidth, height: fittedHeight, imageHeight, minimum, maximum, mockups };
+  return { gap, width: fittedWidth, height: fittedHeight, imageHeight, minimum, maximum, mockups };
 }
 
 export type PaintViewport = {

@@ -39,7 +39,10 @@ export const presets = {
   mono: { grayscale: 100, contrast: 24 },
   cool: { warmth: -32, exposure: 0.15 },
 };
+import { screenPrint, type Screen } from "./halftone";
 export type Settings = Masks & {
+  steps?: Omit<Settings, "steps">[];
+  screen?: Screen;
   adjust: typeof neutral;
   fade: number;
   softness: number;
@@ -55,8 +58,11 @@ export const initial: Settings = {
 };
 export function changed(s: Settings) {
   return !!(
+    s.steps?.length ||
     keys.some((k) => s.adjust[k]) ||
     s.key ||
+    s.paper ||
+    s.screen ||
     s.grid ||
     s.flat ||
     s.subject ||
@@ -190,15 +196,36 @@ function adjust(image: Raster, a: typeof neutral, scale: number) {
   }
 }
 
-export function processImage(source: Raster, s: Settings, scale = 1, matte?: Matte): Raster {
-  const image = { ...source, data: source.data.slice() };
-  if (s.subject) {
-    if (!matte) throw Error("Missing subject mask");
-    applySubject(image, matte);
-  }
-  removeColors(image, s, scale);
-  paintMask(image, source, s.strokes, scale);
-  adjust(image, s.adjust, scale);
-  feather(image, s.fade * scale, s.softness, s.contour);
+export function processImage(
+  source: Raster,
+  s: Settings,
+  scale = 1,
+  matte?: Matte,
+  selection = false,
+  mattes?: ReadonlyMap<number, Matte>,
+): Raster {
+  const image: Raster & { missingContour?: boolean } = { ...source, data: source.data.slice() };
+  for (const step of s.steps ?? []) run(step, false);
+  run(s, selection);
   return image;
+
+  // One scratch image for the ordered draft. Only manual repair may need a
+  // second buffer to read the position before the current mask was applied.
+  function run(s: Settings, selection: boolean) {
+    const before = s.strokes.some((x) => x.restore)
+      ? { ...image, data: image.data.slice() }
+      : source;
+    if (s.subject) {
+      const mask = s.modelId ? (mattes?.get(s.modelId) ?? matte) : matte;
+      if (!mask) throw Error("Missing subject mask");
+      applySubject(image, mask);
+    }
+    removeColors(image, { ...s, key: undefined }, scale);
+    paintMask(image, before, s.strokes, scale);
+    if (s.key) removeColors(image, { key: s.key, strokes: [], subject: false }, scale, selection);
+    if (selection) return;
+    adjust(image, s.adjust, scale);
+    if (s.screen && screenPrint(image, s.screen, scale) === false) image.missingContour = true;
+    feather(image, s.fade * scale, s.softness, s.contour);
+  }
 }

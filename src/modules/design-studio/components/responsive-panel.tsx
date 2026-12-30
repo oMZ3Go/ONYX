@@ -7,7 +7,6 @@ import {
   type ReactNode,
 } from "react";
 import { MobileTabIcon, MobileTabMenu, mobileTabLabel, type MobileTab } from "./mobile-panel-tabs";
-import { Icon } from "@/components/icon";
 import { StudioIcon } from "./studio-icon";
 import { direction } from "@/i18n/config";
 import type { LocalizedStudioProps, Panel } from "../types";
@@ -30,7 +29,9 @@ export function MobileTools({
   copy,
   panel,
   suspended,
+  reviewing,
   onClose,
+  onChat,
   library,
   inspector,
   tab,
@@ -42,7 +43,9 @@ export function MobileTools({
 }: LocalizedStudioProps & {
   panel: Panel;
   suspended: boolean;
+  reviewing: boolean;
   onClose: () => void;
+  onChat?: () => void;
   library: ReactNode;
   inspector: ReactNode;
   tab: MobileTab;
@@ -61,7 +64,7 @@ export function MobileTools({
   const open = panel !== null && !suspended;
   const dismiss = useEffectEvent(onClose);
   const announcePanel = useEffectEvent(() => {
-    if (!suspended)
+    if (!suspended && !reviewing)
       dialog.current
         ?.querySelector<HTMLElement>("#ds-sheet-tabs, #ds-sheet-heading")
         ?.focus({ preventScroll: true });
@@ -111,7 +114,7 @@ export function MobileTools({
     if (panel) announcePanel();
   }, [panel, tab]);
   useEffect(() => {
-    if (!open) return;
+    if (!open || reviewing) return;
     const keyboard = (event: KeyboardEvent) => {
       if (
         event.defaultPrevented ||
@@ -147,7 +150,7 @@ export function MobileTools({
     };
     document.addEventListener("keydown", keyboard);
     return () => document.removeEventListener("keydown", keyboard);
-  }, [open, fullscreen]);
+  }, [open, fullscreen, reviewing]);
   return (
     <dialog
       ref={dialog}
@@ -160,7 +163,7 @@ export function MobileTools({
       dir={direction(locale)}
       aria-labelledby={fullscreen ? "ds-sheet-tabs" : "ds-sheet-heading"}
       aria-modal={fullscreen}
-      inert={!open}
+      inert={!open || reviewing}
       onCancel={(event) => {
         if (event.target !== event.currentTarget) return;
         event.preventDefault();
@@ -175,6 +178,16 @@ export function MobileTools({
             <MobileTabIcon tab={activeTab} />
             <span>{mobileTabLabel(activeTab, copy)}</span>
           </h2>
+        )}
+        {onChat && (
+          <button
+            type="button"
+            className="ds-rabbit-return"
+            aria-label={locale === "ar" ? "مساعد أونيكس" : "ONYX assistant"}
+            onClick={onChat}
+          >
+            ONYX
+          </button>
         )}
         <button
           type="button"
@@ -197,12 +210,13 @@ export function MobileTools({
           <StudioIcon name="panelPin" />
         </button>
         <button
-          className="ds-sheet-close"
+          className="ds-sheet-close ds-dismiss"
+          title={copy.closePanel}
           type="button"
           onClick={onClose}
           aria-label={copy.closePanel}
         >
-          <Icon name="close" />
+          <StudioIcon name="closePreview" />
         </button>
       </div>
       <div

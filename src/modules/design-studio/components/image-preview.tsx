@@ -1,8 +1,17 @@
+import { previewGrid } from "../pixels/backdrop";
 import { AddButton } from "./add-button";
 import { embeddedURL } from "../projects/active-resources";
 import Image from "next/image";
 import { Icon } from "@/components/icon";
-import { useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import {
+  lazy,
+  Suspense,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+} from "react";
 import type { LocalizedStudioProps, Side } from "../types";
 import { clickedBackdrop, useStudioDialog } from "./use-studio-dialog";
 import { StudioIcon } from "./studio-icon";
@@ -11,8 +20,12 @@ import type { Editor } from "../editor/use-editor";
 import type { GarmentPart } from "../editor/garment-parts";
 import { DraftPlacement, PartPickerContent, usePartDraft } from "./garment-part-control";
 import { EditedThumbnail, ImageEditor } from "./image-editor";
-import type { ImageDraft } from "../editor/image-model";
+import { originalDraft, type ImageDraft } from "../editor/image-model";
 
+import type { PreparedImage } from "./placement-draft";
+const PixelEditor = lazy(() =>
+  import("../pixels/pixel-editor").then((m) => ({ default: m.PixelEditor })),
+);
 export interface PreviewImage {
   id: string;
   name: string;
@@ -45,17 +58,41 @@ export function ImagePreview({
   caption?: string;
   icon?: ComponentProps<typeof StudioIcon>["name"];
   side: Side;
-  onAdd: (side: Side, part?: GarmentPart, edit?: ImageDraft) => string | null;
+  onAdd: (
+    side: Side,
+    part?: GarmentPart,
+    edit?: ImageDraft,
+    prepared?: PreparedImage,
+  ) => string | null;
   onClose: () => void;
 }) {
   const [open, setOpen] = useState(true);
   const [target, setTarget] = useState(side);
   const [editing, setEditing] = useState(false);
   const [edit, setEdit] = useState<ImageDraft>();
+  const [cut, setCut] = useState<false | "edit" | "auto">(false);
+  const [pending, setPending] = useState<{ blob?: Blob; url?: string }>({});
+  const [saving, setSaving] = useState(false);
+  const task = useRef<AbortController | null>(null);
+  const prepared = useRef<PreparedImage | undefined>(undefined);
+  useLayoutEffect(
+    () => () => {
+      task.current?.abort();
+      if (pending.url) URL.revokeObjectURL(pending.url);
+    },
+    [pending],
+  );
   const source =
     !graphic && image.src && image.unit !== "viewBox"
-      ? { ...image, src: embeddedURL(image.src) ?? image.src }
+      ? { ...image, src: pending.url ?? embeddedURL(image.src) ?? image.src }
       : undefined;
+  const imageHost = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = imageHost.current;
+    if (!el || cut || !source?.src) return;
+    const frame = requestAnimationFrame(() => previewGrid(el));
+    return () => cancelAnimationFrame(frame);
+  }, [cut, edit, source?.src]);
   const placement = usePartDraft(editor, target, part);
   const [picking, setPicking] = useState(false);
   const opener = useRef<HTMLButtonElement | null>(null);
@@ -67,7 +104,10 @@ export function ImagePreview({
       return;
     }
     shouldAdd.current = false;
-    const reason = onAdd(target, placement.value, edit);
+    const reason = onAdd(target, placement.value, edit, prepared.current);
+    prepared.current = undefined;
+    editor.controller.uploads.collect();
+    setSaving(false);
     if (reason) {
       setPlacementError(reason);
       setOpen(true);
@@ -92,7 +132,54 @@ export function ImagePreview({
       opener.current = null;
     }
   }, [picking, ref]);
-  const dismiss = () => (picking ? setPicking(false) : setOpen(false));
+  const dismiss = () => {
+    task.current?.abort();
+    if (picking) setPicking(false);
+    else setOpen(false);
+  };
+  async function add() {
+    if (shouldAdd.current || task.current || !open) return;
+    const { controller } = editor;
+    if (pending.blob) {
+      const abort = new AbortController();
+      task.current = abort;
+      const base = controller.getSnapshot().project;
+      setSaving(true);
+      try {
+        const { preflight } = await import("../pixels/session");
+        const { asset } = await controller.uploads.stageMaster(pending.blob, abort.signal);
+        const plan = controller.prepareImage(
+          target,
+          image.id,
+          placement.value,
+          edit,
+          asset.record.id,
+        );
+        await preflight(controller, plan.project, abort.signal);
+        if (base !== controller.getSnapshot().project) throw Error("stale");
+        prepared.current = plan;
+      } catch (e) {
+        controller.uploads.collect();
+        if (!abort.signal.aborted) {
+          const code =
+            e instanceof Error ? ("code" in e ? e.code : "reason" in e ? e.reason : e.message) : "";
+          setPlacementError(
+            code === "quota"
+              ? copy.pixels.quota
+              : String(code).includes("budget")
+                ? copy.pixels.budget
+                : copy.pixels.error,
+          );
+          setSaving(false);
+        }
+        return;
+      } finally {
+        task.current = null;
+      }
+    }
+    shouldAdd.current = true;
+    setOpen(false);
+  }
   const format = new Intl.NumberFormat(locale);
   const size =
     image.file &&
@@ -142,8 +229,12 @@ export function ImagePreview({
           closeClassName="ds-preview-close"
           onClose={dismiss}
         />
-        <div className="ds-overlay-body ds-preview-body">
-          <div className="ds-preview-image">
+        <div className="ds-overlay-body ds-preview-body" inert={saving}>
+          <div
+            ref={imageHost}
+            className="ds-preview-image"
+            onLoadCapture={(e) => previewGrid(e.currentTarget)}
+          >
             {edit && source ? (
               <EditedThumbnail source={source} draft={edit} title={image.name} />
             ) : (
@@ -175,14 +266,39 @@ export function ImagePreview({
               </small>
             )}
             {source && (
-              <button
-                type="button"
-                className="ds-image-edit"
-                aria-haspopup="dialog"
-                onClick={() => setEditing(true)}
-              >
-                <StudioIcon name="cropImage" />
-                {copy.imageEditing.title}
+              <div className="ds-preview-edit-actions">
+                <button
+                  type="button"
+                  className="ds-image-edit"
+                  aria-haspopup="dialog"
+                  onClick={() => setEditing(true)}
+                >
+                  <StudioIcon name="cropImage" />
+                  {copy.imageEditing.title}
+                </button>
+                <button
+                  type="button"
+                  className="ds-open-pixels"
+                  aria-haspopup="dialog"
+                  onClick={() => setCut("edit")}
+                >
+                  <StudioIcon name="workspaceTools" />
+                  {copy.pixels.title}
+                </button>
+                <button
+                  type="button"
+                  className="ds-remove-background"
+                  aria-haspopup="dialog"
+                  onClick={() => setCut("auto")}
+                >
+                  <StudioIcon name="lasso" />
+                  {copy.pixels.auto}
+                </button>
+              </div>
+            )}
+            {pending.blob && (
+              <button type="button" className="ds-image-original" onClick={() => setPending({})}>
+                {copy.pixels.reset}
               </button>
             )}
           </div>
@@ -211,13 +327,10 @@ export function ImagePreview({
           <AddButton
             className="ds-preview-add ds-overlay-primary"
             aria-label={`${copy.properties.add} · ${copy.workspace[target]}`}
-            onClick={() => {
-              if (shouldAdd.current || !open) return;
-              shouldAdd.current = true;
-              dismiss();
-            }}
+            disabled={saving}
+            onClick={add}
           >
-            {copy.properties.add}
+            {saving ? copy.pixels.busy : copy.properties.add}
           </AddButton>
         </footer>
         {picking && (
@@ -233,6 +346,21 @@ export function ImagePreview({
           />
         )}
       </dialog>
+      {cut && source && (
+        <Suspense fallback={<span role="status">{copy.pixels.loading}</span>}>
+          <PixelEditor
+            t={copy.pixels}
+            id={image.id}
+            controller={editor.controller}
+            dimensions={source}
+            draft={edit ?? originalDraft(source)}
+            auto={cut === "auto"}
+            pending={pending}
+            onDraft={(blob) => setPending({ blob, url: URL.createObjectURL(blob) })}
+            close={() => setCut(false)}
+          />
+        </Suspense>
+      )}
       {editing && source && (
         <ImageEditor
           source={source}

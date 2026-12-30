@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1774" height="887" viewBox="0 0 1774 887">
+  <defs>
+   <clipPath id="cut"><path d="M691.505 328.04C671 279 662 154 716 73C757 17 826 6 887 6C948 6 1017 17 1058 73C1112 154 1103 279 1081.582 327.973Q886.155 295.956 691.505 328.04Z"/></clipPath>
+   <linearGradient id="round">
+    <stop stop-color="#030911" stop-opacity=".37"/>
+    <stop offset=".08" stop-color="#030911" stop-opacity=".15"/>
+    <stop offset=".28" stop-color="white" stop-opacity=".037"/>
+    <stop offset=".485" stop-color="#081524" stop-opacity=".12"/>
+    <stop offset=".52" stop-color="white" stop-opacity=".021"/>
+    <stop offset=".78" stop-color="white" stop-opacity=".049"/>
+    <stop offset="1" stop-color="#061323" stop-opacity=".33"/>
+   </linearGradient>
+   <linearGradient id="fall" x2="0" y2="1">
+    <stop stop-color="white" stop-opacity=".09"/><stop offset=".4" stop-color="white" stop-opacity="0"/>
+    <stop offset=".82" stop-color="#000818" stop-opacity=".05"/><stop offset="1" stop-color="#030810" stop-opacity=".27"/>
+   </linearGradient>
+   <filter id="soft" x="-35%" width="170%"><feGaussianBlur stdDeviation="7"/></filter>
+   <path id="seam" d="M887 6C883 110 891 213 887 313"/>
+  </defs>
+  <!-- Opaque seam allowance conceals subpixel antialiasing between the two SVGs. -->
+  <path d="M692 328Q886.155 295.956 1081 328" stroke="#245484" stroke-width="6" fill="none"/>
+  <g clip-path="url(#cut)">
+    <path d="M691.505 328.04C671 279 662 154 716 73C757 17 826 6 887 6C948 6 1017 17 1058 73C1112 154 1103 279 1081.582 327.973Q886.155 295.956 691.505 328.04Z" fill="#245484"/>
+    <path d="M691.505 328.04C671 279 662 154 716 73C757 17 826 6 887 6C948 6 1017 17 1058 73C1112 154 1103 279 1081.582 327.973Q886.155 295.956 691.505 328.04Z" fill="url(#round)"/><path d="M691.505 328.04C671 279 662 154 716 73C757 17 826 6 887 6C948 6 1017 17 1058 73C1112 154 1103 279 1081.582 327.973Q886.155 295.956 691.505 328.04Z" fill="url(#fall)"/>
+    <g fill="none" stroke-linecap="round" filter="url(#soft)">
+      <path d="M686 307Q739 264 755 165M1079 298Q1014 241 1024 155M731 337Q803 305 827 218M1033 330Q985 296 967 241" stroke="#010714" stroke-width="16" opacity="0.25"/>
+      <path d="M695 307Q729 233 730 181M1051 319Q1019 257 1044 192M772 301Q805 258 810 217" stroke="white" stroke-width="9" opacity=".06"/>
+    </g>
+    <g fill="none"><use href="#seam" stroke="#03060f" stroke-opacity=".16" stroke-width="5"/><use href="#seam" stroke="white" stroke-opacity=".115" stroke-width="1.45" transform="translate(-2)"/>
+    <use href="#seam" stroke="#070a0d" stroke-opacity=".24" stroke-width="1.5"/>
+    <use href="#seam" stroke="white" stroke-dasharray="3 2" stroke-opacity=".14" transform="translate(4)"/>
+    <path d="M690 321Q886 289 1083 321" stroke="#01030a" stroke-opacity=".25" stroke-width="3"/>
+    <path d="M690 319Q886 287 1083 319" stroke="white" stroke-dasharray="3 2" stroke-opacity=".18"/></g>
+  </g></svg>

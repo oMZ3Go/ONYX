@@ -1,11 +1,12 @@
 import { useId, type ReactNode } from "react";
 import type { Side } from "../types";
 import { silhouetteOutline, sourceSurfaceArea } from "./edge-profile";
-import type { Transform } from "./document";
+import type { DesignObject, Transform } from "./document";
 import { objectCorners } from "./seam-mapping";
 import profile from "./hoodie-surfaces.json";
 import { garmentPartClip, garmentPartPath } from "./vector-hoodie";
 import type { GarmentPart } from "./garment-parts";
+import { isHood, type HoodView } from "./hood-view";
 import type { Point } from "./coordinates";
 
 export function decorationMask(side: Side, original: string) {
@@ -30,9 +31,10 @@ export function onDecorationSurface(
   y: number,
   vector = false,
   part?: GarmentPart,
+  exposed = false,
 ) {
   const outline = vector
-    ? garmentPartClip(side, part)
+    ? garmentPartClip(side, part, exposed)
     : (outlines[side] ??= new Path2D(hitOutline(side)));
   tester ??= document.createElement("canvas").getContext("2d");
   return tester?.isPointInPath(outline, x, y, "evenodd") ?? true;
@@ -94,8 +96,14 @@ function intersectsVectorSurface(path: Path2D, corners: Point[]) {
 
 const vectorFrames = new WeakMap<Path2D, WeakMap<Transform, boolean>>();
 /** Use the committed object's oriented rectangle, independently of camera and raster density. */
-export function fullyClippedFrame(side: Side, t: Transform, vector = false, part?: GarmentPart) {
-  const path = vector ? garmentPartClip(side, part) : undefined;
+export function fullyClippedFrame(
+  side: Side,
+  t: Transform,
+  vector = false,
+  part?: GarmentPart,
+  exposed = false,
+) {
+  const path = vector ? garmentPartClip(side, part, exposed) : undefined;
   let cache = clippedFrames[side];
   if (path) {
     cache = vectorFrames.get(path) ?? new WeakMap();
@@ -104,7 +112,7 @@ export function fullyClippedFrame(side: Side, t: Transform, vector = false, part
   const cached = cache.get(t);
   if (cached !== undefined) return cached;
   let clipped = false;
-  if (!onDecorationSurface(side, t.centerX, t.centerY, vector, part)) {
+  if (!onDecorationSurface(side, t.centerX, t.centerY, vector, part, exposed)) {
     const corners = objectCorners(t);
     // The front neckline is one convex hole inside the exterior silhouette.
     // Four corners in that hole imply that the whole oriented rectangle is inside.
@@ -128,15 +136,23 @@ export function SurfaceHits({
   children,
   vector = false,
   part,
+  exposed = false,
+  offset = 0,
 }: {
   side: Side;
   clipped: boolean;
   children: ReactNode;
   vector?: boolean;
   part?: GarmentPart;
+  exposed?: boolean;
+  offset?: number;
 }) {
   const id = useId();
-  const shape = clipped ? (vector ? garmentPartPath(side, part) : hitOutline(side)) : undefined;
+  const shape = clipped
+    ? vector
+      ? garmentPartPath(side, part, exposed)
+      : hitOutline(side)
+    : undefined;
   return (
     <>
       {clipped && (
@@ -156,10 +172,32 @@ export function SurfaceHits({
         className="ds-surface-hits"
         // Firefox otherwise hit-tests overflowing children outside this SVG clip.
         // The independent off-fabric editing targets live outside this container.
-        style={clipped ? { clipPath: "url(#" + id + ")", overflow: "clip" } : undefined}
+        style={
+          clipped
+            ? {
+                clipPath: "url(#" + id + ")",
+                overflow: "clip",
+                transform: offset ? `translateY(${(offset / profile.height) * 100}%)` : undefined,
+              }
+            : undefined
+        }
       >
         {children}
       </div>
     </>
+  );
+}
+
+// Do not expose selection handles or keyboard targets through the resting hood.
+// A layer entirely outside both cuts must retain its usual recovery grip.
+export function coveredByHood(side: Side, mode: HoodView, object: DesignObject) {
+  if (side !== "back") return false;
+  const { garmentPart: part, transform } = object;
+  if (mode === "hidden") return isHood(part);
+  return (
+    mode === "natural" &&
+    (part === "torso-full" || part === "torso") &&
+    fullyClippedFrame(side, transform, true, part) &&
+    !fullyClippedFrame(side, transform, true, part, true)
   );
 }

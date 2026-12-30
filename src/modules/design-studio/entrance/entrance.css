@@ -1,0 +1,129 @@
+.onyx-entering,
+.onyx-entering body {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+.onyx-entrance:not([hidden]) {
+  --paper: #0b2433;
+  --mark: min(69vw, 118dvh, 940px);
+  position: fixed;
+  inset: 0;
+  z-index: 2147483647;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  max-width: none;
+  max-height: none;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  touch-action: none;
+  cursor: progress;
+  direction: ltr;
+  isolation: isolate;
+  background: transparent;
+  color: var(--onyx-blue);
+}
+.onyx-entrance[data-theme="dark"] {
+  --paper: #161b20;
+}
+.onyx-entrance[data-theme="light"] {
+  --paper: #e8eff3;
+  color: var(--onyx-navy);
+}
+.onyx-entrance:not([hidden], [data-phase="cover"], [data-phase="uncover"]) {
+  background: var(--paper);
+}
+.onyx-page-paint {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  color: var(--paper);
+}
+@media (orientation: portrait) {
+  .onyx-entrance:not([hidden]) {
+    --mark: min(111vw, 118dvh, 920px);
+  }
+}
+.onyx-brush,
+.onyx-still {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  aspect-ratio: 16/9;
+  width: var(--mark);
+  pointer-events: none;
+}
+.onyx-brush {
+  contain: size;
+  visibility: hidden;
+}
+.onyx-brush canvas {
+  display: block;
+  max-width: none;
+}
+.onyx-entrance:not([data-phase="cover"], [data-phase="uncover"], [data-static]) .onyx-brush {
+  visibility: visible;
+}
+.onyx-entrance[data-static]:not([data-phase="cover"], [data-phase="uncover"]) .onyx-still {
+  background: currentColor;
+  mask: url("/brand/onyx-logo-blue.png") center/47% auto no-repeat;
+}
+.onyx-load-track {
+  position: absolute;
+  left: 50%;
+  top: calc(50% + var(--mark) * 0.162 + clamp(24px, 5vh, 48px));
+  transform: translateX(-50%);
+  width: clamp(112px, calc(var(--mark) * 0.24), 190px);
+  height: 6px;
+  border-radius: 20px;
+  overflow: hidden;
+  background: color-mix(in srgb, currentColor 22%, transparent);
+  transition: opacity 0.24s;
+}
+.onyx-load-track > span {
+  display: block;
+  height: 100%;
+  width: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #507fa1, #86bad6 88%, #bbdfef);
+  transform: translateX(calc((var(--loaded, 0) - 1) * 100%));
+  transition: transform 0.23s ease-out;
+}
+.onyx-load-track > span::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 26px;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, #e1f3fc);
+  animation: onyx-tip 0.85s ease-in-out infinite alternate;
+}
+@keyframes onyx-tip {
+  to {
+    opacity: 0.42;
+    transform: translateX(-10px);
+  }
+}
+.onyx-entrance:is([data-phase="cover"], [data-phase="uncover"], [data-phase="exit"])
+  .onyx-load-track {
+  opacity: 0;
+}
+.onyx-entrance[data-phase="exit"] :is(.onyx-brush, .onyx-still) {
+  opacity: 0;
+  transition: opacity 0.44s ease-in;
+}
+.onyx-entrance[data-static] * {
+  animation: none !important;
+  transition: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .onyx-entrance *,
+  .onyx-load-track > span::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}

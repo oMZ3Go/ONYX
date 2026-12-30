@@ -42,6 +42,7 @@ export function useStudioLanguage(dictionaries: StudioDictionaries) {
   }
   const names = { ar: "العربية", en: "English" };
   return {
+    switchLanguage,
     locale,
     copy,
     toggle: (

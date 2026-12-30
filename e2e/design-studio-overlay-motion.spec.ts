@@ -74,6 +74,8 @@ test("successive native overlays keep their own focus and leave the garment canv
   // sequence, including both selects and the on-garment picker.
   for (const control of [
     ".ds-image-edit",
+    ".ds-open-pixels",
+    ".ds-remove-background",
     ".ds-preview-target select",
     ".ds-part-field select",
     ".ds-part-pick",
@@ -132,9 +134,9 @@ test("the brush progressively reveals and retracts the live artwork window acros
   await opener.press("Enter");
   const dialog = page.locator("dialog.ds-image-preview:modal");
   await expect(dialog).toHaveAttribute("data-brushing", "true");
-  await expect(dialog).toHaveCSS("backdrop-filter", "blur(18px)");
+  await expect(dialog).toHaveCSS("backdrop-filter", "blur(14px)");
   expect(await dialog.evaluate((el) => getComputedStyle(el, "::backdrop").backdropFilter)).toBe(
-    "none",
+    "blur(2.5px)",
   );
   await dialog.locator("img").evaluate((image: HTMLImageElement) => image.decode());
   const bounds = (await dialog.boundingBox())!;
@@ -386,6 +388,9 @@ test.describe("touch previews", () => {
       page,
     }) => {
       await page.setViewportSize({ width, height });
+      await page.addInitScript(() =>
+        localStorage.setItem("onyx-studio-performance-v1", "balanced"),
+      );
       await page.goto(`/${locale}/design-studio`);
       await setStudioTheme(page, theme);
       await selectMobileTab(page, "artwork");
@@ -399,7 +404,7 @@ test.describe("touch previews", () => {
       await expect(dialog.locator(".ds-preview-image img")).toBeVisible();
       await expect(dialog.locator(".ds-preview-target")).toBeVisible();
       expect(await dialog.evaluate((el) => getComputedStyle(el, "::backdrop").backdropFilter)).toBe(
-        "none",
+        "blur(2.5px)",
       );
       await dialog.evaluate((el) =>
         Promise.all(el.getAnimations().map((animation) => animation.finished)).then(() => {}),

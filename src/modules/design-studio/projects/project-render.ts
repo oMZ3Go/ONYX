@@ -1,3 +1,5 @@
+import { drawLiftedHood } from "../editor/hood-paint";
+import { workingBack, workingHood, fitOpenedBack, type HoodView } from "../editor/hood-view";
 import { vectorRegistration } from "../editor/garment-parts";
 import { garmentPartClip } from "../editor/vector-hoodie";
 import type { DesignObject } from "../editor/document";
@@ -75,6 +77,36 @@ export async function renderThumbnails(
 // registered artwork and destination-over garment composition as the archive.
 export function renderReview(content: ProjectContent, signal: AbortSignal, paint: ProjectPaint) {
   return renderProofs(content, signal, registeredWidth, paint);
+}
+
+// On demand only. Working views are never saved as project thumbnails.
+export async function inspectBack(
+  content: ProjectContent,
+  signal: AbortSignal,
+  mode: Exclude<HoodView, "natural">,
+) {
+  const paint = new ProjectPaint(content, signal);
+  try {
+    return await canvas(registeredWidth, registeredHeight, async (ctx) => {
+      const body = new Image();
+      body.src = workingBack(content.project.garment.color);
+      await body.decode();
+      signal.throwIfAborted();
+      if (mode === "unfold") {
+        fitOpenedBack(ctx);
+        const hood = new Image();
+        hood.src = workingHood(content.project.garment.color);
+        await hood.decode();
+        drawLiftedHood(ctx, hood);
+      }
+      ctx.drawImage(body, 0, 0);
+      await paint.side(ctx, "back", undefined, mode);
+      signal.throwIfAborted();
+      return encode(ctx);
+    });
+  } finally {
+    paint.dispose();
+  }
 }
 
 async function renderProofs(

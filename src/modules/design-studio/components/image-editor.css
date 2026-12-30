@@ -30,7 +30,7 @@
     max-width: 100%;
   }
 }
-.ds-page button:is(.ds-image-edit, .ds-open-pixels) {
+.ds-page button:is(.ds-image-edit, .ds-open-pixels, .ds-remove-background, .ds-image-original) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -44,14 +44,16 @@
   color: var(--ds-text);
   cursor: pointer;
 }
-.ds-page .ds-transform-controls button:is(.ds-image-edit, .ds-open-pixels) {
+.ds-page
+  .ds-transform-controls
+  button:is(.ds-image-edit, .ds-open-pixels, .ds-remove-background, .ds-image-original) {
   width: 100%;
 }
-.ds-page :is(.ds-image-edit, .ds-open-pixels) svg {
+.ds-page :is(.ds-image-edit, .ds-open-pixels, .ds-remove-background, .ds-image-original) svg {
   width: 19px;
   height: 19px;
 }
-.ds-page :is(.ds-image-edit, .ds-open-pixels):hover {
+.ds-page :is(.ds-image-edit, .ds-open-pixels, .ds-remove-background, .ds-image-original):hover {
   background: var(--ds-chrome-hover);
 }
 .ds-page dialog.ds-image-editor {
@@ -297,10 +299,6 @@
 .ds-edit-polygon .ds-close-shape:not(:disabled) {
   background: var(--ds-chrome-selected);
 }
-.ds-image-preview:has(+ .ds-image-editor[open])::backdrop {
-  background: transparent;
-  backdrop-filter: none;
-}
 .ds-image-preview:has(+ .ds-image-editor[open]) {
   opacity: 0;
   pointer-events: none;
@@ -311,5 +309,177 @@
 @media (prefers-reduced-motion: reduce) {
   .ds-image-preview {
     transition: none;
+  }
+}
+
+@media (min-height: 521px) {
+  .ds-image-preview .ds-preview-body:has(.ds-remove-background) .ds-preview-image {
+    width: min(100%, 476px, max(120px, calc(100dvh - 420px)));
+  }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .ds-image-preview .ds-preview-metadata:has(.ds-remove-background) {
+    max-height: 107px;
+    overflow: auto;
+    align-content: flex-start;
+  }
+  .ds-image-preview .ds-preview-metadata:has(.ds-remove-background) button {
+    padding-inline: 6px;
+    min-height: 36px;
+    font-size: 0.73rem;
+  }
+}
+.ds-image-preview .ds-preview-metadata:has(.ds-remove-background) {
+  align-items: center;
+  gap: 6px 9px;
+}
+.ds-image-preview .ds-preview-metadata .ds-image-original {
+  font-size: 0.8rem;
+}
+
+.ds-preview-edit-actions {
+  display: contents;
+}
+/* Keep actions together and leave room for a notice above the modal. */
+@media (max-width: 519px) and (min-height: 701px) {
+  .ds-page .ds-image-preview .ds-preview-body:has(.ds-remove-background) {
+    row-gap: 7px;
+    padding-block: 9px;
+  }
+  /* Reserve the heading, two-line shortcuts, placement controls and a
+     62px touch notification above the centered dialog. */
+  .ds-page .ds-image-preview .ds-preview-body:has(.ds-remove-background) .ds-preview-image {
+    max-width: max(152px, calc(100dvh - 548px));
+  }
+  .ds-page .ds-image-preview .ds-preview-metadata:has(.ds-remove-background) {
+    row-gap: 4px;
+  }
+  .ds-page .ds-image-preview .ds-preview-edit-actions {
+    display: flex;
+    flex-basis: 100%;
+    justify-content: center;
+    gap: 7px;
+    min-width: 0;
+  }
+  .ds-page .ds-image-preview .ds-preview-edit-actions button {
+    min-height: 44px;
+    padding-inline: 7px;
+    gap: 4px;
+    font-size: 13px;
+  }
+}
+
+.ds-raster-actions {
+  container: raster / inline-size;
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+}
+.ds-raster-primary {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.45fr);
+  border-radius: 10px;
+  background: var(--ds-control);
+  padding: 2px;
+  position: relative;
+}
+.ds-raster-primary::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 35.6%;
+  inset-block: 12px;
+  width: 1px;
+  background: var(--ds-line);
+}
+.ds-page .ds-transform-controls .ds-raster-actions button {
+  min-height: 44px;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  padding: 5px 7px;
+  line-height: 1.35;
+  gap: 8px;
+  font-size: 0.84rem;
+  font-weight: 620;
+  transition: background var(--motion-fast);
+}
+.ds-page .ds-transform-controls .ds-raster-actions button svg {
+  color: var(--ds-icon-accent);
+  flex: none;
+  inline-size: 19px;
+  height: 19px;
+}
+.ds-page .ds-transform-controls .ds-raster-actions .ds-remove-background {
+  background: color-mix(in srgb, var(--ds-accent) 14%, transparent);
+  color: var(--ds-accent);
+}
+.ds-page .ds-transform-controls .ds-raster-actions button:is(:hover, :focus-visible):enabled {
+  background: var(--ds-chrome-hover);
+}
+.ds-page
+  .ds-transform-controls
+  .ds-raster-actions
+  button:is(:active, [aria-expanded="true"]):enabled {
+  background: var(--ds-chrome-selected);
+  box-shadow: inset 0 -2px var(--ds-icon-accent);
+}
+.ds-raster-actions button:focus-visible {
+  outline: 2px solid var(--ds-icon-accent);
+  outline-offset: 1px;
+}
+.ds-raster-actions button:disabled {
+  opacity: 0.52;
+  cursor: default;
+}
+.ds-transform-controls .ds-part-control:has([aria-expanded]) {
+  border-block-start: 1px solid var(--ds-line);
+  padding-block-start: 10px;
+}
+@container raster (width < 265px) {
+  .ds-raster-primary {
+    grid-template-columns: 1fr;
+  }
+  .ds-raster-primary::before {
+    inset-inline: 10px;
+    inset-block-start: 50%;
+    width: auto;
+    height: 1px;
+  }
+  .ds-page .ds-transform-controls .ds-raster-actions button {
+    justify-content: flex-start;
+    padding-inline: 12px;
+  }
+}
+.ds-page .ds-image-preview .ds-preview-edit-actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+  flex-basis: 100%;
+  max-width: 490px;
+}
+.ds-page .ds-image-preview .ds-preview-edit-actions button {
+  min-height: 44px;
+  min-width: 0;
+  white-space: normal;
+  font-size: 0.8rem;
+  line-height: 1.2;
+  padding: 4px;
+  gap: 4px;
+}
+.ds-page .ds-image-preview .ds-preview-edit-actions button svg {
+  flex: none;
+  width: 17px;
+}
+@media (max-width: 519px) and (max-height: 700px),
+  (max-height: 520px) and (orientation: landscape) {
+  .ds-page .ds-image-preview .ds-preview-edit-actions {
+    grid-template-columns: 1fr;
+    width: 100%;
+  }
+}
+@media (max-width: 410px) and (min-height: 701px) {
+  .ds-page .ds-image-preview .ds-preview-edit-actions button {
+    flex-direction: column;
+    gap: 2px;
   }
 }

@@ -39,7 +39,7 @@ export async function composePortableDesign(page: Page) {
   await page.locator(".ds-seam-control input").check();
   await page
     .locator(".ds-properties")
-    .getByRole("button", { name: "Design Placement", exact: true })
+    .getByRole("button", { name: "Placement", exact: true })
     .click();
   await page
     .getByRole("button", { name: "Create mirrored copy · Left ↔ right", exact: true })

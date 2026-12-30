@@ -181,7 +181,7 @@ for (const locale of ["en", "ar"] as const) {
             expect(layers.native).toBe(false);
             expect(layers.blur).toBe(
               (
-                { low: "none", balanced: "blur(6px)", high: "blur(18px)" } as Record<string, string>
+                { low: "none", balanced: "blur(5px)", high: "blur(14px)" } as Record<string, string>
               )[(await page.locator(".ds-page").getAttribute("data-performance"))!],
             );
             await capture(

@@ -1,3 +1,5 @@
+import type { DesignObject } from "../editor/document";
+import { hoodTarget } from "../editor/hood-view";
 import { textLimits, type TextSettings } from "../editor/text-model";
 import type { ShapeType } from "../editor/vector-catalog";
 import type { ShapeCreationPaint } from "../editor/vector-model";
@@ -10,10 +12,11 @@ export type VectorInspection =
   | ({ kind: "shape"; type: ShapeType } & ShapeCreationPaint)
   | { kind: "sticker"; id: string; colors?: readonly string[] };
 
+export type PreparedImage = ReturnType<EditorController["prepareImage"]>;
 export type PlacementDraft = (
   | VectorInspection
-  | { kind: "artwork"; id: string; edit?: ImageDraft }
-  | { kind: "upload"; id: string; edit?: ImageDraft }
+  | { kind: "artwork"; id: string; edit?: ImageDraft; prepared?: PreparedImage }
+  | { kind: "upload"; id: string; edit?: ImageDraft; prepared?: PreparedImage }
   | { kind: "text"; settings: TextSettings }
 ) & { garmentPart?: GarmentPart };
 
@@ -23,12 +26,26 @@ export type PlaceDraft = (
   activation?: { currentTarget: HTMLButtonElement; timeStamp: number },
 ) => string | null;
 
-export function insertDraft(controller: EditorController, draft: PlacementDraft, side: Side) {
+export function insertDraft(
+  controller: EditorController,
+  draft: PlacementDraft,
+  side: Side,
+): DesignObject {
+  if (!Object.hasOwn(draft, "garmentPart"))
+    draft = {
+      ...draft,
+      garmentPart: hoodTarget(side, controller.getSnapshot().project),
+    };
   switch (draft.kind) {
     case "artwork":
-      return controller.add(side, draft.id, draft.garmentPart, draft.edit);
+      return (
+        draft.prepared?.commit() ?? controller.add(side, draft.id, draft.garmentPart, draft.edit)
+      );
     case "upload":
-      return controller.addUpload(side, draft.id, draft.garmentPart, draft.edit);
+      return (
+        draft.prepared?.commit() ??
+        controller.addUpload(side, draft.id, draft.garmentPart, draft.edit)
+      );
     case "shape":
       return controller.addShape(side, draft.type, draft, draft.garmentPart);
     case "sticker":

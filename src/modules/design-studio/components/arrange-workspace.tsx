@@ -7,7 +7,8 @@ import {
   type PerformanceMode,
   type PerformanceQuality,
 } from "../performance-policy";
-import type { LocalizedStudioProps } from "../types";
+import { WelcomeAppearance } from "./appearance-control";
+import type { WorkspaceTheme, LocalizedStudioProps } from "../types";
 import { useStudioGuides } from "../use-studio-guides";
 import { rotationCopy } from "../editor/rotation-copy";
 import { arrangementCopy } from "./arrangement-copy";
@@ -25,6 +26,8 @@ interface Props extends LocalizedStudioProps {
   open: boolean;
   onClosed: () => void;
   onboarding: boolean;
+  theme: WorkspaceTheme;
+  onTheme: (theme: WorkspaceTheme) => void;
   clip: boolean;
   onClip: (clip: boolean) => void;
   performanceMode: PerformanceMode;
@@ -42,6 +45,8 @@ export function ArrangeWorkspace({
   open,
   onClosed,
   onboarding,
+  theme,
+  onTheme,
   clip,
   onClip,
   performanceMode,
@@ -75,7 +80,8 @@ export function ArrangeWorkspace({
   ] as const;
   function close(confirm = false) {
     if (!confirm || !onboarding) onPreview(null);
-    if (onboarding) setDismissed(confirm ? draft : layout);
+    if (onboarding)
+      setDismissed(confirm && draft !== layout ? draft : { ...layout, followLocale: true });
     else if (confirm) {
       if (draft !== layout) onChange(() => draft);
     } else {
@@ -133,6 +139,7 @@ export function ArrangeWorkspace({
           </div>
         )}
         <div className="ds-arrange-scroll" key={settings ? "settings" : "layout"}>
+          {onboarding && <WelcomeAppearance theme={theme} copy={copy} onTheme={onTheme} />}
           {settings ? (
             <div className="ds-arrange-settings">
               {options.map(([key, label, icon]) => (
@@ -194,12 +201,13 @@ export function ArrangeWorkspace({
               type="button"
               className="ds-arrange-reset"
               onClick={() => {
-                change(
-                  defaultDesktopLayout(
+                change({
+                  ...defaultDesktopLayout(
                     Math.max(260, Math.min(320, Math.round(window.innerWidth * 0.26))),
-                    locale === "ar" ? "right" : "left",
+                    locale === "ar" ? "left" : "right",
                   ),
-                );
+                  followLocale: true,
+                });
                 setSettings(false);
               }}
             >

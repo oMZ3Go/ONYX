@@ -2,10 +2,10 @@ import { isMaster, masterLimits } from "../pixels/png";
 import { projectId, type EditorProject } from "../editor/document";
 import { displayFileName, uploadPolicy } from "../editor/upload-policy";
 import { parseEditorProject } from "../editor/validation";
+import type { ViewMode } from "../types";
 import type { ProjectContent, ProjectSummary } from "./project-types";
 
-export type StorageIssue =
-  "conflict" | "corrupt" | "unavailable" | "quota" | "missing" | "invalid" | "draft-limit";
+export type StorageIssue = "conflict" | "corrupt" | "unavailable" | "quota" | "missing" | "invalid";
 
 export class ProjectStorageError extends Error {
   constructor(
@@ -27,8 +27,11 @@ export function normalizeProjectName(value: string) {
 
 type Metadata = Omit<ProjectSummary, "previews">;
 export interface DraftSummary extends Metadata {
+  view?: ViewMode;
   projectId: string | null;
   projectVersion: number | null;
+  clean?: boolean;
+  capturedAt?: number;
 }
 type Previews = ProjectSummary["previews"];
 interface SaveRequest {
@@ -39,9 +42,11 @@ interface SaveRequest {
   previews: Previews;
 }
 interface DraftRequest extends Omit<SaveRequest, "previews"> {
+  view?: ViewMode;
   projectId: string | null;
   projectVersion: number | null;
-  replace?: { id: string; version: number };
+  clean?: boolean;
+  capturedAt?: number;
 }
 
 interface BinaryRef {
@@ -55,6 +60,14 @@ interface StoredContent {
   resources: [url: string, ref: BinaryRef][];
   digests: string[];
 }
+// Reserved key, outside the project ID namespace. No schema upgrade or
+// destructive migration of legacy draft records is necessary.
+const blankIntent = "recovery/blank";
+// Never discard a healthy older design in favour of a known corrupt revision.
+// The observation lives only in this tab and is checked again under the write lock.
+const unreadable = new Map<string, number>();
+export const captureTime = () => performance.timeOrigin + performance.now();
+
 const stores = ["projects", "drafts", "documents", "blobs", "previews"];
 const databaseName = "onyx-designs";
 const digestCache = new WeakMap<Blob, Promise<string>>();
@@ -128,7 +141,11 @@ async function transaction<T>(
 ) {
   try {
     const db = await database();
-    const tx = db.transaction(tables, mode);
+    const tx = db.transaction(
+      tables,
+      mode,
+      mode === "readwrite" && tables.includes("drafts") ? { durability: "strict" } : undefined,
+    );
     const complete = new Promise<void>((resolve, reject) => {
       tx.oncomplete = () => resolve();
       tx.onabort = () => reject(tx.error ?? new ProjectStorageError("unavailable"));
@@ -234,6 +251,8 @@ async function writeContent<T>(
   data: Prepared,
   work: (tx: IDBTransaction, bytes: Map<string, ArrayBuffer>) => Promise<T>,
 ) {
+  // Catalog-only edits can enter the write transaction immediately on pagehide.
+  if (!data.blobs.size) return update((tx) => work(tx, new Map()));
   // WebKit's private stores can reject Blob/File with UnknownError. Native
   // binary ArrayBuffers work there. Only materialize bytes missing from IDB.
   const missing = await transaction(["blobs"], "readonly", async (tx) => {
@@ -401,7 +420,9 @@ async function update<T>(work: (tx: IDBTransaction) => Promise<T>) {
   return value;
 }
 function newest<T extends Metadata>(values: T[]) {
-  return values.sort((a, b) => b.modified.localeCompare(a.modified) || a.id.localeCompare(b.id));
+  return values.sort(
+    (a, b) => String(b.modified).localeCompare(String(a.modified)) || a.id.localeCompare(b.id),
+  );
 }
 
 async function load(id: string) {
@@ -463,6 +484,15 @@ export const projectRepository = {
       );
     });
   },
+  async linkedProject(draft: DraftSummary): Promise<ProjectSummary | null> {
+    if (!draft.projectId) return null;
+    const id = draft.projectId;
+    return transaction(["projects", "previews"], "readonly", async (tx) => {
+      const row: Metadata | undefined = await result(tx.objectStore("projects").get(id));
+      if (!row || row.version !== draft.projectVersion) return null;
+      return { ...row, previews: await previewsOf(tx, id) };
+    });
+  },
   async save({
     id,
     expectedVersion,
@@ -494,6 +524,12 @@ export const projectRepository = {
       checkVersion(original, version);
       const row = { ...metadata(id, name, original), previewRecipe: original.previewRecipe };
       await result(tx.objectStore("projects").put(row));
+      const drafts = tx.objectStore("drafts");
+      const entries: DraftSummary[] = await result(drafts.getAll());
+      for (const draft of entries) {
+        if (draft.projectId === id && draft.projectVersion === version)
+          await result(drafts.put({ ...draft, name: row.name, projectVersion: row.version }));
+      }
       return { ...row, previews: await previewsOf(tx, id) };
     });
   },
@@ -525,38 +561,95 @@ export const projectRepository = {
     });
   },
   remove: (id: string, version: number) => update((tx) => erase(tx, "projects", id, version)),
+  async startupDrafts(): Promise<DraftSummary[] | null> {
+    return transaction(["drafts", "previews"], "readonly", async (tx) => {
+      if (await result(tx.objectStore("previews").get(blankIntent))) return null;
+      return newest(await result(tx.objectStore("drafts").getAll()));
+    });
+  },
+  async chooseBlank(blank: boolean, at = captureTime()) {
+    return transaction(["drafts", "previews"], "readwrite", async (tx) => {
+      const store = tx.objectStore("previews");
+      const intent = await result(store.get(blankIntent));
+      if (!blank && !intent) return;
+      const records: DraftSummary[] = await result(tx.objectStore("drafts").getAll());
+      if (records.some((row) => (row.capturedAt ?? 0) > at) || intent > at)
+        throw new ProjectStorageError("conflict");
+      if (blank) await result(store.put(at, blankIntent));
+      else await result(store.delete(blankIntent));
+    });
+  },
   async listDrafts(): Promise<DraftSummary[]> {
     return transaction(["drafts"], "readonly", async (tx) =>
       newest(await result(tx.objectStore("drafts").getAll())),
     );
   },
   async loadDraft(id: string) {
-    const { summary, data } = await transaction(stores, "readonly", async (tx) => ({
-      summary: await required<DraftSummary>(tx, "drafts", id),
-      data: await readContent(tx, documentKey("drafts", id)),
-    }));
-    return { summary, content: await restore(data) };
+    let version: number | undefined;
+    try {
+      const { summary, data } = await transaction(stores, "readonly", async (tx) => {
+        const summary = await required<DraftSummary>(tx, "drafts", id);
+        version = summary.version;
+        return { summary, data: await readContent(tx, documentKey("drafts", id)) };
+      });
+      const content = await restore(data);
+      unreadable.delete(id);
+      return { summary, content };
+    } catch (error) {
+      if (version !== undefined && error instanceof ProjectStorageError && error.code === "corrupt")
+        unreadable.set(id, version);
+      throw error;
+    }
   },
   async writeDraft({
     id,
     expectedVersion,
     projectId,
     projectVersion,
+    view,
     name,
     content,
-    replace,
+    clean = false,
+    capturedAt = captureTime(),
   }: DraftRequest) {
     const data = await prepare(content, projectId ?? content.project.id);
     return writeContent(data, async (tx, bytes) => {
       const drafts = tx.objectStore("drafts");
       const previous: DraftSummary | undefined = await result(drafts.get(id));
       checkVersion(previous, expectedVersion);
-      const full = !previous && (await result(drafts.count())) >= 2;
-      if (full && !replace) throw new ProjectStorageError("draft-limit");
-      const row = { ...metadata(id, name, previous), projectId, projectVersion };
+      const rows: DraftSummary[] = newest(await result(drafts.getAll()));
+      const choices = tx.objectStore("previews");
+      // Compare under the same lock as the write, after asynchronous hashing.
+      // A late capture cannot evict a newer design or undo a blank choice.
+      if (
+        (await result(choices.get(blankIntent))) > capturedAt ||
+        rows.some(
+          (row) =>
+            (row.capturedAt ?? 0) > capturedAt ||
+            (projectId && row.projectId === projectId && row.id !== id && !previous),
+        )
+      )
+        throw new ProjectStorageError("conflict");
+      const row: DraftSummary = {
+        ...metadata(id, name, previous),
+        projectId,
+        projectVersion,
+        view,
+        clean,
+        capturedAt,
+      };
+      const last = Date.parse(rows[0]?.modified ?? "");
+      if (last >= Date.parse(row.modified)) row.modified = new Date(last + 1).toISOString();
       await putContent(tx, documentKey("drafts", id), data, bytes);
-      if (full && replace) await erase(tx, "drafts", replace.id, replace.version);
       await result(drafts.put(row));
+      // Retire only after the new owner and all binary dependencies are present.
+      // Any abort rolls the entire rotation back, including reference collection.
+      if (!previous && rows.length >= 2) {
+        const oldest =
+          rows.find((item) => unreadable.get(item.id) === item.version) ?? rows[rows.length - 1]!;
+        await erase(tx, "drafts", oldest.id, oldest.version);
+      }
+      await result(choices.delete(blankIntent));
       return row;
     });
   },

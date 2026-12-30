@@ -1,8 +1,8 @@
 /* The painted backdrop is independent of UI tint and customer paint. */
 .ds-page[data-theme] {
-  --ds-surface-blur: 6px;
+  --ds-surface-blur: 5px;
   --ds-depth: var(--ds-rim), 0 6px 18px var(--ds-shadow);
-  --ds-popup-blur: 6px;
+  --ds-popup-blur: var(--ds-surface-blur);
   --ds-panel-field: color-mix(in srgb, var(--ds-control) 72%, var(--ds-panel));
   --ds-section: transparent;
   --ds-section-heading: transparent;
@@ -13,14 +13,13 @@
   --ds-popup-fill: var(--ds-window);
 }
 .ds-page[data-performance="high"] {
-  --ds-overlay-scrim: rgb(2 12 20 / 54%);
   --ds-overlay-enter: 400ms;
   --ds-overlay-exit: 300ms;
-  --ds-surface-blur: 18px;
-  --ds-popup-blur: 16px;
+  --ds-surface-blur: 14px;
+  --ds-popup-blur: var(--ds-surface-blur);
   --ds-menu-tint: 82%;
-  --ds-glass: color-mix(in srgb, var(--ds-panel) 69%, transparent);
-  --ds-rail-fill: color-mix(in srgb, var(--ds-panel) 74%, transparent);
+  --ds-glass: color-mix(in srgb, var(--ds-panel) 81%, transparent);
+  --ds-rail-fill: color-mix(in srgb, var(--ds-panel) 82%, transparent);
   --ds-window: color-mix(in srgb, var(--ds-panel) 86%, transparent);
   --ds-window-well: var(--ds-window);
   --ds-bar: color-mix(in srgb, var(--ds-bg) 82%, transparent);
@@ -38,8 +37,7 @@
   --ds-layout-time: 0ms;
 }
 .ds-page[data-performance="high"][data-theme="light"] {
-  --ds-glass: rgb(250 252 253 / 79%);
-  --ds-overlay-scrim: rgb(24 43 53 / 32%);
+  --ds-glass: rgb(250 252 253 / 86%);
 }
 .ds-page[data-theme="light"] {
   --ds-surface-edge: rgb(26 54 81 / 24%);
@@ -134,13 +132,7 @@
 @supports (backdrop-filter: blur(2px)) {
   @media (forced-colors: none) {
     .ds-page[data-performance]:not([data-performance="low"])
-      :is(
-        .ds-mobile-sheet,
-        .ds-workflow,
-        .ds-project-notice,
-        dialog.ds-overlay,
-        .ds-project-dialog
-      ),
+      :is(.ds-mobile-sheet, .ds-workflow, .ds-project-notice),
     .ds-page[data-focus]:not([data-performance="low"])
       .ds-canvas
       :is(.ds-command-bank, .ds-workspace-actions, .ds-context-toolbar) {
@@ -382,18 +374,6 @@
   }
 }
 
-.ds-page .ds-project-notice {
-  padding: 4px 6px 4px 10px;
-  max-width: min(485px, 100%);
-  overflow: clip;
-  border-radius: var(--ds-surface-radius);
-}
-.ds-page .ds-project-notice[data-tone="success"] > svg {
-  color: var(--ds-success);
-}
-.ds-page .ds-project-notice[data-tone="warning"] > svg {
-  color: var(--ds-warning);
-}
 .ds-notice-timer {
   position: absolute;
   bottom: 0;
@@ -421,13 +401,16 @@
   animation: none;
 }
 
-/* Keep the backdrop on the surface itself throughout brush and sheet transitions.
-   A full-window filter on ::backdrop would also blur the uncovered design. */
+/* Surface glass is independent of the full-page modal scrim. */
 @supports (backdrop-filter: blur(1px)) {
   @media (forced-colors: none) {
     .ds-page[data-performance="high"] {
-      --ds-popup-blur: var(--ds-surface-blur);
-      --ds-window: color-mix(in srgb, var(--ds-panel) 84%, transparent);
+      --ds-window-edge: color-mix(in srgb, var(--ds-text) 19%, transparent);
+      --ds-window: color-mix(in srgb, var(--ds-panel) 90%, transparent);
+    }
+    .ds-page[data-performance="high"] dialog.ds-overlay:modal:not([data-covered]) {
+      backdrop-filter: blur(var(--ds-surface-blur));
+      border-color: var(--ds-window-edge);
     }
     .ds-page[data-performance="high"]
       :is(
@@ -438,8 +421,7 @@
         .ds-command-bank,
         .ds-context-toolbar,
         .ds-workspace-actions,
-        .ds-project-notice,
-        dialog.ds-overlay
+        .ds-project-notice
       ) {
       background-color: var(--ds-rail-fill);
       backdrop-filter: blur(var(--ds-surface-blur));
@@ -458,6 +440,10 @@
   }
 }
 @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  .ds-page[data-performance="high"] {
+    --ds-surface-blur: 0px;
+    --ds-window: var(--ds-panel);
+  }
   .ds-page[data-performance="high"] :is(.ds-upper-trigger, .ds-mobile-menu) {
     backdrop-filter: none;
     background: var(--ds-panel);

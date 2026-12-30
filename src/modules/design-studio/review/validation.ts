@@ -139,7 +139,7 @@ export async function validateReview(
   catalog: StudioCatalog,
   signal: AbortSignal,
   paint?: ProjectPaint,
-  onInk?: (face: Side, incoming: boolean) => void,
+  onInk?: (face: Side, incoming: boolean, part?: DesignObject["garmentPart"]) => void,
 ): Promise<ReviewIssue[]> {
   signal.throwIfAborted();
   const { project } = content;
@@ -195,17 +195,18 @@ export async function validateReview(
       const { id } = object;
       try {
         ctx.clearRect(0, 0, registeredWidth, registeredHeight);
-        await renderer.side(ctx, side, id);
+        // Count ink on the full material even when the resting hood conceals it.
+        await renderer.side(ctx, side, id, "coverage");
         signal.throwIfAborted();
         const native = hasInk(ctx, object);
-        if (native) onInk?.(side, false);
+        if (native) onInk?.(side, false, object.garmentPart);
         const target = otherSide(side);
         if (object.seamWrap && (!native || onInk)) {
           ctx.clearRect(0, 0, registeredWidth, registeredHeight);
-          await renderer.side(ctx, target, id);
+          await renderer.side(ctx, target, id, "coverage");
           signal.throwIfAborted();
           if (hasInk(ctx)) {
-            onInk?.(target, true);
+            onInk?.(target, true, object.garmentPart);
             continue;
           }
         }

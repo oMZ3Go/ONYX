@@ -5,7 +5,7 @@ import type { Locale } from "@/i18n/config";
 import { useStudioDialog, clickedBackdrop } from "../components/use-studio-dialog";
 import { StudioOverlayHeading } from "../components/studio-overlay-heading";
 import { reviewCopy } from "./copy";
-import type { ReviewSize } from "./sizes";
+import { centimeter, type ReviewSize } from "./sizes";
 
 export function SizeGuide({
   sizes,
@@ -22,12 +22,13 @@ export function SizeGuide({
 }) {
   const labels = reviewCopy[locale];
   const [choice, setChoice] = useState(selected);
+  const [page, setPage] = useState(0);
   const title = useId();
   const [open, setOpen] = useState(true);
   const ref = useStudioDialog(open, onClosed);
   const close = () => setOpen(false);
   const fields = (["chest", "length", "sleeve", "shoulder"] as const).filter((key) =>
-    sizes.some((size) => size.measurements?.[key] !== undefined),
+    sizes.some((size) => (size.measurements?.[key] ?? 0) > 0),
   );
   return (
     <dialog
@@ -50,7 +51,7 @@ export function SizeGuide({
         icon="garmentOutline"
         onClose={close}
       />
-      <div className="ds-size-body">
+      <div className="ds-size-body" data-measured={!!fields.length}>
         <svg
           viewBox="0 0 310 165"
           aria-hidden="true"
@@ -100,38 +101,44 @@ export function SizeGuide({
         <p>
           {labels.chest} ↔ · {labels.length} ↕
         </p>
+        {!fields.length && <p className="ds-measuring-hint">{labels.how}</p>}
         {fields.length ? (
-          <table>
-            <caption>{labels.measure}</caption>
-            <thead>
-              <tr>
-                <th scope="col">{labels.size}</th>
-                {fields.map((key) => (
-                  <th key={key} scope="col">
-                    {labels[key]}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {sizes.map(({ id, label, measurements: m }) => (
-                <tr key={id} data-selected={choice === id}>
-                  <th scope="row">{label}</th>
-                  {fields.map((key) => (
-                    <td key={key}>
-                      {m?.[key] !== undefined ? (
-                        <bdi>
-                          {m[key].toLocaleString(locale)} {m.unit}
-                        </bdi>
-                      ) : (
-                        "—"
-                      )}
-                    </td>
+          <div className="ds-size-chart">
+            <table>
+              <caption className="ds-accessible-help">{labels.measure}</caption>
+              <thead>
+                <tr>
+                  <th scope="col">{labels.cm}</th>
+                  {fields.slice(page, page + 2).map((key) => (
+                    <th key={key} scope="col">
+                      {labels[key]}
+                    </th>
                   ))}
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {sizes.map(({ id, label, measurements: m }) => (
+                  <tr key={id} data-selected={choice === id}>
+                    <th scope="row">{label}</th>
+                    {fields.slice(page, page + 2).map((key) => (
+                      <td key={key}>
+                        {m?.[key] !== undefined && m[key] > 0 ? (
+                          <bdi>{centimeter(m[key], m.unit, locale)}</bdi>
+                        ) : (
+                          "—"
+                        )}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {fields.length > 2 && (
+              <button type="button" onClick={() => setPage(page === 0 ? 2 : 0)}>
+                {page === 0 ? labels.next : labels.previous}
+              </button>
+            )}
+          </div>
         ) : (
           <p className="ds-measurements-unavailable">{labels.missing}</p>
         )}
@@ -155,7 +162,7 @@ export function SizeGuide({
         <button
           type="button"
           className="ds-overlay-primary"
-          disabled={!choice}
+          disabled={!sizes.some((s) => s.id === choice && s.available)}
           onClick={() => {
             if (choice) {
               onSelect(choice);
@@ -164,8 +171,8 @@ export function SizeGuide({
           }}
         >
           <StudioIcon name="check" />
-          {labels.size}
-          {choice && " · " + choice}
+          {labels.useSize}
+          {choice && " · " + sizes.find((s) => s.id === choice)?.label}
         </button>
       </footer>
     </dialog>

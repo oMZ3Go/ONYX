@@ -8,13 +8,16 @@ import { projectId } from "../editor/document";
 import { activeResources } from "./active-resources";
 import { projectCopy } from "./project-copy";
 import type { ProjectAnswer, ProjectQuestion } from "./project-dialog";
-import { projectRepository as db, type DraftSummary } from "./project-repository";
 import {
-  editableSignature,
-  prepareProject,
-  sessionOf,
-  type ProjectSession,
-} from "./project-session";
+  bindRecovery,
+  checkpointDraft,
+  latestRecovery,
+  prepareRecovery,
+  readRecovery,
+  signatureOf,
+} from "./recovery";
+import { captureTime, projectRepository as db, type DraftSummary } from "./project-repository";
+import { editableSignature, prepareProject, sessionOf } from "./project-session";
 import { captureProject, type ProjectContent, type ProjectSummary } from "./project-types";
 
 function issue(error: unknown) {
@@ -39,39 +42,6 @@ function download(blob: Blob, name: string) {
   link.remove();
   window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
 }
-function discardRecovery(session: ProjectSession) {
-  session.draftWork = session.draftWork
-    .catch(() => {})
-    .then(async () => {
-      if (session.draftVersion !== null) {
-        await db.removeDraft(session.draftId, session.draftVersion);
-        session.draftVersion = null;
-      }
-    });
-  return session.draftWork;
-}
-function queueDraft(
-  session: ProjectSession,
-  content: ProjectContent,
-  name: string,
-  replace?: DraftSummary,
-) {
-  session.draftWork = session.draftWork
-    .catch(() => {})
-    .then(async () => {
-      const saved = await db.writeDraft({
-        id: session.draftId,
-        expectedVersion: session.draftVersion,
-        name,
-        content,
-        projectId: session.saved?.id ?? null,
-        projectVersion: session.saved?.version ?? null,
-        replace,
-      });
-      session.draftVersion = saved.version;
-    });
-  return session.draftWork;
-}
 type Prompt = { key: number; question: ProjectQuestion; answer: (answer: ProjectAnswer) => void };
 
 export function useProjectWorkspace(
@@ -94,7 +64,9 @@ export function useProjectWorkspace(
   const session = useMemo(() => sessionOf(controller), [controller]);
   useSyncExternalStore(session.subscribe, session.snapshot, session.snapshot);
   const dirty = session.checkpoint !== signature;
-  const savedVersion = session.saved?.version;
+  const [ready, setReady] = useState(() => session.startupComplete);
+  const [restored, setRestored] = useState<"latest" | "previous">();
+  const { install: installEditor, catalog } = editor;
   const [items, setItems] = useState<ProjectSummary[]>([]);
   const [drafts, setDrafts] = useState<DraftSummary[]>([]);
   const [listState, setListState] = useState<"loading" | "ready" | "error">("loading");
@@ -112,29 +84,89 @@ export function useProjectWorkspace(
   const requestSave = useRef<() => void>(() => {});
   const flushOnLeave = useRef<() => void>(() => {});
   useEffect(() => {
+    if (ready) return;
+    const job = new AbortController();
+    const timeout = window.setTimeout(() => {
+      job.abort();
+      session.startupComplete = true;
+      setReady(true);
+    }, 12000);
+    void latestRecovery(catalog, job.signal)
+      .then((result) => {
+        if (!result) return;
+        if ("blank" in result) {
+          if (!job.signal.aborted) session.skipWelcome = true;
+          return;
+        }
+        if (
+          job.signal.aborted ||
+          operation.current ||
+          signatureOf(controller) !== session.checkpoint
+        ) {
+          result.next.uploads.dispose();
+          return;
+        }
+        // Changing controllers tears down this effect. Release the startup gate
+        // in the same commit, before cleanup can cancel the finalizer.
+        setReady(true);
+        setRestored(sessionOf(result.next).recovered);
+        installEditor(result.next, result.resources);
+      })
+      .catch(() => {
+        /* No usable recovery. Retain the working template. */
+      })
+      .finally(() => {
+        if (job.signal.aborted) return;
+        clearTimeout(timeout);
+        session.startupComplete = true;
+        setReady(true);
+      });
+    return () => {
+      clearTimeout(timeout);
+      job.abort();
+    };
+  }, [catalog, controller, installEditor, ready, session]);
+  useEffect(() => {
+    if (!restored) return;
+    const restoredProject = controller.getSnapshot().project;
+    const restoredUploads = controller.uploads.getSnapshot();
+    const retire = () => {
+      const state = controller.getSnapshot();
+      if (
+        state.editingText ||
+        ((state.project !== restoredProject ||
+          controller.uploads.getSnapshot() !== restoredUploads) &&
+          signatureOf(controller) !== session.restoreSignature)
+      )
+        setRestored(undefined);
+    };
+    const stop = controller.subscribe(retire);
+    const uploads = controller.uploads.subscribe(retire);
+    return () => {
+      stop();
+      uploads();
+    };
+  }, [controller, restored, session]);
+  useEffect(() => {
+    if (!libraryOpen) return;
     let mounted = true,
       generation = 0;
     async function refresh() {
       const n = ++generation;
       try {
-        const [projects, recovery] = await Promise.all([
-          libraryOpen ? db.list() : null,
-          db.listDrafts(),
-        ]);
+        const [projects, recovery] = await Promise.all([db.list(), db.listDrafts()]);
         // The repository publishes synchronously when the transaction commits.
         // Let this tab paint the confirmed exit before removing its DOM node.
         if (removal.current) await removal.current;
         if (mounted && n === generation) {
-          if (projects) {
-            setItems((existing) => {
-              const known = new Map(existing.map((item) => [item.id, item]));
-              return projects.map((item) => {
-                const current = known.get(item.id);
-                return current?.version === item.version ? current : item;
-              });
+          setItems((existing) => {
+            const known = new Map(existing.map((item) => [item.id, item]));
+            return projects.map((item) => {
+              const current = known.get(item.id);
+              return current?.version === item.version ? current : item;
             });
-            setListState("ready");
-          }
+          });
+          setListState("ready");
           setDrafts(recovery);
         }
       } catch {
@@ -162,36 +194,40 @@ export function useProjectWorkspace(
     session.protectOnUnload(dirty);
   }, [session, dirty]);
   useEffect(() => {
+    if (!ready) return;
     let current = true;
-    let written = false;
+    // Order delayed writes by the time of the edit, not by when a background
+    // tab next runs its timers. A later explicit save has its own checkpoint.
+    const changedAt = captureTime();
     async function flush() {
-      if (written) return;
-      written = true;
+      if (
+        !dirty &&
+        session.storedSignature === null &&
+        session.checkpoint === signatureOf(controller)
+      )
+        return;
       try {
-        if (dirty) {
-          await queueDraft(
-            session,
-            captureProject(controller, activeResources()),
-            session.name || copy.untitled,
-          );
-        } else if (session.draftVersion !== null) await discardRecovery(session);
+        await checkpointDraft(controller, session, copy.untitled, false, changedAt);
         if (current) setDraftIssue("");
-      } catch (error) {
-        if (current) setDraftIssue(issue(error) === "draft-limit" ? "full" : "failed");
+      } catch {
+        if (current) setDraftIssue("failed");
       }
     }
-    flushOnLeave.current = () => void flush();
-    const timer = window.setTimeout(flushOnLeave.current, 1100);
-    const backgrounded = () => {
-      if (document.hidden) void flush();
+    const leave = () => void flush();
+    flushOnLeave.current = leave;
+    const timer = window.setTimeout(leave, 450);
+    const hidden = () => {
+      if (document.hidden) leave();
     };
-    document.addEventListener("visibilitychange", backgrounded);
+    document.addEventListener("visibilitychange", hidden);
+    window.addEventListener("pagehide", leave, true);
     return () => {
       current = false;
       window.clearTimeout(timer);
-      document.removeEventListener("visibilitychange", backgrounded);
+      document.removeEventListener("visibilitychange", hidden);
+      window.removeEventListener("pagehide", leave, true);
     };
-  }, [controller, session, savedVersion, dirty, signature, copy.untitled]);
+  }, [controller, session, ready, dirty, signature, copy.untitled]);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (
@@ -227,7 +263,8 @@ export function useProjectWorkspace(
     });
   }
   function run(work: (signal: AbortSignal) => Promise<void>, saving = false) {
-    if (operation.current) return;
+    if (operation.current || !ready) return;
+    setRestored(undefined);
     const job = new AbortController();
     operation.current = job;
     setNotice("");
@@ -322,7 +359,11 @@ export function useProjectWorkspace(
     controller.setProjectIdentity(id, createdAt);
     setFailed(false);
     setNotice(copy.saved);
-    if (checkpoint === liveSignature()) await discardRecovery(session).catch(() => {});
+    if (fork) session.useDraft(projectId(), null);
+    void checkpointDraft(controller, session, copy.untitled, true).then(
+      () => setDraftIssue(""),
+      () => setDraftIssue("failed"),
+    );
     if (!previous && navigator.storage?.persist) void navigator.storage.persist().catch(() => {});
     return true;
   }
@@ -344,7 +385,16 @@ export function useProjectWorkspace(
       secondary: copy.discard,
       context: { name: session.name || copy.untitled, caption: copy.unsavedBadge },
     });
-    if (a.action === "secondary") return true;
+    if (a.action === "secondary") {
+      const current = liveSignature();
+      try {
+        await checkpointDraft(controller, session, copy.untitled);
+      } catch {
+        setDraftIssue("failed");
+        return false;
+      }
+      return current === liveSignature();
+    }
     if (a.action === "cancel") return false;
     return (await save(signal)) && session.checkpoint === liveSignature();
   }
@@ -355,22 +405,38 @@ export function useProjectWorkspace(
     saved: ProjectSummary | null = null,
     draft?: DraftSummary,
   ) {
-    if (content.resources.size)
-      await (await import("./project-resources")).validateEmbeddedResources(content, signal);
-    const next = await prepareProject(content, editor.catalog, signal);
+    const next = await prepareRecovery(content, editor.catalog, signal);
     let installed = false;
     try {
       if (!(await allowReplace(signal))) return false;
       signal.throwIfAborted();
+      const before = liveSignature();
       const target = sessionOf(next);
-      target.bind(saved, name, !saved || draft ? "" : target.checkpoint);
-      if (draft) target.useDraft(draft.id, draft.version);
+      target.startupComplete = true;
+      target.skipWelcome = true;
+      if (draft) {
+        bindRecovery(next, draft, saved);
+        // Protecting the current unsaved design can rotate out this snapshot.
+        if (!(await db.listDrafts()).some((item) => item.id === draft.id)) {
+          target.useDraft(projectId(), null);
+          target.storedSignature = null;
+        }
+      } else {
+        target.bind(saved, name, saved ? target.checkpoint : "");
+        if (saved) {
+          const match = (await db.listDrafts()).find((row) => row.projectId === saved.id);
+          if (match) target.useDraft(match.id, match.version);
+          target.storedSignature = signatureOf(next);
+        }
+      }
+      setDraftIssue("");
+      await db.chooseBlank(false).catch(() => setDraftIssue("failed"));
+      signal.throwIfAborted();
+      if (before !== liveSignature() || controller.getSnapshot().editingText) return false;
       editor.install(next, content.resources);
       onProjectOpened();
       installed = true;
-      if (session.draftId !== target.draftId) void discardRecovery(session).catch(() => {});
       setFailed(false);
-      setDraftIssue("");
       return true;
     } finally {
       if (!installed) next.uploads.dispose();
@@ -386,25 +452,11 @@ export function useProjectWorkspace(
   const recover = (item: DraftSummary) =>
     run(async (signal) => {
       setBusy(copy.opening);
-      const stored = await db.loadDraft(item.id);
-      const original = items.find(
-        (i) => i.id === stored.summary.projectId && i.version === stored.summary.projectVersion,
-      );
-      const project = original
-        ? stored.content.project
-        : { ...stored.content.project, id: projectId() };
-      if (
-        await install(
-          { ...stored.content, project },
-          item.name,
-          signal,
-          original ?? null,
-          stored.summary,
-        )
-      )
+      const { content, summary, original } = await readRecovery(item);
+      if (await install(content, summary.name, signal, original, summary))
         setNotice(copy.recovered);
     });
-  const fresh = () =>
+  const fresh = (undoRestore = false) =>
     run(async (signal) => {
       const old = controller.getSnapshot().project;
       const project = createEditorProject(
@@ -413,15 +465,31 @@ export function useProjectWorkspace(
         old.garment.variantId,
         { id: projectId(), now: new Date().toISOString() },
       );
-      if (!(await allowReplace(signal))) return;
+      if (undoRestore) {
+        if (!restored || liveSignature() !== session.restoreSignature) return;
+      } else if (!(await allowReplace(signal))) return;
+      const before = liveSignature();
       const next = await prepareProject(
         { project, originals: new Map(), resources: new Map() },
         editor.catalog,
         signal,
       );
+      try {
+        await db.chooseBlank(true);
+        signal.throwIfAborted();
+        if (liveSignature() !== before || controller.getSnapshot().editingText) {
+          await db.chooseBlank(false);
+          next.uploads.dispose();
+          return;
+        }
+      } catch (error) {
+        next.uploads.dispose();
+        throw error;
+      }
+      sessionOf(next).startupComplete = true;
+      sessionOf(next).skipWelcome = true;
       editor.install(next, new Map());
       onProjectOpened();
-      void discardRecovery(session).catch(() => {});
       setFailed(false);
       setDraftIssue("");
     });
@@ -518,27 +586,17 @@ export function useProjectWorkspace(
         setNotice(copy.renamed);
       }
     });
-  const manageDraft = (item: DraftSummary, replace: boolean) =>
+  const manageDraft = (item: DraftSummary) =>
     run(async () => {
       const a = await ask({
-        title: replace ? copy.confirmReplace : copy.discardDraft,
+        title: copy.discardDraft,
         detail: item.name,
-        confirm: replace ? copy.replace : copy.remove,
+        confirm: copy.remove,
         destructive: true,
       });
       if (a.action !== "confirm") return;
-      if (replace) {
-        await queueDraft(
-          session,
-          captureProject(controller, activeResources()),
-          session.name || copy.untitled,
-          item,
-        );
-        setDraftIssue("");
-      } else {
-        await db.removeDraft(item.id, item.version);
-        if (session.draftId === item.id) session.useDraft(item.id, null);
-      }
+      await db.removeDraft(item.id, item.version);
+      if (session.draftId === item.id) session.useDraft(projectId(), null);
     });
   const status: SaveState =
     busy === copy.saving
@@ -550,7 +608,13 @@ export function useProjectWorkspace(
           : session.saved
             ? "saved"
             : "notSaved";
-  const dismiss = useCallback(() => setNotice(""), []);
+  const dismiss = useCallback(() => {
+    // A warning about a failed recovery copy must survive the confirmation
+    // for a separate manual save.
+    if (!notice) setDraftIssue("");
+    setNotice("");
+    setRestored(undefined);
+  }, [notice]);
   return {
     status,
     items,
@@ -567,7 +631,10 @@ export function useProjectWorkspace(
     save: saveAction,
     open,
     recover,
-    fresh,
+    ready,
+    restored,
+    fresh: () => fresh(),
+    startBlank: () => fresh(true),
     exportProject,
     importProject,
     manage,

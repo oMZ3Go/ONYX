@@ -198,6 +198,6 @@ test("High popover samples the same background throughout its first visible fram
     return { samples, final, supported };
   });
   expect(frames.samples.length).toBeGreaterThan(0);
-  expect(frames.final).toEqual(frames.supported ? "blur(18px)" : "none");
+  expect(frames.final).toEqual(frames.supported ? "blur(14px)" : "none");
   expect([...new Set(frames.samples)]).toEqual([frames.final]);
 });

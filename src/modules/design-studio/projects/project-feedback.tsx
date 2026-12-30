@@ -1,4 +1,3 @@
-import { useState } from "react";
 import type { ProjectWorkspace } from "./use-project-workspace";
 import { StudioToast, type StudioNotice } from "../components/studio-toast";
 
@@ -6,67 +5,55 @@ export function ProjectFeedback({
   compact,
   projects,
   onOpen,
+  reviewing,
 }: {
   compact: boolean;
   projects: ProjectWorkspace;
   onOpen: () => void;
+  reviewing: boolean;
 }) {
-  const { copy, busy, notice, draftIssue } = projects;
-  const [dismissed, setDismissed] = useState("");
-  const recovery =
-    projects.status === "notSaved" &&
-    projects.drafts.some((d) => d.id !== projects.session.draftId);
-  const warning =
-    draftIssue === "full"
-      ? copy.draftFull
-      : draftIssue
-        ? copy.draftFailed
-        : recovery
-          ? copy.recoverAvailable
-          : "";
-  const warningText = dismissed === warning ? "" : warning;
-  const text = busy ? busy.split(" (")[0]! : notice || warningText;
-  const tone = busy
-    ? "progress"
-    : notice && projects.noticeIssue
-      ? "error"
-      : !notice && warningText
-        ? "warning"
-        : "success";
-  let action: string | undefined;
+  const { copy, busy, notice, draftIssue, restored, noticeIssue } = projects;
+  let project: StudioNotice | undefined;
   let perform: (() => void) | undefined;
   if (busy) {
+    project = { tone: "progress", text: busy.split(" (")[0]!, key: "progress" };
     if (busy !== copy.saving) {
-      action = copy.cancel;
+      project.action = copy.cancel;
       perform = projects.cancel;
     }
-  } else if (notice && projects.noticeIssue === "conflict") {
-    action = copy.saveAs;
-    perform = () => void projects.save(true);
-  } else if (notice && ["quota", "unavailable"].includes(projects.noticeIssue)) {
-    action = copy.exportShort;
-    perform = () => void projects.exportProject();
-  } else if (warningText || projects.status === "failed") {
-    action = copy.visit;
-    perform = () => {
-      onOpen();
-      setDismissed(warning);
-      projects.dismiss();
+  } else if (notice) {
+    project = { text: notice, tone: noticeIssue ? "error" : "success" };
+    if (noticeIssue === "conflict") {
+      project.action = copy.saveAs;
+      perform = () => projects.save(true);
+    } else if (["quota", "unavailable"].includes(noticeIssue)) {
+      project.action = copy.exportShort;
+      perform = () => projects.exportProject();
+    } else if (projects.status === "failed") {
+      project.action = copy.visit;
+      perform = () => {
+        projects.dismiss();
+        onOpen();
+      };
+    }
+  } else if (draftIssue) {
+    project = { tone: "warning", text: copy.draftFailed, action: copy.exportShort, key: "backup" };
+    perform = () => projects.exportProject();
+  } else if (restored && !reviewing) {
+    project = {
+      tone: "info",
+      text: restored === "latest" ? copy.restored : copy.fallback,
+      action: copy.blank,
+      key: "restored",
     };
+    perform = projects.startBlank;
   }
-  const project: StudioNotice | undefined =
-    text && !projects.prompt
-      ? { text, tone, action, key: "project:" + tone + ":" + text }
-      : undefined;
   return (
     <StudioToast
       compact={compact}
-      project={project}
+      project={projects.prompt ? undefined : project}
       close={copy.close}
-      onDismiss={() => {
-        setDismissed(warning);
-        projects.dismiss();
-      }}
+      onDismiss={projects.dismiss}
       onAction={() => perform?.()}
     />
   );

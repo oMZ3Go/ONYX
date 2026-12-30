@@ -98,11 +98,13 @@
   transform: translateY(-6px) rotate(-45deg);
 }
 .mobile-navigation summary:active {
-  scale: 0.94;
+  background: rgb(138 169 186 / 18%);
 }
 .mobile-navigation summary {
+  min-width: 44px;
+  min-height: 44px;
   border: 1px solid transparent;
-  border-radius: 9px;
+  border-radius: 12px;
   transition:
     background var(--motion-fast),
     border-color var(--motion-fast),

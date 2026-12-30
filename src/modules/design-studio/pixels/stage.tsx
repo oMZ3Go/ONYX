@@ -1,4 +1,13 @@
-import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from "react";
+import { localWheel, wheelFactor } from "../wheel-zoom";
+import type { GridTone } from "./backdrop";
+import {
+  useEffectEvent,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type PointerEvent,
+} from "react";
 import type { StudioCopy } from "../types";
 import type { EditorController } from "../editor/controller";
 import { sourceBox, type ImageDraft } from "../editor/image-model";
@@ -10,12 +19,24 @@ import type { Raster } from "./png";
 import { StudioIcon } from "../components/studio-icon";
 
 export type Backdrop = "grid" | "light" | "dark" | "hoodie" | "mask";
+function paintFrame(ctx: CanvasRenderingContext2D, frame: Raster, mask: boolean) {
+  const img = new ImageData(frame.data, frame.width, frame.height);
+  if (mask) {
+    const data = frame.data.slice();
+    for (let i = 0; i < data.length; i += 4) {
+      data[i] = data[i + 1] = data[i + 2] = data[i + 3]!;
+      data[i + 3] = 255;
+    }
+    ctx.putImageData(new ImageData(data, frame.width, frame.height), 0, 0);
+  } else ctx.putImageData(img, 0, 0);
+}
 export type Tool = "pick" | "pan" | "erase" | "restore";
 type Size = { width: number; height: number };
 type Props = {
   t: StudioCopy["pixels"];
   frame?: Raster;
   mode: Backdrop;
+  grid: GridTone;
   controller: EditorController;
   id: string;
   dimensions: Size;
@@ -36,6 +57,7 @@ export function PixelStage({
   t,
   frame,
   mode,
+  grid,
   controller,
   id,
   dimensions,
@@ -60,6 +82,25 @@ export function PixelStage({
   const gesture = useRef<{ pointer: number; start: Point; origin: Point; points: Point[] } | null>(
     null,
   );
+  const touches = useRef(new Map<number, Point>());
+  const pinch = useRef<{ distance: number; center: Point; zoom: number; origin: Point } | null>(
+    null,
+  );
+  const queued = useRef(0);
+  const latest = useRef<{ zoom: number; origin: Point } | null>(null);
+  useEffect(() => () => cancelAnimationFrame(queued.current), []);
+  function pair() {
+    const [a, b] = Array.from(touches.current.values());
+    if (!a || !b) return;
+    const rect = holder.current!.getBoundingClientRect();
+    return {
+      distance: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)),
+      center: {
+        x: (a.x + b.x - rect.width) / 2 - rect.left,
+        y: (a.y + b.y - rect.height) / 2 - rect.top,
+      },
+    };
+  }
   const hoodie = mode === "hoodie";
   const mask = mode === "mask" && !before;
   const w = hoodie ? registeredWidth : dimensions.width,
@@ -95,26 +136,18 @@ export function PixelStage({
     const dest = canvas.current!;
     const job = new AbortController();
     const paint = async () => {
-      const img = new ImageData(frame.data, frame.width, frame.height);
       if (!hoodie) {
-        dest.width = frame.width;
-        dest.height = frame.height;
+        if (dest.width !== frame.width) dest.width = frame.width;
+        if (dest.height !== frame.height) dest.height = frame.height;
         const ctx = dest.getContext("2d")!;
-        if (mask) {
-          const data = frame.data.slice();
-          for (let i = 0; i < data.length; i += 4) {
-            data[i] = data[i + 1] = data[i + 2] = data[i + 3]!;
-            data[i + 3] = 255;
-          }
-          ctx.putImageData(new ImageData(data, frame.width, frame.height), 0, 0);
-        } else ctx.putImageData(img, 0, 0);
+        paintFrame(ctx, frame, mask);
         return;
       }
       const source = document.createElement("canvas"),
         out = document.createElement("canvas");
       source.width = frame.width;
       source.height = frame.height;
-      source.getContext("2d")!.putImageData(img, 0, 0);
+      paintFrame(source.getContext("2d")!, frame, false);
       out.width = registeredWidth;
       out.height = registeredHeight;
       const project = captureProject(controller, activeResources());
@@ -164,7 +197,7 @@ export function PixelStage({
     setCursor(next);
     const img = canvas.current!,
       ctx = lens.current?.getContext("2d");
-    if (ctx && tool === "pick") {
+    if (ctx && tool !== "pan") {
       ctx.clearRect(0, 0, 88, 88);
       ctx.imageSmoothingEnabled = false;
       ctx.drawImage(img, next.x * img.width - 5.5, next.y * img.height - 5.5, 11, 11, 0, 0, 88, 88);
@@ -218,7 +251,58 @@ export function PixelStage({
   function finish(points: Point[]) {
     if (points.length) stroke({ points, diameter, softness, restore: tool === "restore" });
   }
+  const wheelTimer = useRef(0);
+  const wheelState = useRef<typeof latest.current>(null);
+  const commitWheel = useEffectEvent(() => {
+    const next = wheelState.current;
+    if (!next) return;
+    wheelState.current = null;
+    native(next.zoom * fit >= 0.95);
+  });
+  const wheel = useEffectEvent((event: WheelEvent) => {
+    const r = holder.current!.getBoundingClientRect();
+    if (!localWheel(event, r) || !frame) return;
+    event.preventDefault();
+    if (gesture.current || touches.current.size) return;
+    const base = wheelState.current ?? { zoom, origin: pan };
+    const n = Math.max(
+      Math.min(0.25, 1 / fit),
+      Math.min(Math.max(8, 2 / fit), base.zoom * wheelFactor(event, r.height)),
+    );
+    const x = event.clientX - r.left - r.width / 2,
+      y = event.clientY - r.top - r.height / 2;
+    const clamp = (v: number, end: number) => Math.min(end, Math.max(-end, v));
+    wheelState.current = {
+      zoom: n,
+      origin: {
+        x: clamp(x + ((base.origin.x - x) * n) / base.zoom, (w * fit * n) / 2),
+        y: clamp(y + ((base.origin.y - y) * n) / base.zoom, (h * fit * n) / 2),
+      },
+    };
+    if (!queued.current)
+      queued.current = requestAnimationFrame(() => {
+        queued.current = 0;
+        const next = wheelState.current;
+        if (next) {
+          setZoom(next.zoom);
+          setPan(next.origin);
+        }
+      });
+    clearTimeout(wheelTimer.current);
+    wheelTimer.current = window.setTimeout(commitWheel, 160);
+  });
+  useEffect(() => {
+    const el = holder.current!;
+    const handle = (e: WheelEvent) => wheel(e);
+    el.addEventListener("wheel", handle, { passive: false });
+    return () => {
+      clearTimeout(wheelTimer.current);
+      el.removeEventListener("wheel", handle);
+    };
+  }, []);
   function changeZoom(n: number, actual = false) {
+    wheelState.current = null;
+    clearTimeout(wheelTimer.current);
     setZoom(actual ? n : Math.max(Math.min(0.25, 1 / fit), Math.min(Math.max(8, 2 / fit), n)));
     setPan({ x: 0, y: 0 });
     native(actual);
@@ -230,6 +314,8 @@ export function PixelStage({
         dir="ltr"
         className="ds-pixel-viewport"
         data-bg={mode}
+        data-check={grid}
+        data-zoom={zoom}
         data-tool={tool}
         tabIndex={0}
         role="application"
@@ -252,7 +338,29 @@ export function PixelStage({
           }
         }}
         onPointerDown={(e) => {
-          if (gesture.current || !frame || e.button !== 0) return;
+          if (!frame || e.button !== 0) return;
+          if (wheelState.current) {
+            wheelState.current = null;
+            clearTimeout(wheelTimer.current);
+            cancelAnimationFrame(queued.current);
+            queued.current = 0;
+          }
+          if (e.pointerType === "touch" && touches.current.size >= 2) return;
+          if (e.pointerType === "touch") {
+            touches.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+            e.currentTarget.setPointerCapture(e.pointerId);
+            const fingers = pair();
+            if (fingers) {
+              gesture.current = null;
+              setCursor(null);
+              pinch.current = { ...fingers, ...(latest.current ?? { zoom, origin: pan }) };
+              if (!hoodie && (tool === "erase" || tool === "restore")) {
+                paintFrame(canvas.current!.getContext("2d")!, frame, mask);
+              }
+              return;
+            }
+          }
+          if (gesture.current) return;
           e.currentTarget.setPointerCapture(e.pointerId);
           gesture.current = {
             pointer: e.pointerId,
@@ -262,7 +370,66 @@ export function PixelStage({
           };
           update(e);
         }}
-        onPointerMove={update}
+        onPointerMove={(e) => {
+          if (touches.current.has(e.pointerId))
+            touches.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+          if (touches.current.size === 1 && pinch.current) {
+            const next = latest.current ?? pinch.current;
+            const current = { x: e.clientX, y: e.clientY };
+            const old = pinch.current.center;
+            latest.current = {
+              zoom: next.zoom,
+              origin: {
+                x: Math.min(width / 2, Math.max(-width / 2, next.origin.x + current.x - old.x)),
+                y: Math.min(height / 2, Math.max(-height / 2, next.origin.y + current.y - old.y)),
+              },
+            };
+            pinch.current.center = current;
+            if (!queued.current)
+              queued.current = requestAnimationFrame(() => {
+                queued.current = 0;
+                if (latest.current) setPan(latest.current.origin);
+              });
+            return;
+          }
+          const start = pinch.current,
+            fingers = pair();
+          if (!start) return update(e);
+          if (!fingers) return;
+          const n = Math.max(
+            Math.min(0.25, 1 / fit),
+            Math.min(Math.max(8, 2 / fit), (start.zoom * fingers.distance) / start.distance),
+          );
+          const ratio = n / start.zoom;
+          latest.current = {
+            zoom: n,
+            origin: {
+              x: Math.max(
+                (-w * fit * n) / 2,
+                Math.min(
+                  (w * fit * n) / 2,
+                  fingers.center.x + (start.origin.x - start.center.x) * ratio,
+                ),
+              ),
+              y: Math.max(
+                (-h * fit * n) / 2,
+                Math.min(
+                  (h * fit * n) / 2,
+                  fingers.center.y + (start.origin.y - start.center.y) * ratio,
+                ),
+              ),
+            },
+          };
+          if (!queued.current)
+            queued.current = requestAnimationFrame(() => {
+              queued.current = 0;
+              const next = latest.current;
+              if (next) {
+                setZoom(next.zoom);
+                setPan(next.origin);
+              }
+            });
+        }}
         onPointerUp={(e) => {
           const g = gesture.current;
           if (!g || g.pointer !== e.pointerId) return;
@@ -273,17 +440,31 @@ export function PixelStage({
           else finish(g.points);
           setCursor(null);
         }}
-        onLostPointerCapture={() => {
-          if (gesture.current) {
+        onLostPointerCapture={(e) => {
+          touches.current.delete(e.pointerId);
+          if (!touches.current.size && pinch.current) {
+            cancelAnimationFrame(queued.current);
+            queued.current = 0;
+            const next = latest.current;
+            if (next) {
+              setZoom(next.zoom);
+              setPan(next.origin);
+              native(next.zoom * fit >= 0.95);
+            }
+            latest.current = null;
+            pinch.current = null;
+          } else if (pinch.current) {
+            const fingers = pair();
+            if (!fingers && touches.current.size === 1)
+              pinch.current.center = Array.from(touches.current.values())[0]!;
+            if (fingers)
+              pinch.current = { ...fingers, ...(latest.current ?? { zoom, origin: pan }) };
+          }
+          if (gesture.current?.pointer === e.pointerId) {
             gesture.current = null;
             setCursor(null);
             const el = canvas.current!;
-            if (frame && !hoodie)
-              el.getContext("2d")!.putImageData(
-                new ImageData(frame.data, frame.width, frame.height),
-                0,
-                0,
-              );
+            if (frame && !hoodie) paintFrame(el.getContext("2d")!, frame, mask);
           }
         }}
         onPointerLeave={() => {
@@ -308,7 +489,7 @@ export function PixelStage({
         <canvas
           ref={lens}
           className="ds-pixel-lens"
-          hidden={tool !== "pick" || !cursor}
+          hidden={tool === "pan" || !cursor}
           width={88}
           height={88}
           style={{
@@ -317,7 +498,7 @@ export function PixelStage({
           }}
         />
       </div>
-      <div className="ds-pixel-zoom">
+      <div className="ds-pixel-zoom" role="group" aria-label={t.viewTools}>
         <button
           type="button"
           aria-pressed={before}
@@ -335,16 +516,26 @@ export function PixelStage({
         >
           {t.before}
         </button>
-        <button type="button" aria-label={t.zoomOut} onClick={() => changeZoom(zoom / 1.5)}>
+        <button
+          type="button"
+          title={t.zoomOut}
+          aria-label={t.zoomOut}
+          onClick={() => changeZoom(zoom / 1.5)}
+        >
           −
         </button>
-        <button type="button" onClick={() => changeZoom(1)} aria-label={t.fit}>
+        <button type="button" onClick={() => changeZoom(1)} title={t.fit} aria-label={t.fit}>
           <StudioIcon name="expand" />
         </button>
         <button type="button" dir="ltr" onClick={() => changeZoom(1 / fit, true)}>
           1:1
         </button>
-        <button type="button" aria-label={t.zoomIn} onClick={() => changeZoom(zoom * 1.5)}>
+        <button
+          type="button"
+          title={t.zoomIn}
+          aria-label={t.zoomIn}
+          onClick={() => changeZoom(zoom * 1.5)}
+        >
           +
         </button>
       </div>

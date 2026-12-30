@@ -1,3 +1,4 @@
+import { destination } from "../rabbit/guide";
 import { AddButton } from "./add-button";
 import type { PlaceDraft } from "./placement-draft";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
@@ -149,6 +150,7 @@ function DraftComposer({
         <span className="ds-accessible-help">{copy.textEditing.content}</span>
         <textarea
           className="ds-draft-specimen"
+          ref={destination("text")}
           aria-busy={busy}
           dir={draft.direction}
           rows={2}
@@ -375,6 +377,7 @@ export function TextLibrary({
       />
       <div className="ds-creation-bar">
         <AddButton
+          ref={destination("addText")}
           busy={!ready}
           className="ds-text-add ds-add-reference"
           disabled={!draft.text.trim() || !ready}

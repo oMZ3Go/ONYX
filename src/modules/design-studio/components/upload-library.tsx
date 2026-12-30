@@ -1,5 +1,6 @@
 "use client";
 
+import { destination } from "../rabbit/guide";
 import { AddButton } from "./add-button";
 import Image from "next/image";
 import type { PlaceDraft } from "./placement-draft";
@@ -235,6 +236,7 @@ export function UploadLibrary({
         <button
           type="button"
           className="ds-import-button"
+          ref={destination("upload")}
           disabled={busy}
           aria-label={labels.choose}
           aria-describedby="ds-import-hint ds-import-limits"

@@ -1,3 +1,6 @@
+import { isHood } from "./hood-view";
+import { fullyClippedFrame } from "./decoration-surface";
+import { destination } from "../rabbit/guide";
 import { wrapToolsAvailable } from "./availability";
 import { rasterLayer } from "./raster-source";
 import { getImageProps } from "next/image";
@@ -6,7 +9,7 @@ import { Icon } from "@/components/icon";
 import { StudioIcon } from "../components/studio-icon";
 import { EditedThumbnail } from "../components/image-editor";
 import { garmentPartCopy } from "../components/garment-part-copy";
-import { logicalRegion } from "./garment-parts";
+import { logicalRegion, vectorRegistration } from "./garment-parts";
 import type { LocalizedStudioProps, Side } from "../types";
 import { SideTarget } from "../components/side-target";
 import { VectorPreview } from "./vector-preview";
@@ -16,13 +19,13 @@ import { seamScene } from "./seam-mapping";
 import type { Editor } from "./use-editor";
 
 interface Drag {
+  list: HTMLOListElement;
   id: string;
   side: Side;
   revision: number;
   pointer: number;
   startedAt: number;
   startY: number;
-  index: number;
   touch: boolean;
   width: number;
   x: number;
@@ -49,19 +52,33 @@ function interactive(handle: HTMLElement) {
   );
 }
 
-function insertion(list: HTMLOListElement, drag: Drag) {
-  if (!list.contains(document.elementFromPoint(drag.x, drag.y))) return null;
-  // Compare row midpoints in viewport coordinates. Exclude the placeholder
-  // from the insertion index, but keep its height in the native scroller.
-  let low = 0,
-    high = list.children.length;
-  while (low < high) {
-    const mid = (low + high) >>> 1;
-    const { top, height } = list.children[mid]!.getBoundingClientRect();
-    if (drag.y < top + height / 2) high = mid;
-    else low = mid + 1;
+function insertion(drag: Drag) {
+  const root = drag.list.closest(".ds-editor-layers");
+  const hit = document.elementFromPoint(drag.x, drag.y);
+  if (!root || !hit || !(root.closest(".ds-layers") ?? root).contains(hit)) return null;
+  let dest = hit.closest<HTMLDetailsElement>(".ds-back-group");
+  const groups = root.querySelectorAll<HTMLDetailsElement>(".ds-back-group");
+  if (!dest && groups.length) {
+    dest =
+      Array.from(groups).find((group) => drag.y < group.getBoundingClientRect().bottom) ??
+      groups[groups.length - 1]!;
   }
-  return low > drag.index ? low - 1 : low;
+  const hood = dest?.dataset.group === "hood";
+  const list = dest ? dest.querySelector("ol") : drag.list;
+  const rows = list
+    ? Array.from(list.children).filter((row) => row !== drag.handle.closest("li"))
+    : [];
+  let index = rows.length;
+  if (dest && !dest.open) index = 0;
+  else
+    for (const [i, row] of rows.entries()) {
+      const box = row.getBoundingClientRect();
+      if (drag.y < box.top + box.height / 2) {
+        index = i;
+        break;
+      }
+    }
+  return { hood, index };
 }
 
 function positionPreview(node: HTMLElement, active: Drag) {
@@ -88,11 +105,13 @@ export function LayerControls({
   // Konva paints the canonical order from bottom to top. The list reads topmost first.
   const rows = [...doc.layerOrder].reverse();
   const { incoming } = seamScene(state.project, side, state.transient);
-  const list = useRef<HTMLOListElement>(null);
+
   const preview = useRef<HTMLDivElement>(null);
   const drag = useRef<Drag | null>(null);
   const scrollFrame = useRef(0);
-  const [marker, setMarker] = useState<{ id: string; index: number | null } | null>(null);
+  const [marker, setMarker] = useState<{ id: string; index: number | null; hood?: boolean } | null>(
+    null,
+  );
   const [status, setStatus] = useState("");
   const endDrag = () => {
     const active = drag.current;
@@ -143,8 +162,9 @@ export function LayerControls({
 
   const track = (active: Drag) => {
     scrollFrame.current = 0;
-    if (drag.current !== active || !list.current) return;
-    const index = insertion(list.current, active);
+    if (drag.current !== active) return;
+    const dest = insertion(active);
+    const index = dest?.index ?? null;
     const el = active.scroller;
     let step = 0;
     if (el && index !== null) {
@@ -156,7 +176,9 @@ export function LayerControls({
     }
     if (preview.current) positionPreview(preview.current, active);
     setMarker((old) =>
-      old?.id === active.id && old.index === index ? old : { id: active.id, index },
+      old?.id === active.id && old.index === index && old.hood === dest?.hood
+        ? old
+        : { id: active.id, index, hood: dest?.hood },
     );
     if (el && Math.abs(step) >= 0.5) {
       el.scrollBy({ top: step, behavior: "instant" });
@@ -164,7 +186,8 @@ export function LayerControls({
     }
   };
   const start = (event: PointerEvent<HTMLButtonElement>, id: string) => {
-    if (event.button !== 0 || !event.isPrimary || drag.current || !list.current) return;
+    const list = event.currentTarget.closest("ol");
+    if (event.button !== 0 || !event.isPrimary || drag.current || !list) return;
     event.currentTarget.focus({ preventScroll: true });
     event.currentTarget.setPointerCapture(event.pointerId);
     const handle = event.currentTarget;
@@ -184,16 +207,16 @@ export function LayerControls({
       side,
       revision: state.project.revision,
       pointer: event.pointerId,
-      index: rows.indexOf(id),
+      list,
       touch: event.pointerType === "touch",
-      width: list.current.clientWidth,
+      width: list.clientWidth,
       startedAt: event.timeStamp,
       startY: event.clientY,
       x: event.clientX,
       y: event.clientY,
       handle: event.currentTarget,
       scope,
-      scroller: scrollOwner(list.current),
+      scroller: scrollOwner(list),
       moving: false,
     };
   };
@@ -225,28 +248,245 @@ export function LayerControls({
     if (!active) return;
     active.x = event.clientX;
     active.y = event.clientY;
-    const index =
-      active.moving && interactive(active.handle) && list.current
-        ? insertion(list.current, active)
-        : null;
+    const dest = active.moving && interactive(active.handle) ? insertion(active) : null;
     endDrag();
     if (
-      index !== null &&
-      controller.moveLayer(active.side, active.id, rows.length - 1 - index, active.revision)
+      dest &&
+      controller.insertLayer(active.side, active.id, dest.hood, dest.index, active.revision)
     ) {
       announce(active.id);
+      if (grouped) {
+        const panel = active.list.closest(".ds-editor-layers");
+        const group = panel?.querySelector<HTMLDetailsElement>(
+          '[data-group="' + (dest.hood ? "hood" : "body") + '"]',
+        );
+        if (group) group.open = true;
+      }
     }
   };
+  const handleEvents = (id: string) => ({
+    onPointerDown: (event: PointerEvent<HTMLButtonElement>) => start(event, id),
+    onPointerMove: move,
+    onPointerUp: finish,
+    onPointerCancel: (event: PointerEvent<HTMLButtonElement>) => {
+      if (activeDrag(event)) endDrag();
+    },
+    onBlur: (event: React.FocusEvent<HTMLButtonElement>) => {
+      if (drag.current?.handle === event.currentTarget) endDrag();
+    },
+    onLostPointerCapture: (event: PointerEvent<HTMLButtonElement>) => {
+      if (activeDrag(event) && !event.currentTarget.hasPointerCapture(event.pointerId)) endDrag();
+    },
+  });
+  const grouped = side === "back" && state.project.garment.registration === vectorRegistration;
+  const reveal = (ids: readonly string[]) => {
+    if (!grouped) return;
+    const items = ids.map((id) => doc.objectsById[id]!).filter((o) => o.visible && !o.locked);
+    const hood = items.some((o) => isHood(o.garmentPart));
+    const under = items.some(
+      (o) =>
+        (o.garmentPart === "torso" || o.garmentPart === "torso-full") &&
+        !fullyClippedFrame(side, o.transform, true, "hood") &&
+        !fullyClippedFrame(side, o.transform, true, o.garmentPart, true),
+    );
+    if (hood && (state.hoodView === "hidden" || under)) controller.setHoodView("natural");
+    else if (under && state.hoodView === "natural") controller.setHoodView("hidden");
+  };
+  const selectLayer = (side: Side, ids: string[], add: boolean) => {
+    controller.select(side, ids, add);
+    reveal(controller.getSnapshot().selection[side]);
+  };
   const inspect = () => {
+    reveal(state.selection[side]);
     onInspect?.();
     requestAnimationFrame(() => {
       if (document.activeElement === document.body)
         document.querySelector<HTMLElement>(".ds-element-summary")?.focus({ preventScroll: true });
     });
   };
-  const others = marker ? rows.filter((id) => id !== marker.id) : [];
+  const focused =
+    state.selection[side].length === 1 ? doc.objectsById[state.selection[side][0]!] : undefined;
+  const targetHood = !isHood(focused?.garmentPart);
+  const title = locale === "ar" ? "خصائص العنصر" : "Element properties";
+  const moveLabel =
+    locale === "ar"
+      ? targetHood
+        ? "نقل إلى الطاقية"
+        : "نقل إلى الباقي"
+      : targetHood
+        ? "Move to Hood"
+        : "Move to Rest";
+  const renderList = (rows: string[], hood = false) => {
+    const others = marker && marker.hood === hood ? rows.filter((id) => id !== marker.id) : [];
+    return (
+      <ol className="ds-layer-list" aria-label={copy.layers.topFirst}>
+        {rows.map((id, index) => {
+          const object = doc.objectsById[id]!;
+          const artwork =
+            object.kind === "artwork"
+              ? editor.catalog.artworks.find((a) => a.id === object.artwork.id)
+              : undefined;
+          const vector = object.kind === "shape" || object.kind === "sticker" ? object : undefined;
+          const name = vector ? vectorName(vector, locale) : (artwork?.name[locale] ?? object.name);
+          const raster = rasterLayer(editor, object);
+          const upload =
+            object.kind === "image" ? controller.uploads.resolve(object.assetId) : undefined;
+          const thumb = (
+            <>
+              {vector ? (
+                <VectorPreview
+                  object={vector}
+                  className="ds-vector-thumb"
+                  title={copy.vectors[vector.kind]}
+                />
+              ) : raster?.edited ? (
+                <EditedThumbnail
+                  source={raster.source}
+                  draft={raster.draft}
+                  title={copy.uploads.type}
+                />
+              ) : upload || artwork ? (
+                // Next supplies the same responsive URLs. The native thumbnail
+                // needs no load callback or explicit decode on each return to Layers.
+                <img
+                  {...getImageProps({
+                    src: upload?.thumbnail ?? artwork!.thumbnail.src,
+                    unoptimized: !!upload,
+                    sizes: upload ? undefined : "32px",
+                    width: 36,
+                    height: 36,
+                    alt: upload ? copy.uploads.type : "",
+                    draggable: false,
+                  }).props}
+                />
+              ) : (
+                <Icon name={object.kind === "text" ? "text" : "image"} />
+              )}
+            </>
+          );
+          const selected = state.selection[side].includes(id);
+          const lock = `${object.locked ? copy.editor.unlock : copy.editor.lock} · ${name}`;
+          const visibility = `${object.visible ? copy.editor.hide : copy.editor.show} · ${name}`;
+          const reorder = `${copy.layers.drag} · ${name}. ${copy.layers.position} ${(index + 1).toLocaleString(locale)} / ${rows.length.toLocaleString(locale)}`;
+          const dropBefore = marker?.index != null && others[marker.index] === id;
+          const dropAfter = marker?.index === others.length && others.at(-1) === id;
+          return (
+            <li
+              key={id}
+              className="ds-editor-layer"
+              data-layer-id={id}
+              onClick={(event) => {
+                if (event.target === event.currentTarget)
+                  selectLayer(side, [id], event.shiftKey || event.metaKey || event.ctrlKey);
+              }}
+              data-garment-part={object.garmentPart}
+              data-selected={selected}
+              data-visible={object.visible}
+              data-locked={object.locked}
+              data-dragging={marker?.id === id}
+              data-insert={dropBefore ? "before" : dropAfter ? "after" : undefined}
+            >
+              {marker?.id === id && (
+                <div ref={preview} aria-hidden="true" popover="manual" className="ds-layer-ghost">
+                  <span className="ds-layer-thumbnail">{thumb}</span>
+                  <bdi>{name}</bdi>
+                  <StudioIcon name="grip" />
+                </div>
+              )}
+              <label className="ds-layer-select" title={copy.editor.multiHint}>
+                <input
+                  type="checkbox"
+                  checked={selected}
+                  aria-label={`${copy.editor.select}: ${name}`}
+                  onChange={() => {
+                    selectLayer(side, [id], true);
+                  }}
+                />
+              </label>
+              <button
+                type="button"
+                className="ds-layer-name"
+                title={`${copy.editor.select} · ${name}`}
+                aria-label={name}
+                aria-pressed={selected}
+                onClick={(event) =>
+                  selectLayer(side, [id], event.shiftKey || event.metaKey || event.ctrlKey)
+                }
+              >
+                <span className="ds-layer-thumbnail">{thumb}</span>
+                <span className="ds-layer-text">
+                  <bdi>{name}</bdi>
+                  {object.garmentPart && (
+                    <small className="ds-layer-part">
+                      {garmentPartCopy[locale].parts[logicalRegion(object.garmentPart)]}
+                    </small>
+                  )}
+                  {wrapToolsAvailable && object.seamWrap && (
+                    <span
+                      className="ds-seam-badge"
+                      role="img"
+                      title={copy.seams.enabled}
+                      aria-label={copy.seams.enabled}
+                    >
+                      <StudioIcon name="seamWrap" />
+                    </span>
+                  )}
+                </span>
+              </button>
+              <button
+                className="ds-layer-button"
+                type="button"
+                aria-label={lock}
+                title={lock}
+                aria-pressed={object.locked}
+                onClick={() => controller.flag(id, "locked")}
+              >
+                <StudioIcon name={object.locked ? "lock" : "unlock"} />
+              </button>
+              <button
+                className="ds-layer-button"
+                type="button"
+                aria-label={visibility}
+                title={visibility}
+                aria-pressed={object.visible}
+                disabled={object.locked}
+                onClick={() => controller.flag(id, "visible")}
+              >
+                <StudioIcon name={object.visible ? "eye" : "eyeOff"} />
+              </button>
+              <button
+                className="ds-layer-button ds-layer-grip"
+                type="button"
+                aria-label={reorder}
+                title={reorder}
+                aria-keyshortcuts="ArrowUp ArrowDown Home End"
+                disabled={object.locked || !object.visible || (!grouped && rows.length < 2)}
+                {...handleEvents(id)}
+                onKeyDown={(e) => {
+                  const destinations = {
+                    ArrowUp: index - 1,
+                    ArrowDown: index + 1,
+                    Home: 0,
+                    End: rows.length - 1,
+                  };
+                  if (!Object.hasOwn(destinations, e.key)) return;
+                  e.preventDefault();
+                  e.stopPropagation();
+                  if (drag.current) return;
+                  const next = destinations[e.key as keyof typeof destinations];
+                  if (controller.insertLayer(side, id, hood, next)) announce(id);
+                }}
+              >
+                <StudioIcon name="grip" />
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+    );
+  };
   return (
-    <div className="ds-editor-layers">
+    <div className="ds-editor-layers" ref={destination("layers")} tabIndex={-1}>
       <header className="ds-layer-heading">
         <h2 id="ds-layers-title" className={onInspect ? "ds-accessible-help" : undefined}>
           <StudioIcon className="ds-label-icon" name="layers" />
@@ -257,222 +497,80 @@ export function LayerControls({
           state.project.sides[side === "back" ? "front" : "back"].layerOrder.length > 0) && (
           <SideTarget editor={editor} copy={copy} locale={locale} label={copy.editor.layerSide} />
         )}
-        {onInspect && !!state.selection[side].length && (
+        {onInspect &&
+          !!state.selection[side].length &&
+          state.selection[side].every(
+            (id) => doc.objectsById[id]?.visible && !doc.objectsById[id]?.locked,
+          ) && (
+            <button
+              className="ds-layer-edit ds-layer-button"
+              type="button"
+              onClick={inspect}
+              title={title}
+              aria-label={title}
+            >
+              <StudioIcon name="pencil" /> {locale === "ar" ? "تعديل" : "Edit"}
+            </button>
+          )}
+        {grouped && focused && (
           <button
-            className="ds-layer-edit ds-layer-button"
+            className="ds-layer-move"
+            title={moveLabel}
+            aria-label={moveLabel}
+            data-tooltip={moveLabel}
             type="button"
-            onClick={inspect}
-            title={copy.properties.element}
-            aria-label={copy.properties.element}
+            disabled={focused.locked || !focused.visible}
+            onClick={(event) => {
+              const panel = event.currentTarget.closest(".ds-editor-layers");
+              if (controller.insertLayer(side, focused.id, targetHood, 0)) {
+                const group = panel?.querySelector<HTMLDetailsElement>(
+                  '[data-group="' + (targetHood ? "hood" : "body") + '"]',
+                );
+                if (group) group.open = true;
+                announce(focused.id);
+              }
+            }}
           >
-            <StudioIcon name="pencil" /> {state.selection[side].length.toLocaleString(locale)}
+            <StudioIcon name="transferSurface" />
           </button>
         )}
       </header>
-      {rows.length ? (
-        <>
-          <ol ref={list} className="ds-layer-list" aria-label={copy.layers.topFirst}>
-            {rows.map((id, index) => {
-              const object = doc.objectsById[id]!;
-              const artwork =
-                object.kind === "artwork"
-                  ? editor.catalog.artworks.find((a) => a.id === object.artwork.id)
-                  : undefined;
-              const vector =
-                object.kind === "shape" || object.kind === "sticker" ? object : undefined;
-              const name = vector
-                ? vectorName(vector, locale)
-                : (artwork?.name[locale] ?? object.name);
-              const raster = rasterLayer(editor, object);
-              const upload =
-                object.kind === "image" ? controller.uploads.resolve(object.assetId) : undefined;
-              const thumb = (
-                <>
-                  {vector ? (
-                    <VectorPreview
-                      object={vector}
-                      className="ds-vector-thumb"
-                      title={copy.vectors[vector.kind]}
-                    />
-                  ) : raster?.edited ? (
-                    <EditedThumbnail
-                      source={raster.source}
-                      draft={raster.draft}
-                      title={copy.uploads.type}
-                    />
-                  ) : upload || artwork ? (
-                    // Next supplies the same responsive URLs. The native thumbnail
-                    // needs no load callback or explicit decode on each return to Layers.
-                    <img
-                      {...getImageProps({
-                        src: upload?.thumbnail ?? artwork!.thumbnail.src,
-                        unoptimized: !!upload,
-                        sizes: upload ? undefined : "32px",
-                        width: 36,
-                        height: 36,
-                        alt: upload ? copy.uploads.type : "",
-                        draggable: false,
-                      }).props}
-                    />
-                  ) : (
-                    <Icon name={object.kind === "text" ? "text" : "image"} />
-                  )}
-                </>
-              );
-              const selected = state.selection[side].includes(id);
-              const lock = `${object.locked ? copy.editor.unlock : copy.editor.lock} · ${name}`;
-              const visibility = `${object.visible ? copy.editor.hide : copy.editor.show} · ${name}`;
-              const reorder = `${copy.layers.drag} · ${name}. ${copy.layers.position} ${(index + 1).toLocaleString(locale)} / ${rows.length.toLocaleString(locale)}`;
-              const dropBefore = marker?.index != null && others[marker.index] === id;
-              const dropAfter = marker?.index === others.length && others.at(-1) === id;
-              return (
-                <li
-                  key={id}
-                  className="ds-editor-layer"
-                  data-layer-id={id}
-                  onClick={(event) => {
-                    if (event.target === event.currentTarget)
-                      controller.select(
-                        side,
-                        [id],
-                        event.shiftKey || event.metaKey || event.ctrlKey,
-                      );
-                  }}
-                  data-garment-part={object.garmentPart}
-                  data-selected={selected}
-                  data-visible={object.visible}
-                  data-locked={object.locked}
-                  data-dragging={marker?.id === id}
-                  data-insert={dropBefore ? "before" : dropAfter ? "after" : undefined}
-                >
-                  {marker?.id === id && (
-                    <div
-                      ref={preview}
-                      aria-hidden="true"
-                      popover="manual"
-                      className="ds-layer-ghost"
-                    >
-                      <span className="ds-layer-thumbnail">{thumb}</span>
-                      <bdi>{name}</bdi>
-                      <StudioIcon name="grip" />
-                    </div>
-                  )}
-                  <label className="ds-layer-select" title={copy.editor.multiHint}>
-                    <input
-                      type="checkbox"
-                      checked={selected}
-                      aria-label={`${copy.editor.select}: ${name}`}
-                      onChange={() => {
-                        controller.select(side, [id], true);
-                      }}
-                    />
-                  </label>
-                  <button
-                    type="button"
-                    className="ds-layer-name"
-                    title={`${copy.editor.select} · ${name}`}
-                    aria-label={name}
-                    aria-pressed={selected}
-                    onClick={(event) =>
-                      controller.select(
-                        side,
-                        [id],
-                        event.shiftKey || event.metaKey || event.ctrlKey,
-                      )
-                    }
-                  >
-                    <span className="ds-layer-thumbnail">{thumb}</span>
-                    <span className="ds-layer-text">
-                      <bdi>{name}</bdi>
-                      {object.garmentPart && (
-                        <small className="ds-layer-part">
-                          {garmentPartCopy[locale].parts[logicalRegion(object.garmentPart)]}
-                        </small>
-                      )}
-                      {wrapToolsAvailable && object.seamWrap && (
-                        <span
-                          className="ds-seam-badge"
-                          role="img"
-                          title={copy.seams.enabled}
-                          aria-label={copy.seams.enabled}
-                        >
-                          <StudioIcon name="seamWrap" />
-                        </span>
-                      )}
-                    </span>
-                  </button>
-                  <button
-                    className="ds-layer-button"
-                    type="button"
-                    aria-label={lock}
-                    title={lock}
-                    aria-pressed={object.locked}
-                    onClick={() => controller.flag(id, "locked")}
-                  >
-                    <StudioIcon name={object.locked ? "lock" : "unlock"} />
-                  </button>
-                  <button
-                    className="ds-layer-button"
-                    type="button"
-                    aria-label={visibility}
-                    title={visibility}
-                    aria-pressed={object.visible}
-                    disabled={object.locked}
-                    onClick={() => controller.flag(id, "visible")}
-                  >
-                    <StudioIcon name={object.visible ? "eye" : "eyeOff"} />
-                  </button>
-                  <button
-                    className="ds-layer-button ds-layer-grip"
-                    type="button"
-                    aria-label={reorder}
-                    title={reorder}
-                    aria-keyshortcuts="ArrowUp ArrowDown Home End"
-                    disabled={object.locked || !object.visible || rows.length < 2}
-                    onPointerDown={(e) => start(e, id)}
-                    onPointerMove={move}
-                    onPointerUp={finish}
-                    onPointerCancel={(e) => {
-                      if (activeDrag(e)) endDrag();
-                    }}
-                    onBlur={(e) => {
-                      if (drag.current?.handle === e.currentTarget) endDrag();
-                    }}
-                    onLostPointerCapture={(e) => {
-                      if (activeDrag(e) && !e.currentTarget.hasPointerCapture(e.pointerId))
-                        endDrag();
-                    }}
-                    onKeyDown={(e) => {
-                      const destinations = {
-                        ArrowUp: index - 1,
-                        ArrowDown: index + 1,
-                        Home: 0,
-                        End: rows.length - 1,
-                      };
-                      if (!Object.hasOwn(destinations, e.key)) return;
-                      e.preventDefault();
-                      e.stopPropagation();
-                      if (drag.current) return;
-                      const next = destinations[e.key as keyof typeof destinations];
-                      if (controller.moveLayer(side, id, rows.length - 1 - next)) announce(id);
-                    }}
-                  >
-                    <StudioIcon name="grip" />
-                  </button>
-                </li>
-              );
-            })}
-          </ol>
-        </>
-      ) : (
-        !incoming.length && (
-          <div className="ds-empty">
-            <StudioIcon name="layers" />
-            <h3>{copy.layers.empty}</h3>
-            <p>{copy.layers.hint}</p>
-          </div>
-        )
-      )}
+      {grouped
+        ? [true, false].map((hood) => {
+            const items = rows.filter((id) => isHood(doc.objectsById[id]!.garmentPart) === hood);
+            const title = hood
+              ? locale === "ar"
+                ? "الطاقية"
+                : "Hood"
+              : locale === "ar"
+                ? "باقي الهودي"
+                : "Rest of hoodie";
+            return (
+              <details
+                key={hood ? "hood" : "body"}
+                data-active={hood === (state.hoodView !== "hidden" && isHood(focused?.garmentPart))}
+                data-drop={marker?.hood === hood && marker?.index != null}
+                className="ds-back-group"
+                data-group={hood ? "hood" : "body"}
+                open
+              >
+                <summary title={title} aria-label={title}>
+                  {hood ? title : locale === "ar" ? "الباقي" : "Rest"}
+                  <span>{items.length.toLocaleString(locale)}</span>
+                </summary>
+                {renderList(items, hood)}
+              </details>
+            );
+          })
+        : rows.length
+          ? renderList(rows)
+          : !incoming.length && (
+              <div className="ds-empty">
+                <StudioIcon name="layers" />
+                <h3>{copy.layers.empty}</h3>
+                <p>{copy.layers.hint}</p>
+              </div>
+            )}
       {wrapToolsAvailable && (
         <LinkedLayers parts={incoming} editor={editor} copy={copy} locale={locale} />
       )}

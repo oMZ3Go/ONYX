@@ -1,9 +1,11 @@
+import { destination } from "../rabbit/guide";
 import { focusDialogButton } from "../components/use-studio-dialog";
 import { useId, useRef, useLayoutEffect } from "react";
 import { MobileMenu } from "../components/mobile-menu";
 import { StudioIcon } from "../components/studio-icon";
 import type { ProjectWorkspace } from "./use-project-workspace";
 import type { ProjectSummary } from "./project-types";
+import { RecoveryCard } from "./recovery-card";
 import { ProjectThumbnails } from "./project-thumbnails";
 import "./project-ui.css";
 
@@ -139,7 +141,8 @@ export function ProjectLibrary({ actions, locale }: { actions: ProjectWorkspace;
     positions.current = next;
   }, [items]);
   const formatter = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" });
-  const date = (iso: string) => formatter.format(new Date(iso));
+  const date = (iso: string) =>
+    Number.isFinite(Date.parse(iso)) ? formatter.format(new Date(iso)) : "—";
   const stateLabel = {
     notSaved: copy.newBadge,
     unsaved: copy.unsavedBadge,
@@ -169,6 +172,7 @@ export function ProjectLibrary({ actions, locale }: { actions: ProjectWorkspace;
           <button
             type="button"
             className="ds-project-primary"
+            ref={destination("saved")}
             aria-label={copy.save}
             onClick={() => actions.save()}
             disabled={!!busy}
@@ -231,32 +235,20 @@ export function ProjectLibrary({ actions, locale }: { actions: ProjectWorkspace;
           </div>
         )}
       </section>
-      {!!drafts.length && (
+      {listState === "ready" && !!drafts.length && (
         <section className="ds-project-drafts">
           <h3>
             <StudioIcon name="reset" />
             {copy.drafts}
           </h3>
-          <p className="ds-project-note">{copy.recoveryNote}</p>
-          {drafts.map((d) => (
-            <article key={d.id} data-draft-id={d.id}>
-              <strong dir="auto">{d.name}</strong>
-              <time dateTime={d.modified}>{date(d.modified)}</time>
-              <div className="ds-project-draft-actions">
-                <button type="button" onClick={() => actions.recover(d)}>
-                  <StudioIcon name="reset" />
-                  {copy.recover}
-                </button>
-                <button type="button" onClick={() => actions.manageDraft(d, false)}>
-                  {copy.discardDraft}
-                </button>
-                {actions.draftIssue === "full" && (
-                  <button type="button" onClick={() => actions.manageDraft(d, true)}>
-                    {copy.replace}
-                  </button>
-                )}
-              </div>
-            </article>
+          {drafts.map((d, index) => (
+            <RecoveryCard
+              key={d.id + ":" + d.version}
+              item={d}
+              latest={index === 0}
+              actions={actions}
+              date={date(d.modified)}
+            />
           ))}
         </section>
       )}

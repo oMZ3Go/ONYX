@@ -1,10 +1,29 @@
 export const reviewCopy = {
   en: {
     edit: "Edit design",
-    save: "Save review",
-    size: "Select your size",
-    heading: "Review",
-    accent: "& Size",
+    editShort: "Edit",
+    dismiss: "Close",
+    cancel: "Cancel",
+    line: "Selected sizes",
+    useSize: "Use size",
+    pricePending: "Price pending",
+    order: "Order summary",
+    save: "Save",
+    size: "Size",
+    noDesign: "No design is open",
+    recover: "Open a saved design or recover a draft in Studio.",
+    outline: "Outline",
+    another: "Add another size",
+    remove: "Remove size",
+    stock: "Sizes and stock are unconfirmed.",
+    garment: "Hoodie",
+    printing: "Printing",
+    details: "View summary",
+    back: "Back to review",
+    cm: "cm",
+    prices: "Price breakdown",
+    all: "All sizes selected",
+    unavailable: "Unavailable",
     print: ["No artwork", "Front print", "Back print", "Front & back print"],
     next: "Next view",
     previous: "Previous view",
@@ -12,11 +31,10 @@ export const reviewCopy = {
     quantity: "Quantity",
     plus: "Increase quantity",
     minus: "Decrease quantity",
-    invalid: "Enter a whole number of 1 or more.",
-    choose: "Choose a size to save your review.",
-    removed: "This size is no longer available. Choose another.",
-    selected: "Selected",
-    preview: "Preview sizes only. Stock and fit are unconfirmed.",
+    invalid: "Enter a whole number from 1 to",
+    choose: "Choose a size to continue.",
+    removed: "Size unavailable. Choose another.",
+    how: "Lay a hoodie flat. Measure across the chest below the sleeves and from the shoulder to the hem.",
     missing: "Supplier measurements are not available yet.",
     chest: "Chest width",
     length: "Length",
@@ -37,17 +55,36 @@ export const reviewCopy = {
     reference: "This design could not be verified.",
     clipped:
       "This layer is outside the visible fabric. Check its placement if you want it to show.",
-    pending: "Ordering is not available yet.",
-    total: "Total",
+    pending: "Preview only. Ordering is unavailable.",
+    total: "Subtotal",
     close: "Close size guide",
     measure: "Garment measurements",
   },
   ar: {
     edit: "تعديل التصميم",
-    save: "حفظ المراجعة",
-    size: "اختر مقاسك",
-    heading: "المراجعة",
-    accent: "والمقاس",
+    editShort: "تعديل",
+    dismiss: "إغلاق",
+    cancel: "إلغاء",
+    line: "المقاسات المختارة",
+    useSize: "اختيار المقاس",
+    pricePending: "السعر غير محدّد بعد",
+    order: "ملخّص الطلب",
+    save: "حفظ",
+    size: "المقاس",
+    noDesign: "لا يوجد تصميم مفتوح",
+    recover: "افتح تصميمًا محفوظًا أو استعد مسودة من الاستوديو.",
+    outline: "إظهار حدود الهودي",
+    another: "إضافة مقاس آخر",
+    remove: "حذف المقاس",
+    stock: "المقاسات والتوفّر غير مؤكّدين بعد.",
+    garment: "هودي",
+    printing: "الطباعة",
+    details: "عرض الملخّص",
+    back: "العودة للمراجعة",
+    cm: "سم",
+    prices: "تفاصيل السعر",
+    all: "تم اختيار كل المقاسات",
+    unavailable: "غير متوفر",
     print: ["دون رسومات", "طباعة أمامية", "طباعة خلفية", "طباعة على الوجهين"],
     next: "العرض التالي",
     previous: "العرض السابق",
@@ -55,11 +92,10 @@ export const reviewCopy = {
     quantity: "الكمية",
     plus: "زيادة الكمية",
     minus: "إنقاص الكمية",
-    invalid: "أدخل عددًا صحيحًا لا يقل عن ١.",
-    choose: "اختر مقاسًا لحفظ المراجعة.",
-    removed: "هذا المقاس لم يعد متاحًا. اختر مقاسًا آخر.",
-    selected: "المقاس المحدد",
-    preview: "المقاسات للمعاينة فقط. لم يُؤكَّد التوفر أو ملاءمة المقاس.",
+    invalid: "أدخل عددًا صحيحًا من 1 إلى",
+    choose: "اختر مقاسًا للمتابعة.",
+    removed: "المقاس غير متاح. اختر مقاسًا آخر.",
+    how: "افرد الهودي على سطح مستوٍ. قِس عرض الصدر تحت الكمّين، والطول من الكتف حتى الحافة السفلية.",
     missing: "قياسات المورّد غير متوفرة حاليًا.",
     chest: "عرض الصدر",
     length: "الطول",
@@ -79,9 +115,26 @@ export const reviewCopy = {
     part: "اختر جزءًا متوافقًا من الهودي.",
     reference: "تعذّر التحقق من التصميم.",
     clipped: "تقع هذه الطبقة خارج الجزء المرئي من القماش. راجع موضعها إن أردت إظهارها.",
-    pending: "الطلب غير متاح حاليًا.",
-    total: "المجموع",
+    pending: "للمعاينة فقط. الطلب غير متاح بعد.",
+    total: "المجموع الفرعي",
     close: "إغلاق دليل المقاسات",
     measure: "قياسات الهودي",
   },
 };
+
+export function pieceCount(quantity: number, locale: keyof typeof reviewCopy) {
+  const count = quantity.toLocaleString(locale);
+  if (locale === "en") return count + (quantity === 1 ? " piece" : " pieces");
+  switch (new Intl.PluralRules(locale).select(quantity)) {
+    case "one":
+      return "قطعة واحدة";
+    case "two":
+      return "قطعتان";
+    case "few":
+      return count + " قطع";
+    case "many":
+      return count + " قطعةً";
+    default:
+      return count + " قطعة";
+  }
+}

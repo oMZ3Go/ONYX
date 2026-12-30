@@ -150,7 +150,7 @@ test("two tabs race on one revision and only the committed design notifies the o
   ).toEqual(["shared", 2, "شفاف.png", false, 1]);
 });
 
-test("shared originals survive forks and explicit draft replacement, then are collected with their final owner", async ({
+test("shared originals survive forks and atomic two-design rotation, then are collected with their final owner", async ({
   page,
 }) => {
   await start(page);
@@ -163,14 +163,16 @@ test("shared originals survive forks and explicit draft replacement, then are co
       content,
       name: "Draft",
       expectedVersion: null,
-      projectId: named.id,
-      projectVersion: 1,
+      projectId: null,
+      projectVersion: null,
     };
     await repo.writeDraft({ ...draft, id: "a" });
     await repo.writeDraft({ ...draft, id: "b" });
-    const denied = await repo.writeDraft({ ...draft, id: "c" }).catch((e) => e.code);
+    const delayed = await repo
+      .writeDraft({ ...draft, id: "c", capturedAt: 1 })
+      .catch((e) => e.code);
     const stale = await repo
-      .writeDraft({ ...draft, id: "c", replace: { id: "a", version: 2 } })
+      .writeDraft({ ...draft, id: "a", expectedVersion: 2 })
       .catch((e) => e.code);
     const put = IDBObjectStore.prototype.put;
     let interrupted;
@@ -179,14 +181,12 @@ test("shared originals survive forks and explicit draft replacement, then are co
         if (this.name === "drafts") throw new DOMException("Test interruption", "AbortError");
         return put.apply(this, args);
       };
-      interrupted = await repo
-        .writeDraft({ ...draft, id: "c", replace: { id: "a", version: 1 } })
-        .catch((e) => e.code);
+      interrupted = await repo.writeDraft({ ...draft, id: "c" }).catch((e) => e.code);
     } finally {
       IDBObjectStore.prototype.put = put;
     }
     const before = (await repo.listDrafts()).map((d) => d.id).sort();
-    await repo.writeDraft({ ...draft, id: "c", replace: { id: "a", version: 1 } });
+    await repo.writeDraft({ ...draft, id: "c" });
     await repo.remove(named.id, 1);
     const stored = await repo.load(fork.id);
     await repo.remove(fork.id, 1);
@@ -210,7 +210,7 @@ test("shared originals survive forks and explicit draft replacement, then are co
     const onlyDraft = await countBlobs();
     await repo.removeDraft("c", 1);
     return {
-      denied,
+      delayed,
       stale,
       interrupted,
       before,
@@ -222,7 +222,7 @@ test("shared originals survive forks and explicit draft replacement, then are co
     };
   });
   expect(observations).toEqual({
-    denied: "draft-limit",
+    delayed: "conflict",
     stale: "conflict",
     interrupted: "unavailable",
     before: ["a", "b"],

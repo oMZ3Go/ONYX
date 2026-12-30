@@ -138,8 +138,21 @@ export function parseEditorProject(input: unknown): EditorProject {
   id(garment.variantId, "garment.variantId");
   if (garment.sizeId !== null) id(garment.sizeId, "garment.sizeId");
   if (reviewed) {
-    const review = exact(p.review, ["quantity"], "review");
+    const review = exact(p.review, ["quantity"], "review", ["otherSizes"]);
     integer(review.quantity, "review.quantity", 1);
+    if (Object.hasOwn(review, "otherSizes")) {
+      const lines = review.otherSizes;
+      if (!garment.sizeId || !Array.isArray(lines) || !lines.length || lines.length > 63)
+        fail("review.otherSizes");
+      const seen = new Set([garment.sizeId]);
+      for (const line of lines) {
+        const item = exact(line, ["sizeId", "quantity"], "review.otherSizes");
+        id(item.sizeId, "review.otherSizes.sizeId");
+        integer(item.quantity, "review.otherSizes.quantity", 1);
+        if (seen.has(item.sizeId)) fail("review.otherSizes.duplicate");
+        seen.add(item.sizeId);
+      }
+    }
   }
   if (p.productionSpecRef !== null) ref(p.productionSpecRef, "productionSpecRef");
   const referencedMasters = new Set<string>();
@@ -317,7 +330,7 @@ export function parseEditorProject(input: unknown): EditorProject {
             o.typography,
             ["layoutWidth", "letterSpacing", "underline", "strike", "stroke", "shadow"],
             "text.typography",
-            ["scaleX", "scaleY"],
+            ["scaleX", "scaleY", "noFill"],
           );
           for (const key of ["scaleX", "scaleY"])
             if (Object.hasOwn(a, key))
@@ -336,6 +349,8 @@ export function parseEditorProject(input: unknown): EditorProject {
           );
           boolean(a.underline, "text.underline");
           boolean(a.strike, "text.strike");
+          if (Object.hasOwn(a, "noFill")) boolean(a.noFill, "text.noFill");
+          if (a.noFill && a.stroke === null) fail("text.noFill");
           const color = (value: unknown, path: string) => {
             if (typeof value !== "string" || !/^#[a-f\d]{6}$/iu.test(value)) fail(path);
           };
@@ -345,6 +360,7 @@ export function parseEditorProject(input: unknown): EditorProject {
               fail("text.stroke.alignment");
             color(stroke.color, "text.stroke.color");
             number(stroke.width, "text.stroke.width", 0, textLimits.strokeWidth.max);
+            if (a.noFill && !stroke.width) fail("text.noFill");
           }
           if (a.shadow !== null) {
             const shadow = exact(

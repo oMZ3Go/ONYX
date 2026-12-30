@@ -1,6 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import {
+  createContext,
+  useContext,
+  useCallback,
+  useEffect,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import type { StudioCatalog, ViewMode } from "../types";
 import { createEditorProject } from "./migration";
 import { EditorController } from "./controller";
@@ -164,7 +171,6 @@ export function useEditor(
   }, []);
   return { controller, state, catalog, install };
 }
-export type Editor = Omit<ReturnType<typeof useEditor>, "install"> & {
-  /** Request editing from a deliberate canvas, linked fragment or layer activation. */
-  inspectSelection?: () => void;
-};
+export type Editor = Omit<ReturnType<typeof useEditor>, "install">;
+export const InspectSelection = createContext<(() => void) | undefined>(undefined);
+export const useInspectSelection = () => useContext(InspectSelection);

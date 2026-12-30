@@ -1,7 +1,7 @@
-import type { ComponentPropsWithoutRef } from "react";
+import type { ComponentPropsWithRef } from "react";
 import { StudioIcon } from "./studio-icon";
 
-type Props = Omit<ComponentPropsWithoutRef<"button">, "type"> & {
+type Props = Omit<ComponentPropsWithRef<"button">, "type"> & {
   compact?: boolean;
   busy?: boolean;
 };

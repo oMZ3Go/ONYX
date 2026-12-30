@@ -12,9 +12,6 @@
   color: var(--ds-text);
   font-family: inherit;
 }
-.ds-native-text-dialog::backdrop {
-  background: color-mix(in srgb, var(--ds-bg) 30%, transparent);
-}
 .ds-native-text-card {
   position: absolute;
   left: 50%;
