@@ -351,7 +351,7 @@ export function UploadLibrary({
                 className="ds-upload-remove"
                 type="button"
                 aria-label={labels.remove + " · " + asset.name}
-                title={labels.remove}
+                data-tooltip={labels.remove}
                 onClick={() => {
                   repository.remove(asset.record.id);
                   if (!operation.current) setPhase("idle");

@@ -517,3 +517,17 @@
     }
   }
 }
+
+@media (min-width: 1000px) {
+  .ds-docks[data-preset="adjacent"]:has([data-rail="true"] + [data-rail="true"]) {
+    grid-auto-flow: row;
+    grid-template-rows: 44px 44px;
+    gap: 8px;
+  }
+  .ds-page .ds-editing-rail[data-docked] #ds-command-bank {
+    max-height: var(--dock-height);
+    overflow-y: auto;
+    scrollbar-width: none;
+    align-content: start;
+  }
+}

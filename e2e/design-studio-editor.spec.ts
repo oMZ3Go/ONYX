@@ -216,6 +216,7 @@ for (const locale of ["en", "ar"] as const) {
       .getByRole("button", { name: copy.editor.duplicate, exact: true })
       .click();
     await expect(hit(page)).toHaveCount(2);
+    await editSelection(page);
     await page
       .locator(".ds-element-actions")
       .getByRole("button", { name: copy.editor.delete, exact: true })
@@ -344,6 +345,7 @@ for (const locale of ["en", "ar"] as const) {
     await page.getByRole("button", { name: copy.workspace.zoomIn, exact: true }).click();
     await page.getByRole("button", { name: copy.hand, exact: true }).click();
     await move(page, page.locator(".ds-viewport"), 50, 20);
+    await editSelection(page);
     await expect(
       page.getByRole("spinbutton", { name: copy.editor.centerX, exact: true }),
     ).toHaveValue(String(original.centerX));

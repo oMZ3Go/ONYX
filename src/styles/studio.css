@@ -443,28 +443,6 @@
   width: 21px;
   height: 21px;
 }
-.studio-tooltip {
-  position: absolute;
-  inset-inline-start: calc(100% + 12px);
-  top: 0;
-  width: max-content;
-  max-width: 190px;
-  padding: 8px 11px;
-  border: 1px solid var(--onyx-blue);
-  border-radius: 6px;
-  background: var(--onyx-surface);
-  font-size: 11px;
-  line-height: 1.6;
-  pointer-events: none;
-  opacity: 0;
-  visibility: hidden;
-}
-@media (hover: hover) and (pointer: fine) {
-  .studio-tool:hover .studio-tooltip {
-    opacity: 1;
-    visibility: visible;
-  }
-}
 .studio-palette-position {
   position: absolute;
   right: -2%;
@@ -634,10 +612,7 @@
 [lang="ar"] .studio-steps {
   gap: 12px;
 }
-[dir="rtl"] .studio-tooltip {
-  inset-inline-start: auto;
-  left: calc(100% + 12px);
-}
+
 @media (min-width: 1024px) {
   .studio-steps li:nth-child(2) p {
     white-space: nowrap;

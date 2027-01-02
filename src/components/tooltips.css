@@ -1,0 +1,38 @@
+.ds-tool-tooltip[popover] {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  z-index: 120;
+  max-inline-size: min(275px, calc(100vw - 12px));
+  width: max-content;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+  padding: 7px 10px;
+  color: var(--ds-text, var(--onyx-white));
+  background: var(--ds-chrome-surface, var(--onyx-surface));
+  border: 1px solid var(--ds-chrome-edge, var(--onyx-blue));
+  border-radius: 8px;
+  box-shadow: 0 4px 14px var(--ds-shadow, #071c2833);
+  font-size: 0.8125rem;
+  font-weight: 550;
+  line-height: 1.55;
+}
+.ds-tool-tooltip kbd {
+  display: inline-block;
+  margin-inline-start: 6px;
+  padding-inline: 4px;
+  border-radius: 4px;
+  background: var(--ds-chrome-hover, var(--onyx-charcoal));
+  color: var(--ds-muted, var(--onyx-paper));
+  font-size: 0.75rem;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ds-tool-tooltip:popover-open {
+    animation: onyx-hint 120ms ease-out;
+  }
+}
+@keyframes onyx-hint {
+  from {
+    opacity: 0;
+  }
+}

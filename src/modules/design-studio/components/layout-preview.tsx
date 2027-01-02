@@ -178,6 +178,13 @@ export function LayoutPreview({ locale, copy, onboarding, draft, change, onPrevi
           </label>
         ))}
       </fieldset>
+      {onboarding && (
+        <p id="ds-arrange-hint">
+          {locale === "ar"
+            ? "من «عرض الهودي» اختر 3D لتغيير الوضعية وتعديل الرسم على القماش."
+            : "Choose 3D in Hoodie view to change poses and edit artwork on the fabric."}
+        </p>
+      )}
       {!onboarding && (
         <>
           <p id="ds-arrange-hint" aria-live="polite">
@@ -201,7 +208,7 @@ export function LayoutPreview({ locale, copy, onboarding, draft, change, onPrevi
               >
                 <span
                   className="ds-arrange-grip"
-                  title={labels[id]}
+                  data-tooltip={labels[id]}
                   role="img"
                   aria-label={labels[id]}
                   onPointerDown={(event) => {
@@ -257,7 +264,7 @@ export function LayoutPreview({ locale, copy, onboarding, draft, change, onPrevi
                     " · " +
                     labels[id]
                   }
-                  title={draft.collapsed[id] ? copy.expandPanel : copy.collapsePanel}
+                  data-tooltip={draft.collapsed[id] ? copy.expandPanel : copy.collapsePanel}
                   onClick={() =>
                     change({
                       ...draft,

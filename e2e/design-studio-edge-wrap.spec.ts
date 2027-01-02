@@ -69,6 +69,7 @@ for (const locale of ["en", "ar"] as const) {
       await setStudioView(page, side);
       await openTool(page, "artwork");
       await page.locator(".ds-artwork").first().click();
+      await page.locator(".ds-placement .ds-part-field select:visible").selectOption("");
       const inspector = page.locator(".ds-properties");
       await inspector.getByRole("button", { name: copy.properties.add, exact: true }).click();
       await editSelection(page);

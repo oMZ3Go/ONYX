@@ -13,6 +13,9 @@ test("mobile menus share keyboard navigation, focus return and one light-dismiss
   const openMenu = page.locator(".ds-mobile-menu:popover-open");
   const sheet = page.locator("#ds-mobile-tools[open]");
 
+  await expect(
+    page.locator(".ds-page[data-restoring=false] .ds-viewport[data-max-zoom]"),
+  ).toBeAttached();
   await library.focus();
   await page.keyboard.press("ArrowUp");
   await expect(library).toHaveAttribute("aria-expanded", "true");

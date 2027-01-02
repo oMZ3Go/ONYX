@@ -14,6 +14,7 @@ import "./mobile-menu.css";
 export interface MobileMenuItem {
   id: string;
   label: string;
+  title?: string;
   icon: ReactNode;
   onSelect: () => void;
   selected?: boolean;
@@ -198,7 +199,7 @@ export function MobileMenu({
         type="button"
         className={className}
         aria-label={label}
-        title={title}
+        data-tooltip={title}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={menuId}
@@ -237,6 +238,7 @@ export function MobileMenu({
             type="button"
             className="ds-menu-option"
             data-item={item.id}
+            data-tooltip={item.title}
             data-divider={item.separatorBefore || undefined}
             role={item.kind ? `menuitem${item.kind}` : "menuitem"}
             aria-checked={item.kind ? !!item.selected : undefined}

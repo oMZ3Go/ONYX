@@ -14,6 +14,34 @@ const original = () =>
   migrateProject(createProject(catalog.revision, "onyx-hoodie", "hoodie-black"), catalog, identity);
 
 describe("registered garment controls", () => {
+  it("keeps explicitly chosen visibility, one layer and its custom label through transfers", () => {
+    const c = new EditorController(fresh(), catalog);
+    c.setView("back");
+    const a = c.add("back", "crown", "torso-full");
+    expect(c.renameLayer(a.id, " ")).toBe(false);
+    expect(c.renameLayer(a.id, "  غرزة R   ")).toBe(true);
+    const renamed = c.getSnapshot().project.sides.back.objectsById[a.id];
+    expect(renamed).toEqual({ ...a, customName: true, name: "غرزة R" });
+    expect(
+      parseEditorProject(JSON.parse(JSON.stringify(c.getSnapshot().project))).sides.back
+        .objectsById[a.id],
+    ).toEqual(renamed);
+    for (const mode of ["hidden", "natural"] as const) {
+      c.setHoodView(mode);
+      for (const hood of [true, false]) {
+        const before = c.getSnapshot();
+        expect(c.insertLayer("back", a.id, hood, 0)).toBe(true);
+        expect(c.getSnapshot().undoCount).toBe(before.undoCount + 1);
+        expect(c.getSnapshot().hoodView).toBe(mode);
+        c.history("undo");
+        expect(c.getSnapshot().hoodView).toBe(mode);
+        expect(c.getSnapshot().project.sides.back).toEqual(before.project.sides.back);
+        c.history("redo");
+        expect(c.getSnapshot().hoodView).toBe(mode);
+        expect(c.getSnapshot().project.sides.back.layerOrder).toEqual([a.id]);
+      }
+    }
+  });
   it("preserves legacy masks byte for byte until the customer explicitly expands them", () => {
     for (const [original, group] of [
       ["hood-lining", "torso-full"],

@@ -21,7 +21,9 @@ for (const kind of ["text", "shape"] as const) {
     await expect(page.locator(".ds-object-hit")).toHaveCount(1);
     await openTool(page, text ? "text" : "shapes");
     await expect(
-      library.getByRole("group", { name: "Recent colors", exact: true }).getByTitle("#3976aa"),
+      library
+        .getByRole("group", { name: "Recent colors", exact: true })
+        .locator('[data-tooltip="#3976aa"]'),
     ).toBeVisible();
     await editSelection(page);
     if (text)
@@ -29,7 +31,7 @@ for (const kind of ["text", "shape"] as const) {
         page
           .locator(".ds-text-inspector")
           .getByRole("group", { name: "Recent colors", exact: true })
-          .getByTitle("#3976aa"),
+          .locator('[data-tooltip="#3976aa"]'),
       ).toBeVisible();
     if (text)
       await expect(page.locator(".ds-text-inspector .ds-type-details")).toHaveJSProperty(
@@ -143,10 +145,10 @@ for (const locale of ["en", "ar"] as const) {
     const titles = () =>
       recent
         .locator("button")
-        .evaluateAll((buttons) => buttons.map((b) => b.getAttribute("title")));
+        .evaluateAll((buttons) => buttons.map((b) => b.getAttribute("data-tooltip")));
     await expect.poll(titles).toEqual(inks.slice(-6).reverse());
     const ink = inks[2]!;
-    await recent.getByTitle(ink, { exact: true }).click();
+    await recent.locator('[data-tooltip="' + ink + '"]').click();
     await expect.poll(titles).toEqual([
       ink,
       ...inks
@@ -161,8 +163,8 @@ for (const locale of ["en", "ar"] as const) {
     await vectors.getByRole("button", { name: copy.vectors.shapes, exact: true }).click();
     await vectors.locator('[data-vector-id="rounded-rectangle"]').click();
     await vectors.getByRole("button", { name: copy.vectors.stroke, exact: true }).click();
-    await expect(recent.locator("button").first()).toHaveAttribute("title", ink);
-    await recent.getByTitle(ink, { exact: true }).click();
+    await expect(recent.locator("button").first()).toHaveAttribute("data-tooltip", ink);
+    await recent.locator('[data-tooltip="' + ink + '"]').click();
     await vectors.locator(".ds-vector-preview").click();
     const dialog = page.locator(".ds-image-preview[open]");
     const path = dialog.locator(".ds-preview-image svg path");
@@ -200,7 +202,7 @@ for (const locale of ["en", "ar"] as const) {
     await region
       .getByRole("button", { name: sticker.colorLabels[1]![locale], exact: true })
       .click();
-    await region.getByTitle(ink, { exact: true }).click();
+    await region.locator('[data-tooltip="' + ink + '"]').click();
     await expect(configuration.locator(`svg path[fill="${ink}"]`).first()).toBeVisible();
     await configuration.getByRole("button", { name: copy.vectors.browse, exact: true }).click();
     await expect(card.locator(".ds-vector-card")).toBeFocused();

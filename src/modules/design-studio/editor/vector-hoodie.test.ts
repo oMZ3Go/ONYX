@@ -122,7 +122,10 @@ for (const side of ["front", "back"] as const) {
               if (actual[k] !== 255 || full[k] !== 255) wrong++;
               // Logical masks must preserve every independently identified
               // visible source cut and never take a neighboring part's ink.
-              const isBody = part === "torso" || part === "hood-lining";
+              const isBody =
+                side === "back"
+                  ? !part.startsWith("hood")
+                  : part === "torso" || part === "hood-lining";
               const isHood = part === "hood-crown" || part.startsWith("hood-wearer-");
               if (body[k] !== (isBody ? 255 : 0) || hood[k] !== (isHood ? 255 : 0)) wrong++;
             } else {

@@ -101,14 +101,17 @@ test("Design Placement cancels a region draft and keeps the selected grip inside
   await page.locator(".ds-library-add").first().click();
   await editSelection(page);
   const placement = page.locator(".ds-garment-actions:modal");
-  const open = page.locator('[data-action="garmentPlacement"]');
-  await open.click();
+  const open = async () => {
+    await page.locator("#ds-object-more").click();
+    await page.locator("[data-item=garmentPlacement]").click();
+  };
+  await open();
   await placement.locator(".ds-part-field select").selectOption("pocket");
   await expect(placement.locator(".ds-place-commands button").first()).toBeDisabled();
   await page.keyboard.press("Escape");
   await expect(page.locator(".ds-part-control select")).toHaveValue("");
   await expect(page.locator(".ds-page")).toHaveAttribute("data-undo-count", "1");
-  await open.click();
+  await open();
   await placement.locator(".ds-part-field select").selectOption("pocket");
   await placement.locator(".ds-overlay-footer .ds-overlay-primary").click();
   await expect(page.locator(".ds-part-control select")).toHaveValue("pocket");

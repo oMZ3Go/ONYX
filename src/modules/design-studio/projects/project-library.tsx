@@ -45,7 +45,7 @@ function Card({
       <ProjectThumbnails previews={item.previews} copy={copy} />
       <div className="ds-project-card-info">
         <strong dir="auto">{item.name}</strong>
-        <time dateTime={item.modified} title={copy.modified + " · " + date}>
+        <time dateTime={item.modified} data-tooltip={copy.modified + " · " + date}>
           <StudioIcon name="modified" />
           <span className="ds-accessible-help">{copy.modified} · </span>
           {date}
@@ -101,6 +101,48 @@ function Card({
 }
 
 export function ProjectLibrary({ actions, locale }: { actions: ProjectWorkspace; locale: string }) {
+  if (actions.practice) {
+    const ar = locale === "ar",
+      { saved, archive, act } = actions.practice;
+    return (
+      <section className="ds-practice-shelf ds-project-library">
+        <h3>{ar ? "نسخة التدريب" : "Practice copy"}</h3>
+        <p>
+          {ar
+            ? "هذه الملفات مؤقتة وتختفي عند مغادرة التدريب."
+            : "These files live in memory until you leave practice."}
+        </p>
+        <button type="button" onClick={() => act("save")}>
+          {ar ? "حفظ نسخة" : "Save a copy"}
+        </button>
+        <button type="button" data-practice-open disabled={!saved} onClick={() => act("open")}>
+          {ar ? "فتح النسخة" : "Open copy"}
+        </button>
+        <button type="button" data-practice-export disabled={!saved} onClick={() => act("export")}>
+          {ar ? "تصدير للتدريب" : "Export practice .ox"}
+        </button>
+        <button
+          type="button"
+          data-practice-import
+          disabled={!archive}
+          onClick={() => act("import")}
+        >
+          {ar ? "استيراد نسخة التدريب" : "Import practice .ox"}
+        </button>
+        <button
+          type="button"
+          data-practice-recovery
+          disabled={!saved}
+          onClick={() => act("recovery")}
+        >
+          {ar ? "استعادة النسخة" : "Restore copy"}
+        </button>
+      </section>
+    );
+  }
+  return <SavedLibrary actions={actions} locale={locale} />;
+}
+function SavedLibrary({ actions, locale }: { actions: ProjectWorkspace; locale: string }) {
   const { copy, items, drafts, listState, session, status, busy } = actions;
   const input = useRef<HTMLInputElement>(null);
   const title = useId();
@@ -200,7 +242,7 @@ export function ProjectLibrary({ actions, locale }: { actions: ProjectWorkspace;
           <button
             type="button"
             aria-label={copy.create}
-            title={copy.create}
+            data-tooltip={copy.create}
             onClick={actions.fresh}
           >
             <StudioIcon name="plus" />

@@ -25,9 +25,11 @@ for (const locale of ["en", "ar"] as const) {
     const zoom = await camera.getAttribute("data-zoom");
     expect(Number(zoom)).toBeGreaterThan(100);
     await menu.press("ArrowDown");
-    await expect(popup.getByRole("menuitemradio")).toHaveCount(3);
-    await expect(popup.getByRole("menuitem", { name: "3D" })).toBeDisabled();
+    await expect(popup.getByRole("menuitemradio")).toHaveCount(4);
+    await expect(popup.getByRole("menuitemradio", { name: "3D" })).toBeEnabled();
     await page.keyboard.press("End");
+    await expect(popup.locator("[data-item='3d']")).toBeFocused();
+    await page.keyboard.press("ArrowUp");
     await expect(popup.locator("[data-item=both]")).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(menu).toBeFocused();
@@ -213,7 +215,7 @@ for (const locale of ["en", "ar"] as const) {
       const state = await geometry();
       expect(state.sides).toBe(true);
       expect(state.gaps[0]).toBe(state.gaps[1]);
-      expect(state.targets).toHaveLength(4);
+      expect(state.targets).toHaveLength(5);
       for (const target of state.targets) {
         expect(target.size).toEqual([44, 44]);
         expect(Math.max(...target.offset)).toBeLessThan(1);
@@ -282,14 +284,14 @@ test("low effects preserve an inspected camera and reopen fitted after a 200% pa
 
 test.describe("phone editing rails", () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
-  test("docked Text keeps seven direct controls and independent Tools settings", async ({
+  test("docked Text keeps the hood toggle and seven direct controls and independent Tools settings", async ({
     page,
   }) => {
     await page.goto("/en/design-studio");
     await selectMobileTab(page, "text");
     const bar = page.locator(".ds-mobile-commands");
     const toggle = bar.locator(".ds-mode-toggle");
-    await expect(bar.locator("button:visible")).toHaveCount(7);
+    await expect(bar.locator("button:visible")).toHaveCount(8);
     await expect(page.locator(".ds-editing-rail")).toHaveCount(0);
     await expect(toggle).toHaveAttribute("data-mode", "select");
     await toggle.tap();
@@ -353,7 +355,8 @@ for (const locale of ["en", "ar"] as const) {
       expect(Math.abs(bounds!.x + bounds!.width - (stage!.x + stage!.width))).toBeLessThan(1);
       const selection = await page.locator(".ds-selection-box").boundingBox();
       expect(bounds!.x).toBeGreaterThan(selection!.x + selection!.width);
-      await rail.locator('[data-action="toBack"]').tap();
+      await rail.locator("#ds-object-more").tap();
+      await page.locator('#ds-object-more-menu [data-item="toBack"]').tap();
       await expect(hit.first()).toHaveAttribute("data-object-id", id!);
       await rail.locator('[data-action="toFront"]').tap();
       await expect(hit.last()).toHaveAttribute("data-object-id", id!);

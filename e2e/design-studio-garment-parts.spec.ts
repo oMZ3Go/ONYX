@@ -100,6 +100,7 @@ test("registered pocket picking, Layers recovery, opposite copy and sleeve mirro
   const back = page.locator(".ds-garments [data-editor-side='back']");
   await expect(back.locator(".ds-object-hit")).toHaveAttribute("data-garment-part", "torso-full");
   expect(await back.locator(".ds-object-hit").getAttribute("data-object-id")).not.toBe(id);
+  await editSelection(page);
   await part.selectOption("sleeve-wearer-right");
   await placement.click();
   await actions.getByRole("checkbox", { name: "Keep artwork orientation" }).check();

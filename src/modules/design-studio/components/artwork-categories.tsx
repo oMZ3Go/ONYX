@@ -100,7 +100,7 @@ export function ArtworkCategories({ copy, locale, categories, current, onChange 
           trigger={
             <>
               <CategoryIcon icon={active.icon} />
-              <bdi title={active.name[locale]}>{active.name[locale]}</bdi>
+              <bdi data-tooltip={active.name[locale]}>{active.name[locale]}</bdi>
               <StudioIcon name="chevron" />
             </>
           }

@@ -36,6 +36,7 @@ for (const locale of ["en", "ar"] as const) {
       await setStudioView(page, side);
       await openTool(page, "artwork");
       await page.locator(".ds-artwork").first().click();
+      await page.locator(".ds-placement .ds-part-field select:visible").selectOption("");
       await page
         .locator(".ds-properties")
         .getByRole("button", { name: copy.properties.add, exact: true })
@@ -156,6 +157,7 @@ for (const locale of ["en", "ar"] as const) {
       }
       await expect(source).toBeVisible();
       await expect(source).toHaveAttribute("data-selected", id);
+      await editSelection(page);
       await expect(wrap).toBeChecked();
       await setStudioView(page, "both");
       await page

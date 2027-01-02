@@ -86,9 +86,15 @@ test("placement, insertion and layer commands never impersonate a request to edi
   await expect(form).toBeVisible();
   await showLayers(page);
   await hit.filter({ visible: true }).last().click();
+  await expect(form).toHaveCount(0);
+  await expect(hit.filter({ visible: true }).last()).toHaveAttribute("aria-pressed", "true");
+  await editSelection(page);
   await expect(form).toBeVisible();
   await showLayers(page);
   await hit.filter({ visible: true }).last().click();
+  await expect(form).toHaveCount(0);
+  await expect(hit.filter({ visible: true }).last()).toHaveAttribute("aria-pressed", "true");
+  await editSelection(page);
   await expect(form).toBeVisible();
 });
 
@@ -107,11 +113,14 @@ test.describe("touch layer activation", () => {
     await row.locator(".ds-layer-thumbnail").tap();
     await expect(sheet).toHaveAttribute("data-tab", "layers");
     await expect(row.getByRole("checkbox")).toBeChecked();
+    await expect(page.locator(".ds-layer-edit:visible")).toHaveCount(0);
+    await row.locator(".ds-layer-button").first().tap();
+    await expect(row).toHaveAttribute("data-locked", "false");
     await page.locator(".ds-layer-edit:visible").tap();
     await expect(sheet).toHaveAttribute("data-tab", "properties");
     await expect(page.locator(".ds-transform-controls")).toBeVisible();
-    await expect(page.locator(".ds-element-actions button").first()).toBeDisabled();
-    await expect(page.locator(".ds-page")).toHaveAttribute("data-undo-count", "2");
+    await expect(page.locator(".ds-element-actions button").first()).toBeEnabled();
+    await expect(page.locator(".ds-page")).toHaveAttribute("data-undo-count", "3");
   });
 });
 

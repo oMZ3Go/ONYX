@@ -198,8 +198,12 @@ export function VectorLibrary({
     }
     setConfiguring(true);
     setLiveInk(null);
+    const opener = document.activeElement;
     // The configuration precedes the gallery. Preserve the user's place for the return trip.
     requestAnimationFrame(() => {
+      // A user can already be typing in a placement input before this frame.
+      // Stealing focus here commits pending HEX ink on blur.
+      if (document.activeElement !== opener && document.activeElement !== document.body) return;
       placement.current?.focus({ preventScroll: true });
       placement.current?.scrollIntoView({ block: "start" });
     });
@@ -233,6 +237,7 @@ export function VectorLibrary({
             <button
               key={mode}
               type="button"
+              data-vector-category={mode}
               aria-pressed={kind === mode}
               onClick={() => {
                 if (kind === mode) return;
@@ -384,7 +389,7 @@ export function VectorLibrary({
               data-vector-id={item.type}
               aria-pressed={item.type === shapeType}
               ref={item.type === shapeType ? selectedCard : undefined}
-              title={item.name[locale]}
+              data-tooltip={item.name[locale]}
               aria-haspopup={compact ? "dialog" : undefined}
               onClick={() =>
                 compact
@@ -432,7 +437,7 @@ export function VectorLibrary({
                   data-vector-id={item.id}
                   aria-label={name}
                   aria-description={labels[item.mode]}
-                  title={`${copy.library.inspect}: ${name} · ${labels[item.mode]}`}
+                  data-tooltip={`${copy.library.inspect}: ${name} · ${labels[item.mode]}`}
                   aria-pressed={inspected}
                   ref={inspected ? selectedCard : undefined}
                   aria-haspopup={compact ? "dialog" : undefined}
@@ -463,7 +468,7 @@ export function VectorLibrary({
                   type="button"
                   className="ds-library-preview"
                   aria-label={previewLabel}
-                  title={previewLabel}
+                  data-tooltip={previewLabel}
                   aria-haspopup="dialog"
                   onClick={() => previewVector(selection, name, item.viewBox[2], item.viewBox[3])}
                 >
@@ -474,7 +479,7 @@ export function VectorLibrary({
                   compact
                   className="ds-library-add"
                   aria-label={addLabel}
-                  title={addLabel}
+                  data-tooltip={addLabel}
                   onClick={(event) => onPlace(selection, side, event)}
                 >
                   <span>{copy.library.addShort}</span>

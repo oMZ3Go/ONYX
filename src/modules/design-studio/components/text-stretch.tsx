@@ -83,7 +83,7 @@ export function TextStretch({
             type="button"
             aria-pressed={linked}
             aria-label={labels.linkScales}
-            title={labels.linkScales}
+            data-tooltip={labels.linkScales}
             onClick={() => setLinked(!linked)}
           >
             <StudioIcon name={linked ? "linked" : "unlinked"} />
@@ -92,7 +92,7 @@ export function TextStretch({
           <button
             type="button"
             aria-label={labels.resetScales}
-            title={labels.resetScales}
+            data-tooltip={labels.resetScales}
             onClick={() => {
               // Clear both uncommitted inputs even if the stored scales are already 100%.
               setReset((version) => version + 1);

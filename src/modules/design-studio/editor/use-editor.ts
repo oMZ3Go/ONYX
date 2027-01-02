@@ -40,8 +40,9 @@ export function useEditor(
   productId: string,
   variantId: string,
   initialView: ViewMode = "front",
+  practice?: EditorController,
 ) {
-  const [controller, setController] = useState(() => {
+  const [live, setController] = useState(() => {
     if (
       typeof window !== "undefined" &&
       session?.getSnapshot().project.catalogRevision === catalog.revision &&
@@ -64,7 +65,11 @@ export function useEditor(
     }
     return created;
   });
-  const [serverSnapshot] = useState(() => controller.getSnapshot());
+  const [serverSnapshot] = useState(() => live.getSnapshot());
+  const controller = practice ?? live;
+  // Recovery and saved projects always observe the installed session. Only
+  // the displayed controller receives shortcuts, artwork gestures and Undo.
+  const sourceState = useSyncExternalStore(live.subscribe, live.getSnapshot, () => serverSnapshot);
   const state = useSyncExternalStore(
     controller.subscribe,
     controller.getSnapshot,
@@ -80,7 +85,9 @@ export function useEditor(
         document.querySelector(".ds-page[data-review=true]") ||
         controller.getSnapshot().editingText ||
         (event.target instanceof Element && event.target.closest("dialog[open]")) ||
+        event.defaultPrevented ||
         event.isComposing ||
+        event.keyCode === 229 ||
         (event.target instanceof HTMLElement &&
           (event.target.isContentEditable || /INPUT|TEXTAREA|SELECT/.test(event.target.tagName)))
       )
@@ -90,9 +97,16 @@ export function useEditor(
         nudging = undefined;
         return;
       }
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z") {
+      const char = event.key.toLowerCase();
+      const z = char === "z" || event.code === "KeyZ";
+      const y = char === "y" || event.code === "KeyY";
+      if ((event.ctrlKey || event.metaKey) && !event.altKey && (z || (y && !event.shiftKey))) {
+        const redo = !z || event.shiftKey;
+        const current = controller.getSnapshot();
+        if (!controller.getGesture() && !(redo ? current.redoCount : current.undoCount)) return;
         event.preventDefault();
-        controller.history(event.shiftKey ? "redo" : "undo");
+        nudging = undefined;
+        controller.history(redo ? "redo" : "undo");
         return;
       }
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "d") {
@@ -169,8 +183,14 @@ export function useEditor(
     session = next;
     setController(next);
   }, []);
-  return { controller, state, catalog, install };
+  return {
+    controller,
+    state,
+    catalog,
+    install,
+    source: { controller: live, state: sourceState, catalog, install },
+  };
 }
-export type Editor = Omit<ReturnType<typeof useEditor>, "install">;
+export type Editor = Omit<ReturnType<typeof useEditor>, "install" | "source">;
 export const InspectSelection = createContext<(() => void) | undefined>(undefined);
 export const useInspectSelection = () => useContext(InspectSelection);

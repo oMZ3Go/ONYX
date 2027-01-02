@@ -300,7 +300,7 @@ export function ImageEditor({
               <button
                 type="button"
                 aria-label={t.resetCrop}
-                title={t.resetCrop}
+                data-tooltip={t.resetCrop}
                 onClick={() => reset(false)}
               >
                 <StudioIcon name="reset" />
@@ -314,7 +314,7 @@ export function ImageEditor({
                   type="button"
                   key={type}
                   data-mask={type}
-                  title={t[type]}
+                  data-tooltip={t[type]}
                   aria-label={t[type]}
                   aria-pressed={mask.type === type}
                   onClick={() => changeShape(type)}
@@ -362,7 +362,7 @@ export function ImageEditor({
                 type="button"
                 disabled={!pending || !corners.length}
                 aria-label={t.undoPoint}
-                title={t.undoPoint}
+                data-tooltip={t.undoPoint}
                 onClick={() => {
                   setCorners(corners.slice(0, -1));
                   setInvalid(false);
@@ -374,7 +374,7 @@ export function ImageEditor({
                 type="button"
                 disabled={!corners.length && mask.type !== "custom"}
                 aria-label={t.clearSelection}
-                title={t.clearSelection}
+                data-tooltip={t.clearSelection}
                 onClick={() => {
                   setCorners([]);
                   draw({ type: "rectangle" });
@@ -402,7 +402,7 @@ export function ImageEditor({
                 type="button"
                 disabled={!previous}
                 aria-label={t.undo}
-                title={t.undo}
+                data-tooltip={t.undo}
                 onClick={() => {
                   if (previous) {
                     draw(previous);
@@ -448,7 +448,7 @@ export function ImageEditor({
         <button
           type="button"
           className="ds-edit-reset"
-          title={t.reset}
+          data-tooltip={t.reset}
           aria-label={t.reset}
           onClick={() => reset(true)}
         >

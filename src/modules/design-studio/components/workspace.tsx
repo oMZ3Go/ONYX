@@ -1,3 +1,5 @@
+import { Playback, ModelOptions, ViewMenu, type ModelView } from "../three/view-menu";
+import { PreviewMode } from "../three/preview";
 import { HoodToggle } from "./hood-view-menu";
 import { vectorRegistration } from "../editor/garment-parts";
 import { destination } from "../rabbit/guide";
@@ -20,6 +22,7 @@ import "./studio-guides.css";
 import {
   memo,
   useEffect,
+  useLayoutEffect,
   useImperativeHandle,
   useMemo,
   useRef,
@@ -30,8 +33,6 @@ import {
 import { Icon } from "@/components/icon";
 import { MobileMenu, type MobileMenuItem } from "./mobile-menu";
 import { StudioIcon } from "./studio-icon";
-import { useEntering } from "../entrance/gate";
-import { WorkspaceTooltips } from "./workspace-tooltips";
 import { fitViewport, type PaintViewport } from "../viewport";
 import type {
   AvailableVariant,
@@ -44,6 +45,9 @@ import type {
 const Scene = memo(GarmentScene);
 
 interface Props extends LocalizedStudioProps {
+  controls: ModelView;
+  practice: boolean;
+  reviewing: boolean;
   gridHost: HTMLElement | null;
   editor: Editor;
   layout: Preset;
@@ -62,6 +66,9 @@ interface Props extends LocalizedStudioProps {
   onCanvasTap?: () => void;
 }
 export function Workspace({
+  controls,
+  practice,
+  reviewing,
   gridHost,
   layout,
   dockSide,
@@ -81,12 +88,18 @@ export function Workspace({
   compact,
   onCanvasTap,
 }: Props) {
-  const entering = useEntering();
+  const model = controls.active;
+  useDockedTools(compact, focus, dockSide, layout);
   const viewport = useRef<HTMLDivElement>(null);
   const tap = useRef<{ id: number; x: number; y: number; revision: number; empty: boolean } | null>(
     null,
   );
-  const [guides, setGuide] = useStudioGuides();
+  const [preferences, saveGuide] = useStudioGuides();
+  const [practiceGuides, guide] = useState(preferences);
+  const guides = practice ? practiceGuides : preferences;
+  const setGuide: typeof saveGuide = practice
+    ? (key, value) => guide((old) => ({ ...old, [key]: value }))
+    : saveGuide;
   const [railSpace, setRailSpace] = useState(500);
   const [canvasWidth, setCanvasWidth] = useState(0);
   const snapping = guides.grid && guides.snap;
@@ -104,7 +117,7 @@ export function Workspace({
       // Measure the grid in layout pixels, independent of the entrance transform.
       const bottom = canvas.querySelector<HTMLElement>(".ds-canvas-bottom")!;
       const style = getComputedStyle(canvas);
-      if (!compact) setCanvasWidth(canvas.clientWidth);
+      setCanvasWidth(canvas.clientWidth);
       setRailSpace(
         canvas.clientHeight -
           bottom.offsetHeight -
@@ -167,7 +180,8 @@ export function Workspace({
     focus && viewportSize && viewportSize.height > viewportSize.width && sides.length > 1,
   );
   const hasHood =
-    workspace.view !== "front" && editor.state.project.garment.registration === vectorRegistration;
+    (model || workspace.view !== "front") &&
+    editor.state.project.garment.registration === vectorRegistration;
   const hoodToggle = hasHood && (
     <HoodToggle
       ar={locale === "ar"}
@@ -188,6 +202,8 @@ export function Workspace({
       ? {
           ...viewportSize,
           contentWidth: fitted.width,
+          cloth:
+            editor.state.project.garment.registration === vectorRegistration ? fitted : undefined,
           contentHeight: fitted.height,
           minimum: fitted.minimum,
           maximum: fitted.maximum,
@@ -229,9 +245,15 @@ export function Workspace({
     ? camera
     : compactCamera;
   const changeZoom = (value: number) => {
+    if (model) {
+      controls.camera.action?.(value > controls.scale ? "in" : "out");
+      return;
+    }
     if (geometry) onCamera(zoomAt(camera, value, { x: 0, y: 0 }, geometry));
   };
-  const fit = () => onCamera(initialCamera);
+  const fit = () => (model ? controls.camera.action?.("fit") : onCamera(initialCamera));
+  const displayedZoom = model ? controls.scale : zoom;
+  const options = <ModelOptions controls={controls} locale={locale} />;
   const history = (
     <div className="ds-history" role="group" aria-label={copy.workspace.history}>
       <button
@@ -258,41 +280,14 @@ export function Workspace({
       </button>
     </div>
   );
-  const viewOrder = ["front", "back", "both"] as const;
   const viewMenu = (
-    <MobileMenu
-      id="ds-view-menu"
-      label={copy.workspace.view + " · " + copy.workspace[workspace.view]}
-      align="center"
-      trigger={
-        <>
-          <StudioIcon name={workspace.view} data-view-icon={workspace.view} />
-          {compact && (
-            <small>
-              {workspace.view === "both"
-                ? copy.workspace.bothShort
-                : copy.workspace[workspace.view]}
-            </small>
-          )}
-        </>
-      }
-      items={[
-        ...viewOrder.map((view) => ({
-          id: view,
-          label: compact && view === "both" ? copy.workspace.bothShort : copy.workspace[view],
-          icon: <StudioIcon name={view} />,
-          kind: "radio" as const,
-          selected: workspace.view === view,
-          onSelect: () => onView(view),
-        })),
-        {
-          id: "3d",
-          label: "3D",
-          icon: <StudioIcon name="cube" />,
-          disabled: true,
-          onSelect: () => {},
-        },
-      ]}
+    <ViewMenu
+      controls={controls}
+      locale={locale}
+      copy={copy}
+      view={workspace.view}
+      onView={onView}
+      compact={compact}
     />
   );
   // A short stage wraps the selection commands into a compact group on the same physical edge.
@@ -314,8 +309,18 @@ export function Workspace({
     keepOpen: true,
     onSelect: () => setGuide(key, !guides[key]),
   });
+  const overflowHistory = model && compact && canvasWidth < 405;
   const tools: MobileMenuItem[] = compact
     ? [
+        ...(overflowHistory
+          ? (["undo", "redo"] as const).map((id) => ({
+              id,
+              label: copy.workspace[id],
+              icon: <StudioIcon name={id} />,
+              disabled: !(id === "undo" ? editor.state.undoCount : editor.state.redoCount),
+              onSelect: () => editor.controller.history(id),
+            }))
+          : []),
         guideOption("smart", copy.workspace.smartAlignment, <StudioIcon name="smartAlignment" />),
         guideOption("rotation", rotationCopy[locale].label, <StudioIcon name="rotation" />),
         {
@@ -336,18 +341,18 @@ export function Workspace({
           id: "zoomOut",
           label: copy.workspace.zoomOut,
           icon: <StudioIcon name="minus" />,
-          disabled: !fitted || zoom <= fitted.minimum,
+          disabled: model ? displayedZoom <= 60 : !fitted || zoom <= fitted.minimum,
           separatorBefore: true,
           keepOpen: true,
-          onSelect: () => changeZoom(zoom - 25),
+          onSelect: () => changeZoom(displayedZoom - 25),
         },
         {
           id: "zoomIn",
           label: copy.workspace.zoomIn,
           icon: <StudioIcon name="plus" />,
-          disabled: !fitted || zoom >= fitted.maximum,
+          disabled: model ? displayedZoom >= 600 : !fitted || zoom >= fitted.maximum,
           keepOpen: true,
-          onSelect: () => changeZoom(zoom + 25),
+          onSelect: () => changeZoom(displayedZoom + 25),
         },
       ]
     : [];
@@ -373,7 +378,13 @@ export function Workspace({
         onClick={() => {
           navigation.toggleHand();
         }}
-        data-tooltip={`${copy.hand} · ${copy.handHint}`}
+        data-tooltip={
+          model
+            ? locale === "ar"
+              ? "اسحب فوق الطباعة باليد أو بمفتاح المسافة. زر الفأرة الأيمن للتدوير"
+              : "Hand or Space to pan over prints. Right drag to rotate"
+            : `${copy.hand} · ${copy.handHint}`
+        }
       >
         <StudioIcon name="hand" />
         <span>{copy.hand}</span>
@@ -434,7 +445,7 @@ export function Workspace({
   );
   const zoomOutput = (
     <output dir="ltr" aria-live="polite" aria-label={copy.workspace.zoom}>
-      {Math.round(zoom)}%
+      {Math.round(displayedZoom)}%
     </output>
   );
   const fitButton = (
@@ -460,19 +471,32 @@ export function Workspace({
   return (
     <section
       className="ds-canvas"
+      data-model={model}
+      data-smart={guides.smart}
       aria-label={copy.workspace.title}
       data-theme={theme}
       data-mobile={compact}
       data-context-columns={compact ? contextColumns : undefined}
       data-context-edge={compact ? undefined : horizontal ? "top" : "right"}
     >
-      {!entering && <WorkspaceTooltips />}
+      {!reviewing && (
+        <PreviewMode
+          controls={controls}
+          editor={editor}
+          side={editor.state.activeSide}
+          guides={guides}
+          hand={navigation.activeHand}
+          onCanvasTap={onCanvasTap}
+          locale={locale}
+          copy={copy}
+        />
+      )}
       {gridHost &&
         createPortal(
           <div
             className="ds-position-grid"
             aria-hidden="true"
-            data-visible={guides.grid}
+            data-visible={!model && guides.grid}
             style={
               {
                 "--ds-grid-size": `${gridSpacing(zoom)}px`,
@@ -507,6 +531,7 @@ export function Workspace({
               </button>
             </div>
           </div>
+          {options}
         </div>
       )}
       <div
@@ -599,6 +624,7 @@ export function Workspace({
               resizingColumns={resizingColumns}
               snapStep={snapping ? gridSpacing(zoom) : undefined}
               editor={editor}
+              concealed={model || reviewing}
               interactive={!navigation.activeHand}
               view={workspace.view}
               variant={variant}
@@ -616,12 +642,15 @@ export function Workspace({
           )}
         </div>
       </div>
-      {contextToolbar}
+      {!model && contextToolbar}
       <div className="ds-canvas-bottom">
+        <Playback controls={controls} locale={locale} />
+        {compact && options}
         {compact ? (
           <div
             key="compact"
             className="ds-workspace-actions ds-mobile-commands"
+            data-overflow={overflowHistory}
             role="toolbar"
             aria-label={copy.canvasTools}
           >
@@ -634,7 +663,7 @@ export function Workspace({
             >
               <StudioIcon key={mode} name={navigation.hand ? "hand" : "selectPointer"} />
             </button>
-            {history}
+            {!overflowHistory && history}
             {viewMenu}
             {hoodToggle}
             {fitButton}
@@ -655,8 +684,8 @@ export function Workspace({
                 <button
                   type="button"
                   aria-label={copy.workspace.zoomOut}
-                  disabled={!fitted || zoom <= fitted.minimum}
-                  onClick={() => changeZoom(zoom - 25)}
+                  disabled={model ? displayedZoom <= 60 : !fitted || zoom <= fitted.minimum}
+                  onClick={() => changeZoom(displayedZoom - 25)}
                 >
                   <StudioIcon name="minus" />
                 </button>
@@ -664,8 +693,8 @@ export function Workspace({
                 <button
                   type="button"
                   aria-label={copy.workspace.zoomIn}
-                  disabled={!fitted || zoom >= fitted.maximum}
-                  onClick={() => changeZoom(zoom + 25)}
+                  disabled={model ? displayedZoom >= 600 : !fitted || zoom >= fitted.maximum}
+                  onClick={() => changeZoom(displayedZoom + 25)}
                 >
                   <StudioIcon name="plus" />
                 </button>
@@ -678,4 +707,62 @@ export function Workspace({
       </div>
     </section>
   );
+}
+
+// Use layout offsets so FLIP transitions on the panel do not move the final
+// anchor. Leave the existing rail slot in the grid to preserve the 2D camera.
+function useDockedTools(compact: boolean, focus: boolean, side: DockSide, preset: Preset) {
+  useLayoutEffect(() => {
+    if (compact || focus) return;
+    const bank = document.getElementById("ds-command-bank");
+    const rail = bank?.parentElement,
+      root = bank?.closest<HTMLElement>(".ds-layout");
+    if (!rail || !bank || !root) return;
+    function origin(node: HTMLElement) {
+      let x = 0,
+        y = 0;
+      for (let el: HTMLElement | null = node; el; el = el.offsetParent as HTMLElement | null) {
+        x += el.offsetLeft;
+        y += el.offsetTop;
+      }
+      return { x, y };
+    }
+    const panels = Array.from(root.querySelectorAll<HTMLElement>(".ds-panel-host"));
+    const bottom = root.querySelector<HTMLElement>(".ds-canvas-bottom")!;
+    function clear() {
+      rail!.style.removeProperty("translate");
+      rail!.style.removeProperty("--dock-height");
+      delete rail!.dataset.docked;
+    }
+    function place() {
+      const narrow = panels.filter((p) => p.dataset.rail === "true" && p.offsetWidth);
+      const anchor = narrow.find((p) => p.dataset.side === side) ?? narrow[0];
+      if (!anchor) {
+        clear();
+        return;
+      }
+      const left = origin(anchor).x;
+      const top =
+        Math.max(
+          ...narrow.filter((p) => origin(p).x === left).map((p) => origin(p).y + p.offsetHeight),
+        ) + 10;
+      const loc = origin(rail!);
+      const available = origin(bottom).y - top - 6;
+      if (available < 48) {
+        clear();
+        return;
+      }
+      rail!.dataset.docked = "true";
+      rail!.style.setProperty("--dock-height", available + "px");
+      rail!.style.translate =
+        left - loc.x + (anchor.offsetWidth - rail!.offsetWidth) / 2 + "px " + (top - loc.y) + "px";
+    }
+    const observer = new ResizeObserver(place);
+    for (const node of [...panels, rail, bank, root, bottom]) observer.observe(node);
+    place();
+    return () => {
+      observer.disconnect();
+      clear();
+    };
+  }, [compact, focus, side, preset]);
 }

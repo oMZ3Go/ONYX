@@ -33,8 +33,11 @@ import { counts, syncBreak, requestHelp, reportBreak } from "./routing";
 import { studioBridge } from "./host";
 import { Avatar, type Motion } from "./avatar";
 import "./chat.css";
+import { GuidedTour, type GuideProps } from "./tour";
 
 type Props = {
+  startTour: () => void;
+  guideProps?: GuideProps;
   switchLanguage: () => void;
   setTheme: (theme: WorkspaceTheme) => void;
   locale: Language;
@@ -84,6 +87,8 @@ function createHost(controller: EditorController) {
 }
 export function RabbitChat({
   activeTool,
+  startTour,
+  guideProps,
   locale,
   switchLanguage,
   setTheme,
@@ -107,6 +112,7 @@ export function RabbitChat({
   const [permission, setPermission] = useState<Permission>(initial.permission);
   const [consent, setConsent] = useState("");
   const [confirming, confirm] = useState<"conversation" | "memory" | "all">();
+  const cancelClear = useRef<HTMLButtonElement>(null);
   const [deletion, setDeletion] = useState<Confirmation>();
   const [available, setAvailable] = useState<boolean>();
   const pending = useRef<{ text: string; id: number; frame: Frame; turn: Turn } | null>(null);
@@ -130,9 +136,22 @@ export function RabbitChat({
   useEffect(() => {
     persist(lines, context.current, permission);
   }, [lines, permission]);
-  const [paused, pause] = useState(false),
+  const [paused, pause] = useState(() => {
+      try {
+        return localStorage.getItem("onyx-rabbit-paused") === "1";
+      } catch {
+        return false;
+      }
+    }),
     [hood, raise] = useState(initial.context.hood ?? false);
   const [quiet, setQuiet] = useState(false);
+  useEffect(() => {
+    try {
+      localStorage.setItem("onyx-rabbit-paused", paused ? "1" : "0");
+    } catch {
+      /* session only */
+    }
+  }, [paused]);
   const [motion, setMotion] = useState<Motion>({ name: "open", id: 0 });
   const [thinking, setThinking] = useState(false);
 
@@ -196,12 +215,13 @@ export function RabbitChat({
   const presenting = !!guide && !open && bar && guide === "upload" && !hidden && !cool;
   const show = open && !hidden;
   const live = show || presenting;
+  const teaching = !!guideProps;
   const audible = useRef(false);
   useLayoutEffect(() => {
     if (audible.current === live) return;
     audible.current = live;
-    if (!cool) rabbitFeedback(live);
-  }, [live, cool]);
+    if (!cool && !guideProps) rabbitFeedback(live);
+  }, [live, cool, guideProps]);
   const append = useCallback((line: Line) => {
     setLines((old) => (old.some((l) => l.id === line.id) ? old : [...old.slice(-47), line]));
   }, []);
@@ -244,8 +264,8 @@ export function RabbitChat({
       setLines([]);
       setDraft("");
     }
-    context.current = { recent: [], hood: context.current.hood };
     if (scope !== "conversation") {
+      context.current = { recent: [], hood: context.current.hood };
       preferences.current = {};
       if (!savePreferences({}))
         setStatus(
@@ -301,6 +321,7 @@ export function RabbitChat({
   useLayoutEffect(() => {
     const el = panel.current;
     if (!el) return;
+    if (el.dataset.teaching || (!show && !present)) return;
     const viewport = window.visualViewport;
     const keyboard = observeKeyboard(el, locate);
     function locate() {
@@ -357,7 +378,7 @@ export function RabbitChat({
       viewport?.removeEventListener("resize", locate);
       viewport?.removeEventListener("scroll", locate);
     };
-  }, [show, bar, present]);
+  }, [show, bar, present, teaching]);
   useEffect(() => {
     if (presenting) return;
     if (!show) {
@@ -374,7 +395,9 @@ export function RabbitChat({
       setPresent(true);
       setGuide(undefined);
       waitForImage(undefined);
-      if (!matchMedia("(pointer:coarse)").matches) input.current?.focus({ preventScroll: true });
+      if (confirming) cancelClear.current?.focus({ preventScroll: true });
+      else if (!matchMedia("(pointer:coarse)").matches)
+        input.current?.focus({ preventScroll: true });
     });
     const dismiss = (e: KeyboardEvent) => {
       if (e.key === "Escape" && !document.querySelector("dialog:modal")) {
@@ -480,6 +503,7 @@ export function RabbitChat({
     resume = false,
     decline = false,
     confirmed?: Confirmation,
+    designHelp = false,
   ): Promise<void> {
     const text = message.trim();
     setStatus("");
@@ -523,7 +547,7 @@ export function RabbitChat({
     const accepted = confirmed ?? (deletion && yes.test(q) ? deletion : undefined);
     if (accepted && accepted !== confirmation.current) return;
     confirmation.current = null;
-    if (!resume) setDraft("");
+    if (!resume && !designHelp) setDraft("");
     if (resume) setPermission(decline ? "local" : "allow");
     setGuide(undefined);
     waitForImage(undefined);
@@ -625,6 +649,7 @@ export function RabbitChat({
       : turn.decision;
     let reply: string | undefined;
     const remote =
+      !designHelp &&
       turn.external &&
       !accepted &&
       !decline &&
@@ -729,6 +754,36 @@ export function RabbitChat({
       if (!liveJob()) return;
       context.current = turn.context;
       dialogue.current = turn.dialogue;
+      if (designHelp) {
+        const { selection, activeSide, project } = controller.getSnapshot();
+        const doc = project.sides[activeSide];
+        const selected = doc.objectsById[selection[activeSide][0] ?? ""];
+        if (selected?.kind === "text")
+          return finish(
+            msg(
+              "خلّينا نبدأ بالنص المحدّد. بتحب خط عريض ولا كتابة أنعم؟",
+              "Let’s start with the selected text. Would you like bold lettering or a lighter touch?",
+            ),
+          );
+        if (selected || doc.layerOrder.length)
+          return finish(
+            msg(
+              "على هالوجه في عناصر جاهزة. بدّك نركّز على ترتيبها أو نختار لون يبرزها؟",
+              "You’ve got a design on this side. Shall we work on placement or pick a color that makes it stand out?",
+            ),
+          );
+        return finish(
+          activeSide === "front"
+            ? msg(
+                "فينا نبدأ بشعار صغير على الصدر أو عبارة بالنص. أي فكرة بتحبّ؟",
+                "For the front, how about a small chest graphic or a centered phrase? Which sounds like you?",
+              )
+            : msg(
+                "على الظهر في مساحة لرسمة كبيرة تحت الطاقية. بتحب رسمة ولا عبارة قصيرة؟",
+                "There’s room for a bold print below the hood. Would you prefer a graphic or a short phrase?",
+              ),
+        );
+      }
       if (turn.preferences) {
         preferences.current = turn.preferences;
         context.current = { recent: [], hood: context.current.hood, lastLanguage: lang };
@@ -787,15 +842,13 @@ export function RabbitChat({
         if (setting === "hood") {
           if (!controller.getSnapshot().project.garment.registration) return finish(unavailable);
           if (controller.getSnapshot().view === "front") controller.setView("back");
-          controller.setHoodView(value);
-          if (controller.getSnapshot().hoodView !== value) return finish(unavailable);
           return finish(
             value === "hidden"
               ? msg(
-                  "أخفيت طاقية الهودي. صار فيك تعدّل الظهر.",
-                  "Hood hidden. You can edit the back.",
+                  "اضغط زرّ الطاقية لإخفائها وتعديل الظهر.",
+                  "Use the hood toggle to hide the hood and edit underneath.",
                 )
-              : msg("طاقية الهودي ظاهرة.", "The garment hood is visible."),
+              : msg("اضغط زرّ الطاقية لإظهارها.", "Use the hood toggle to show it."),
           );
         }
         if (setting === "language" && value !== locale) switchLanguage();
@@ -1011,242 +1064,344 @@ export function RabbitChat({
       }
     }
   }
-  const prompt = t("أهلين! أنا أونيكس. شو عبالك نصمّم؟", "Hi, I’m ONYX. What shall we design?");
+  const welcome = !lines.length && !thinking && !cool && !consent && !deletion && !offer;
+  const tourLabel = t("جولة سريعة", "Quick tour");
+  const helpLabel = t("ساعدني أصمّم", "Help me design");
+  const tour = () => {
+    setOpen(false);
+    startTour();
+  };
+  const compass = (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+      <circle cx="12" cy="12" r="9.4" />
+      <path d="m16.5 7.5-2.8 6.2-6.2 2.8 2.8-6.2z" strokeLinejoin="round" />
+      <circle cx="12" cy="12" r=".7" />
+    </svg>
+  );
   const title = t("مساعد أونيكس", "ONYX assistant");
   const cancel = t("إلغاء", "Cancel");
   return (
     <>
-      {(live || present) && (
+      {
         <div
           ref={panel}
           className="ds-rabbit-wrap"
-          data-show={live}
+          data-show={live || !!guideProps}
+          data-teaching={guideProps ? "true" : undefined}
+          hidden={!live && !present && !guideProps}
           data-guiding={presenting}
           data-paused={quiet || paused}
-          inert={!show}
+          inert={!show && !guideProps}
           onKeyDown={(e) => e.stopPropagation()}
           onPointerDown={(e) => e.stopPropagation()}
         >
-          {!cool && (
+          {(!cool || guideProps) && (
             <Avatar
-              controller={controller}
+              controller={guideProps?.editor.controller ?? controller}
               quality={quality}
               motion={motion}
               paused={quiet || paused}
               hood={hood}
-              visible={live}
+              visible={live || !!guideProps}
+              teaching={!!guideProps}
               front={front}
             />
           )}
-          <section id="ds-conversation" className="ds-conversation" aria-label={title}>
-            <header>
-              <strong>ONYX</strong>
-              <button
-                type="button"
-                aria-label={t("مسح المحادثة", "Clear conversation")}
-                title={t("مسح المحادثة", "Clear conversation")}
-                onClick={() => confirm("conversation")}
+          {guideProps ? (
+            <GuidedTour
+              {...guideProps}
+              ar={ar}
+              quiet={quiet}
+              paused={paused}
+              pause={pause}
+              gesture={(complete) => play(complete ? "praise" : "present")}
+            />
+          ) : (
+            (live || present) && (
+              <section
+                id="ds-conversation"
+                className="ds-conversation"
+                data-welcome={welcome}
+                aria-label={title}
               >
-                <StudioIcon name="delete" />
-              </button>
-              <button
-                type="button"
-                aria-label={t("إيقاف الحركة", "Pause motion")}
-                aria-pressed={paused || quiet}
-                disabled={quiet}
-                onClick={() => pause(!paused)}
-              >
-                <StudioIcon name={paused || quiet ? "playMotion" : "pauseMotion"} />
-              </button>
-              <button
-                type="button"
-                className="ds-dismiss"
-                title={t("إغلاق", "Close")}
-                aria-label={t("إغلاق", "Close")}
-                onClick={() => {
-                  abort();
-                  close();
-                }}
-              >
-                <StudioIcon name="closePreview" />
-              </button>
-            </header>
-            {confirming ? (
-              <div className="ds-chat-log">
+                <header>
+                  {!welcome && <strong>ONYX</strong>}
+                  {(!welcome || draft || confirming) && (
+                    <button
+                      type="button"
+                      aria-label={t("مسح المحادثة", "Clear conversation")}
+                      data-tooltip={t("مسح المحادثة", "Clear conversation")}
+                      onClick={() => confirm("conversation")}
+                    >
+                      <StudioIcon name="delete" />
+                    </button>
+                  )}
+                  {!welcome && (
+                    <button
+                      type="button"
+                      aria-label={tourLabel}
+                      data-tooltip={tourLabel}
+                      onClick={tour}
+                      disabled={!!confirming}
+                    >
+                      {compass}
+                    </button>
+                  )}
+                  {!welcome && (
+                    <>
+                      <button
+                        type="button"
+                        aria-label={t("إيقاف الحركة", "Pause motion")}
+                        aria-pressed={paused || quiet}
+                        disabled={quiet}
+                        onClick={() => pause(!paused)}
+                      >
+                        <StudioIcon name={paused || quiet ? "playMotion" : "pauseMotion"} />
+                      </button>
+                    </>
+                  )}
+                  <button
+                    type="button"
+                    className="ds-dismiss"
+                    data-tooltip={t("إغلاق", "Close")}
+                    aria-label={t("إغلاق", "Close")}
+                    onClick={() => {
+                      abort();
+                      close();
+                    }}
+                  >
+                    <StudioIcon name="closePreview" />
+                  </button>
+                </header>
+                <div className="ds-chat-thread" inert={!!confirming}>
+                  {welcome ? (
+                    <div className="ds-chat-welcome">
+                      <h2>{t("أهلاً! أنا أونيكس", "Hi! I'm ONYX")}</h2>
+                      <p>{t("اسألني عن أي شي", "Ask me anything")}</p>
+                      <div>
+                        <button type="button" onClick={tour}>
+                          {compass}
+                          {tourLabel}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            void send(helpLabel, false, false, undefined, true);
+                            input.current?.focus({ preventScroll: true });
+                          }}
+                        >
+                          <svg
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="1.6"
+                            strokeLinejoin="round"
+                            strokeLinecap="round"
+                            aria-hidden="true"
+                          >
+                            <path d="m10 4 2.5 6.5L19 13l-6.5 2.5L10 22l-2.5-6.5L1 13l6.5-2.5zM19 2l1.2 2.8L23 6l-2.8 1.2L19 10l-1.2-2.8L15 6l2.8-1.2z" />
+                          </svg>
+                          {helpLabel}
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <MessageLog lines={lines} ar={ar} thinking={thinking}>
+                      {consent && (
+                        <div className="ds-chat-offer ds-chat-consent">
+                          <small>
+                            {t(
+                              "بتسمح بمعالجة الأسئلة المعقّدة خارج الجهاز بهالجلسة؟ منشارك السؤال وسياق مختصر عن التصميم والتفضيلات ذات الصلة. الصور والملفات بتضلّ هون. فيك توقف المشاركة بأي وقت بقول «بدون إرسال».",
+                              "Allow complex questions to be processed off this device this session? We share the question, brief design context and relevant preferences. Files and images stay here. Say “stop sharing” anytime.",
+                            )}
+                          </small>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              void send(consent, true);
+                            }}
+                          >
+                            {t("سماح", "Allow")}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              void send(consent, true, true);
+                            }}
+                          >
+                            {t("لا، شكرًا", "No thanks")}
+                          </button>
+                        </div>
+                      )}
+                      {deletion && (
+                        <div
+                          className="ds-chat-offer ds-chat-delete"
+                          role="group"
+                          aria-label={t("تأكيد الحذف", "Confirm deletion")}
+                        >
+                          <strong>
+                            {t("نحذف ", "Delete ")}
+                            <bdi>
+                              {unsafeAmount(deletion.plan.label)
+                                ? t("العنصر المحدّد", "Selected element")
+                                : deletion.plan.label}
+                            </bdi>
+                            {deletion.plan.ids.length > 1
+                              ? " (" + deletion.plan.ids.length + ")"
+                              : ""}
+                            ?
+                          </strong>
+                          <button
+                            type="button"
+                            disabled={thinking || !!cool}
+                            onClick={() =>
+                              void send(
+                                t("تأكيد الحذف", "Confirm deletion"),
+                                false,
+                                false,
+                                deletion,
+                              )
+                            }
+                          >
+                            {t("تأكيد الحذف", "Confirm deletion")}
+                          </button>
+                          <button type="button" onClick={() => setDeletion(undefined)}>
+                            {cancel}
+                          </button>
+                        </div>
+                      )}
+                      {activeOffer && !deletion && (
+                        <div className="ds-chat-offer">
+                          <strong dir="auto">
+                            {activeOffer.text && !unsafeAmount(activeOffer.text)
+                              ? activeOffer.text
+                              : null}
+                          </strong>
+                          <small>
+                            {[
+                              activeOffer.art === "dragon"
+                                ? t("تنين", "Dragon")
+                                : activeOffer.art
+                                  ? t("تاج", "Crown")
+                                  : null,
+                              activeOffer.color &&
+                                garmentPartCopy[locale].colors[activeOffer.color],
+                              (activeOffer.textSide ?? activeOffer.artSide) === "back"
+                                ? t("الظهر", "Back")
+                                : t("الأمام", "Front"),
+                            ]
+                              .filter(Boolean)
+                              .join(" · ")}
+                          </small>
+                          <button
+                            type="button"
+                            disabled={thinking || !!cool}
+                            onClick={() => void send(t("طبّقها", "Apply it"), false, true)}
+                          >
+                            {t("تطبيق", "Apply")}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              bridge.cancel();
+                              setOffer(undefined);
+                            }}
+                          >
+                            {cancel}
+                          </button>
+                        </div>
+                      )}
+                    </MessageLog>
+                  )}
+                </div>
                 <div
-                  className="ds-chat-offer"
+                  className="ds-chat-clear"
+                  data-open={!!confirming}
+                  inert={!confirming}
                   role="group"
                   aria-label={t("تأكيد المسح", "Confirm clear")}
                 >
-                  <p>
-                    {confirming === "conversation"
-                      ? t(
-                          "نمسح المحادثة والاقتراح؟ التفضيلات والتصميم بيضلّوا.",
-                          "Clear this chat and suggestion? Your preferences and design will stay.",
-                        )
-                      : confirming === "memory"
+                  <div>
+                    <h3>
+                      <StudioIcon name="delete" />
+                      {confirming === "memory"
+                        ? t("نسيان الذاكرة؟", "Forget memory?")
+                        : confirming === "all"
+                          ? t("مسح المحادثة والذاكرة؟", "Clear chat and memory?")
+                          : t("مسح المحادثة؟", "Clear conversation?")}
+                    </h3>
+                    <p>
+                      {confirming === "memory"
                         ? t(
-                            "ننسى التفضيلات والسياق المحفوظ؟",
-                            "Forget preferences and saved context?",
+                            "ستُحذف التفضيلات والسياق المحفوظ.",
+                            "Saved context and preferences will be removed.",
                           )
-                        : t(
-                            "نمسح المحادثة والتفضيلات سوا؟ التصميم بيضلّ.",
-                            "Clear both chat and preferences? Your design stays.",
-                          )}
-                  </p>
-                  <button type="button" onClick={() => reset(confirming)}>
-                    {t("تأكيد المسح", "Confirm clear")}
-                  </button>
-                  <button type="button" onClick={() => confirm(undefined)}>
-                    {cancel}
-                  </button>
+                        : confirming === "all"
+                          ? t("سيبقى تصميمك محفوظًا.", "Your design will stay.")
+                          : t(
+                              "سيبقى تصميمك وتفضيلاتك محفوظين.",
+                              "Your design and preferences will stay.",
+                            )}
+                    </p>
+                    <div>
+                      <button ref={cancelClear} type="button" onClick={() => confirm(undefined)}>
+                        {cancel}
+                      </button>
+                      <button type="button" onClick={() => confirming && reset(confirming)}>
+                        {t("تأكيد المسح", "Confirm clear")}
+                      </button>
+                    </div>
+                  </div>
                 </div>
-              </div>
-            ) : (
-              <MessageLog lines={lines} ar={ar} prompt={prompt} thinking={thinking}>
-                {consent && (
-                  <div className="ds-chat-offer ds-chat-consent">
-                    <small>
-                      {t(
-                        "بتسمح بمعالجة الأسئلة المعقّدة خارج الجهاز بهالجلسة؟ منشارك السؤال وسياق مختصر عن التصميم والتفضيلات ذات الصلة. الصور والملفات بتضلّ هون. فيك توقف المشاركة بأي وقت بقول «بدون إرسال».",
-                        "Allow complex questions to be processed off this device this session? We share the question, brief design context and relevant preferences. Files and images stay here. Say “stop sharing” anytime.",
-                      )}
-                    </small>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        void send(consent, true);
-                      }}
-                    >
-                      {t("سماح", "Allow")}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        void send(consent, true, true);
-                      }}
-                    >
-                      {t("لا، شكرًا", "No thanks")}
-                    </button>
-                  </div>
-                )}
-                {deletion && (
-                  <div
-                    className="ds-chat-offer ds-chat-delete"
-                    role="group"
-                    aria-label={t("تأكيد الحذف", "Confirm deletion")}
-                  >
-                    <strong>
-                      {t("نحذف ", "Delete ")}
-                      <bdi>
-                        {unsafeAmount(deletion.plan.label)
-                          ? t("العنصر المحدّد", "Selected element")
-                          : deletion.plan.label}
-                      </bdi>
-                      {deletion.plan.ids.length > 1 ? " (" + deletion.plan.ids.length + ")" : ""}?
-                    </strong>
-                    <button
-                      type="button"
-                      disabled={thinking || !!cool}
-                      onClick={() =>
-                        void send(t("تأكيد الحذف", "Confirm deletion"), false, false, deletion)
-                      }
-                    >
-                      {t("تأكيد الحذف", "Confirm deletion")}
-                    </button>
-                    <button type="button" onClick={() => setDeletion(undefined)}>
-                      {cancel}
-                    </button>
-                  </div>
-                )}
-                {activeOffer && !deletion && (
-                  <div className="ds-chat-offer">
-                    <strong dir="auto">
-                      {activeOffer.text && !unsafeAmount(activeOffer.text)
-                        ? activeOffer.text
-                        : null}
-                    </strong>
-                    <small>
-                      {[
-                        activeOffer.art === "dragon"
-                          ? t("تنين", "Dragon")
-                          : activeOffer.art
-                            ? t("تاج", "Crown")
-                            : null,
-                        activeOffer.color && garmentPartCopy[locale].colors[activeOffer.color],
-                        (activeOffer.textSide ?? activeOffer.artSide) === "back"
-                          ? t("الظهر", "Back")
-                          : t("الأمام", "Front"),
-                      ]
-                        .filter(Boolean)
-                        .join(" · ")}
-                    </small>
-                    <button
-                      type="button"
-                      disabled={thinking || !!cool}
-                      onClick={() => void send(t("طبّقها", "Apply it"), false, true)}
-                    >
-                      {t("تطبيق", "Apply")}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        bridge.cancel();
-                        setOffer(undefined);
-                      }}
-                    >
-                      {cancel}
-                    </button>
-                  </div>
-                )}
-              </MessageLog>
-            )}
-            {cool ? (
-              <BreakBar
-                value={cool}
-
-                onFinish={clearBreak}
-              />
-            ) : status ? (
-              <small role="status">{status}</small>
-            ) : null}
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                void send(draft);
-              }}
-            >
-              <input
-                ref={input}
-                dir="auto"
-                aria-label={title}
-                autoComplete="off"
-                placeholder={t("اسأل أونيكس…", "Ask ONYX…")}
-                maxLength={500}
-                value={draft}
-                onChange={(e) => {
-                  setDraft(e.target.value);
-                  if (!thinking && !cool && !draft) play("listening");
-                }}
-              />
-              {thinking && (
-                <button type="button" onClick={abort}>
-                  {cancel}
-                </button>
-              )}
-              {(!thinking || draft.trim()) && (
-                <button
-                  disabled={!draft.trim() || !!cool}
-                  type="submit"
-                  aria-label={t("إرسال", "Send")}
+                {cool ? (
+                  <BreakBar value={cool} onFinish={clearBreak} />
+                ) : status ? (
+                  <small role="status">{status}</small>
+                ) : null}
+                <form
+                  inert={!!confirming}
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    void send(draft);
+                  }}
                 >
-                  <StudioIcon name="sendMessage" />
-                </button>
-              )}
-            </form>
-          </section>
+                  <input
+                    ref={input}
+                    dir="auto"
+                    aria-label={title}
+                    autoComplete="off"
+                    placeholder={
+                      welcome
+                        ? t("اكتب سؤالك هنا", "Type your question")
+                        : t("اسأل أونيكس…", "Ask ONYX…")
+                    }
+                    maxLength={500}
+                    value={draft}
+                    onChange={(e) => {
+                      setDraft(e.target.value);
+                      if (!thinking && !cool && !draft) play("listening");
+                    }}
+                  />
+                  {thinking && (
+                    <button type="button" onClick={abort}>
+                      {cancel}
+                    </button>
+                  )}
+                  {(!thinking || draft.trim()) && (
+                    <button
+                      disabled={!draft.trim() || !!cool}
+                      type="submit"
+                      aria-label={t("إرسال", "Send")}
+                    >
+                      <StudioIcon name="sendMessage" />
+                    </button>
+                  )}
+                </form>
+              </section>
+            )
+          )}
         </div>
-      )}
+      }
     </>
   );
 }

@@ -581,6 +581,7 @@ for (const locale of ["ar", "en"] as const) {
 test("studio keyboard focus and reduced motion", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/en/design-studio");
+  await expect(page.locator(".ds-viewport[data-max-zoom]")).toBeAttached();
   const trigger = page.locator("#ds-view-menu");
   await trigger.press("Space");
   const front = page.getByRole("menuitemradio", { name: "Front", exact: true });

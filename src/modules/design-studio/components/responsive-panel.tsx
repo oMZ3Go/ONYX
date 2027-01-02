@@ -194,7 +194,7 @@ export function MobileTools({
           className="ds-sheet-fullscreen"
           aria-pressed={fullscreen}
           aria-label={fullscreen ? copy.exitPanelFullscreen : copy.panelFullscreen}
-          title={fullscreen ? copy.exitPanelFullscreen : copy.panelFullscreen}
+          data-tooltip={fullscreen ? copy.exitPanelFullscreen : copy.panelFullscreen}
           onClick={onFullscreen}
         >
           <StudioIcon name={fullscreen ? "exitFullscreen" : "expand"} />
@@ -204,14 +204,14 @@ export function MobileTools({
           className="ds-sheet-pin"
           aria-pressed={pinned}
           aria-label={copy.pinPanel}
-          title={copy.pinPanel}
+          data-tooltip={copy.pinPanel}
           onClick={onPin}
         >
           <StudioIcon name="panelPin" />
         </button>
         <button
           className="ds-sheet-close ds-dismiss"
-          title={copy.closePanel}
+          data-tooltip={copy.closePanel}
           type="button"
           onClick={onClose}
           aria-label={copy.closePanel}

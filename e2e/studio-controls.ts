@@ -7,7 +7,9 @@ export async function showEditingTools(page: Page) {
     await expect(page.locator("#ds-tools-menu-menu")).toBeVisible();
     return;
   }
-  await expect(page.locator(".ds-command-bank button:not([data-item])")).toHaveCount(4);
+  await expect(page.locator(".ds-command-bank button:not([data-item], #ds-hood-view)")).toHaveCount(
+    4,
+  );
   await expect(page.locator(".ds-command-bank")).toBeVisible();
 }
 

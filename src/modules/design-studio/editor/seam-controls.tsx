@@ -70,8 +70,9 @@ export function SeamWrapControl({
 }
 function sourceName(part: SeamFragment, { copy, locale, editor }: Props) {
   const obj = part.object;
-  const name =
-    obj.kind === "artwork"
+  const name = obj.customName
+    ? obj.name
+    : obj.kind === "artwork"
       ? (editor.catalog.artworks.find((a) => a.id === obj.artwork.id)?.name[locale] ?? obj.name)
       : obj.kind === "shape" || obj.kind === "sticker"
         ? vectorName(obj, locale)
@@ -154,7 +155,7 @@ function FragmentHit({ parts, side, ...props }: Props & { parts: SeamFragment[];
         data-seam-edge={part.sourceEdge}
         data-seam-edges={ranked.map((g) => g.part.sourceEdge).join(" ")}
         aria-label={label}
-        title={label}
+        data-tooltip={label}
         style={{
           left: pct(x / space.width),
           top: pct(y / space.height),

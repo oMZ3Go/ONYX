@@ -78,6 +78,8 @@ test("V6 local conversation changes the actual workspace, garment and text once 
   await expect(await ask("اجعل اللغة عربية", 7)).toContainText("بالعربية");
   await expect(shell).toHaveCSS("direction", "rtl");
   await ask("أخفي طاقية الهودي من الخلف", 7);
+  await expect(p.locator("#ds-hood-view")).toHaveAttribute("aria-pressed", "true");
+  await p.locator("#ds-hood-view").click();
   await expect(p.locator("#ds-hood-view")).toHaveAttribute("aria-pressed", "false");
   await ask("البس الطاقية", 7);
   await expect(p.locator("#ds-hood-view")).toHaveAttribute("aria-pressed", "false");

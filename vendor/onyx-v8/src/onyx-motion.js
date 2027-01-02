@@ -136,7 +136,7 @@ export function createOnyxMotion(gltf, {invalidate=()=>{}, onState=()=>{}, pause
     if(paused||closed)return;
     play(stateMap.get(state),{returnTo:state==='open'?'Waiting':'Idle'});
   }
-  function setPaused(v){if(!closed){paused=!!v;notify()}}
+  function setPaused(v){if(!closed && paused!==!!v){paused=!!v;notify()}}
   function seek(progress){
     if(closed)return;
     paused=true;restore();

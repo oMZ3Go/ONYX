@@ -68,7 +68,7 @@ export function WelcomeAppearance({
         <button
           type="button"
           className="ds-dismiss"
-          title={closeLabel}
+          data-tooltip={closeLabel}
           aria-label={closeLabel}
           onClick={onClose}
         >

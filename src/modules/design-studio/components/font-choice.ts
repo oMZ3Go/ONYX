@@ -82,6 +82,8 @@ export function recentFonts(): string[] {
   }
 }
 export function rememberFont(id: string) {
+  if (typeof document !== "undefined" && document.querySelector(".ds-page[data-practice]"))
+    return recentFonts();
   session = [id, ...recentFonts().filter((other) => other !== id)].slice(0, maxRecent);
   try {
     localStorage.setItem(recentKey, JSON.stringify(session));

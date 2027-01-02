@@ -90,7 +90,7 @@ for (const touch of [false, true])
       await show.selectOption("pocket");
       const side = modal.locator(".ds-preview-target select");
       await side.selectOption("back");
-      await expect(show).toHaveValue("");
+      await expect(show).toHaveValue("torso-full");
       await expect(show.locator("option")).toHaveCount(8);
       await side.selectOption("front");
       await expect(show).toHaveValue("pocket");

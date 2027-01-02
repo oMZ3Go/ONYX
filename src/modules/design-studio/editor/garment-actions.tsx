@@ -252,7 +252,7 @@ export function GarmentActions({
                           type="button"
                           className="ds-element-action"
                           aria-label={name}
-                          title={name}
+                          data-tooltip={name}
                           onClick={() => run(command, axis)}
                         >
                           <StudioIcon name={axis === "x" ? "hoodieMirrorX" : "hoodieMirrorY"} />
@@ -291,7 +291,7 @@ export function GarmentActions({
                 type="button"
                 className="ds-element-action"
                 aria-describedby={title + "-corresponding"}
-                title={labels.anatomy}
+                data-tooltip={labels.anatomy}
                 disabled={needsDestination && !fallback}
                 onClick={() => run("oppositeCopy")}
               >
@@ -306,7 +306,7 @@ export function GarmentActions({
               type="button"
               className="ds-element-action ds-placement-center"
               onClick={() => run("recover")}
-              title={recoveryLabel}
+              data-tooltip={recoveryLabel}
             >
               <StudioIcon name="smartAlignment" />
               {recoveryLabel}

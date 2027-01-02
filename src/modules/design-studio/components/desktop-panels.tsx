@@ -233,7 +233,7 @@ function Panel({
         {!narrow && (
           <h2>
             {pane.icon}
-            <span title={pane.title}>{pane.title}</span>
+            <span data-tooltip={pane.title}>{pane.title}</span>
           </h2>
         )}
         <button
@@ -241,7 +241,7 @@ function Panel({
           className="ds-pane-toggle"
           type="button"
           aria-label={toggleLabel}
-          title={toggleLabel}
+          data-tooltip={toggleLabel}
           aria-expanded={!collapsed}
           aria-controls={`ds-${panel}-panel`}
           onClick={() =>

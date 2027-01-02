@@ -48,7 +48,8 @@ async function expectTouchToolbar(page: Page) {
   await expect.poll(reachable).toBe(true);
   await toolbar.locator("#ds-object-more").click();
   const options = toolbar.locator("#ds-object-more-menu:popover-open");
-  await expect(options.locator("button")).toHaveCount(8);
+  await expect(options.locator("button")).toHaveCount(9);
+  await expect(options.locator("[data-item=toBack]")).toBeInViewport();
   for (const action of ["flipX", "flipY", "centerX", "centerY", "forward", "backward", "seamWrap"])
     await expect(options.locator(`[data-item="${action}"]`)).toBeInViewport();
   await page.keyboard.press("Escape");

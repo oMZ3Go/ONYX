@@ -253,7 +253,7 @@ export function ImagePreview({
             )}
           </div>
           <div className="ds-preview-metadata">
-            <strong id="ds-preview-name" dir="auto" title={caption}>
+            <strong id="ds-preview-name" dir="auto" data-tooltip={caption}>
               {image.name}
             </strong>
             <bdi dir="ltr">

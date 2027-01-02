@@ -327,6 +327,7 @@ test("an imported layer shares pointer transforms, snap, visibility, locking and
 }) => {
   await open(page);
   await chooser(page).setInputFiles(await fixture("png"));
+  await page.locator(".ds-image-preview:modal .ds-part-field select:visible").selectOption("");
   await page.locator(".ds-image-preview:modal .ds-preview-add").click();
   const surface = page.locator('.ds-garments [data-editor-side="back"]');
   const hit = surface.locator(".ds-object-hit");
@@ -388,10 +389,9 @@ test("an imported layer shares pointer transforms, snap, visibility, locking and
   await showLayers(page);
   const row = page.locator(".ds-editor-layer:visible").first();
   await row.locator(".ds-layer-button").nth(0).click();
-  await page.locator(".ds-layer-edit").click();
-  await expect(
-    fields.getByRole("spinbutton", { name: copy.editor.width, exact: true }),
-  ).toBeDisabled();
+  await expect(page.locator(".ds-layer-edit")).toHaveCount(0);
+  await expect(page.locator(".ds-context-toolbar [data-action=pencil]")).toBeDisabled();
+  await expect(fields).toHaveCount(0);
   await showLayers(page);
   await row.locator(".ds-layer-button").nth(0).click();
   await row.locator(".ds-layer-button").nth(1).click();

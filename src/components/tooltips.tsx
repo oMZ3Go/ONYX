@@ -1,18 +1,19 @@
+"use client";
+import "./tooltips.css";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
-/** One flyout for the canvas commands, including the transient selection toolbar. */
-export function WorkspaceTooltips() {
+export function Tooltips() {
   const mount = useRef<HTMLSpanElement>(null);
   const bubble = useRef<HTMLDivElement>(null);
-  const [target, setTarget] = useState<HTMLButtonElement | null>(null);
+  const [target, setTarget] = useState<HTMLElement | null>(null);
   const id = useId();
   useEffect(() => {
-    const canvas = mount.current!.closest(".ds-canvas")!;
+    const canvas = document.body;
     const buttons =
-      ".ds-editing-rail button:not([data-item]), .ds-workspace-actions button:not([data-item]), .ds-context-toolbar button:not([data-item])";
+      "[data-tooltip],button[aria-label]:not(.ds-object-hit,.ds-transform-handle,.ds-seam-hit),[role=menuitem][aria-label]";
     let timer: number | undefined;
-    let active: HTMLButtonElement | null = null;
+    let active: HTMLElement | null = null;
     let touch = false;
     function hide() {
       window.clearTimeout(timer);
@@ -21,8 +22,12 @@ export function WorkspaceTooltips() {
     }
     function show(event: Event) {
       const button =
-        event.target instanceof Element ? event.target.closest<HTMLButtonElement>(buttons) : null;
+        event.target instanceof Element ? event.target.closest<HTMLElement>(buttons) : null;
       if (!button || !canvas.contains(button) || button === active) return;
+      if (button.closest(".ds-tour,[data-tour-inactive]")) {
+        hide();
+        return;
+      }
       if (event instanceof PointerEvent) {
         if (event.pointerType === "touch" || event.buttons) return;
         touch = false;
@@ -31,7 +36,8 @@ export function WorkspaceTooltips() {
       active = button;
       timer = window.setTimeout(
         () => {
-          if (button.isConnected) setTarget(button);
+          if (button.isConnected && button.getClientRects().length && !button.closest("[inert]"))
+            setTarget(button);
         },
         event.type === "focusin" ? 220 : 400,
       );
@@ -53,6 +59,7 @@ export function WorkspaceTooltips() {
     canvas.addEventListener("focusin", show);
     canvas.addEventListener("focusout", leave);
     window.addEventListener("pointerdown", press, true);
+    window.addEventListener("dragstart", hide, true);
     window.addEventListener("keydown", key, true);
     window.addEventListener("blur", hide);
     window.addEventListener("resize", hide);
@@ -64,6 +71,7 @@ export function WorkspaceTooltips() {
       canvas.removeEventListener("focusin", show);
       canvas.removeEventListener("focusout", leave);
       window.removeEventListener("pointerdown", press, true);
+      window.removeEventListener("dragstart", hide, true);
       window.removeEventListener("keydown", key, true);
       window.removeEventListener("blur", hide);
       window.removeEventListener("resize", hide);
@@ -72,16 +80,24 @@ export function WorkspaceTooltips() {
   }, []);
   useLayoutEffect(() => {
     if (!target || !bubble.current) return;
-    const tip = bubble.current,
-      trigger = target.getBoundingClientRect(),
+    const tip = bubble.current;
+    tip.showPopover?.();
+    const trigger = target.getBoundingClientRect(),
       size = tip.getBoundingClientRect();
     const gap = 8;
     const edge = 6;
-    const editingRail = target.closest(".ds-editing-rail");
+    const editingRail = target.closest(".ds-editing-rail,.studio-tools");
     const viewRail = target.closest(
       '.ds-context-toolbar[data-mobile="true"],.ds-page[data-layout="split"] .ds-context-toolbar',
     );
-    const alongside = editingRail ? trigger.right + gap : trigger.left - size.width - gap;
+    const right = trigger.right + gap,
+      leftEdge = trigger.left - size.width - gap;
+    const alongside =
+      editingRail && right + size.width <= innerWidth - edge
+        ? right
+        : leftEdge >= edge
+          ? leftEdge
+          : right;
     const sideFits =
       (editingRail || viewRail) && alongside >= edge && alongside + size.width <= innerWidth - edge;
     const above = trigger.top - size.height - gap;
@@ -93,16 +109,18 @@ export function WorkspaceTooltips() {
     const original = target.getAttribute("aria-describedby");
     target.setAttribute("aria-describedby", [original, id].filter(Boolean).join(" "));
     const observer = new MutationObserver(() => {
-      if (!target.isConnected) setTarget(null);
+      if (!target.isConnected || !target.getClientRects().length || target.closest("[inert]"))
+        setTarget(null);
     });
-    observer.observe(mount.current!.closest(".ds-canvas")!, { childList: true, subtree: true });
+    observer.observe(document.body, { childList: true, subtree: true });
     return () => {
       observer.disconnect();
       if (original) target.setAttribute("aria-describedby", original);
       else target.removeAttribute("aria-describedby");
     };
   }, [target, id]);
-  const studio = target?.closest(":popover-open") ?? target?.closest(".ds-page");
+  const studio =
+    target?.closest("dialog[open],:popover-open,.ds-page") ?? target?.ownerDocument.body;
   const shortcut = target?.getAttribute("aria-keyshortcuts");
   const mac = target && /Mac|iPad|iPhone/.test(navigator.platform);
   const text = target?.dataset.tooltip || target?.getAttribute("aria-label") || target?.textContent;
@@ -113,7 +131,7 @@ export function WorkspaceTooltips() {
         target &&
         text &&
         createPortal(
-          <div id={id} role="tooltip" ref={bubble} className="ds-tool-tooltip">
+          <div id={id} popover="manual" role="tooltip" ref={bubble} className="ds-tool-tooltip">
             {text}
             {shortcut && (
               <kbd dir="ltr">

@@ -7,17 +7,19 @@ import regions from "./hoodie-regions.json";
 export const unfoldedOutline = cuts.openOutline;
 export const exposedOutline = cuts.body;
 // Whole-garment legacy prints retain their original visible coverage.
-// Only explicitly assigned torso layers reach the new under-hood fabric.
+// Rest and deliberately assigned torso layers reach the under-hood fabric.
 const restingBody = Object.entries(geometry.back.parts)
   .filter(([id]) => !id.startsWith("hood"))
   .map(([, path]) => path)
   .join("");
 /** Canonical 1774 × 887 material boundaries, after fabric paint-order and aperture subtraction. */
 export function garmentPartPath(side: Side, part?: GarmentPart, exposed = false) {
+  // V6 used torso-full for Rest. Keep the saved key, and the original narrow torso cut.
+  if (side === "back" && part === "torso-full") return exposed ? cuts.body : restingBody;
   if (side === "back" && exposed) {
     if (!part) return restingBody;
     if (part === "hood") return cuts.openHood;
-    if (part === "torso" || part === "torso-full") return cuts.torso;
+    if (part === "torso") return cuts.torso;
   }
   const view = geometry[side];
   if (!part) return view.surface;
@@ -29,6 +31,8 @@ export function garmentPartPath(side: Side, part?: GarmentPart, exposed = false)
 export const garmentOutlinePath = (side: Side) => geometry[side].outline;
 
 export function garmentPartVerticalBounds(side: Side, part: GarmentPart) {
+  if (side === "back" && part === "torso-full")
+    return { top: 151.973, bottom: geometry.back.verticalBounds.waistband.bottom };
   if (part === "hood" || part === "torso-full") return regions[side][part].bounds;
   const bounds: Partial<Record<GarmentPart, { top: number; bottom: number }>> =
     geometry[side].verticalBounds;

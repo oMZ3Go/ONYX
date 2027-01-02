@@ -110,7 +110,7 @@ function Emphasis({
   return (
     <button
       type="button"
-      title={label}
+      data-tooltip={label}
       aria-label={label}
       aria-pressed={pressed}
       disabled={disabled}

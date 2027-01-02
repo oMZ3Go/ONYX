@@ -22,6 +22,7 @@ async function place(page: Page, kind: Kind) {
   if (kind === "catalog") {
     await openTool(page, "artwork");
     await page.locator(".ds-artwork").first().click();
+    await page.locator(".ds-placement .ds-part-field select:visible").selectOption("");
     await page
       .locator(".ds-properties")
       .getByRole("button", { name: copy.properties.add, exact: true })
@@ -29,6 +30,7 @@ async function place(page: Page, kind: Kind) {
   } else if (kind === "text") {
     await openTool(page, "text");
     await page.locator(".ds-text-library:visible textarea").fill("يمين / R7\nONYX");
+    await page.locator(".ds-text-library:visible .ds-part-field select:visible").selectOption("");
     await page.locator(".ds-text-library:visible .ds-text-add").click();
   } else if (kind === "ring" || kind === "sticker") {
     await openTool(page, "shapes");
@@ -38,6 +40,7 @@ async function place(page: Page, kind: Kind) {
     await library
       .locator('[data-vector-id="' + (kind === "ring" ? "ring" : "afterburn") + '"]')
       .click();
+    await library.locator(".ds-part-field select:visible").selectOption("");
     await library.locator(".ds-vector-add").click();
   } else {
     await openTool(page, "upload");
@@ -47,6 +50,7 @@ async function place(page: Page, kind: Kind) {
       mimeType: "image/" + kind,
       buffer: await sharp(fixture).toFormat(kind).toBuffer(),
     });
+    await page.locator(".ds-image-preview:modal .ds-part-field select:visible").selectOption("");
     await page.locator(".ds-image-preview:modal .ds-preview-add").click();
   }
 }

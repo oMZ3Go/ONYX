@@ -240,6 +240,10 @@ export function parseEditorProject(input: unknown): EditorProject {
     for (const [key, value] of Object.entries(objects)) {
       const o = record(value, `objects.${key}`);
       const fields = ["id", "kind", "name", "visible", "locked", "opacity", "transform"];
+      if (Object.hasOwn(o, "customName")) {
+        fields.push("customName");
+        if (o.customName !== true) fail("object.customName");
+      }
       if (Object.hasOwn(o, "garmentPart")) {
         fields.push("garmentPart");
         if (!vector || !hasPartOnSide(o.garmentPart, side)) fail("object.garmentPart");

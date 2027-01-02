@@ -176,11 +176,13 @@ for (const locale of ["en", "ar"] as const) {
     ] as const) {
       await page.setViewportSize({ width, height });
       await page.goto(`/${locale}/design-studio`);
+      await expect(page.locator(".ds-viewport[data-max-zoom]")).toBeAttached();
       const library = page.locator("#ds-toggle-library");
       const panel = page.locator(".ds-mobile-sheet");
       for (const section of ["text", "upload", "shapes", "saved", "artwork"] as const) {
         await library.press("Enter");
         const tab = page.locator(`#ds-toggle-library-menu [data-item="${section}"]`);
+        await expect(tab).toBeVisible();
         await tab.evaluate(async (el) => {
           await Promise.allSettled(
             el

@@ -256,7 +256,7 @@ export function MoveGrip({
       ref={grip}
       type="button"
       className="ds-move-grip"
-      title={label}
+      data-tooltip={label}
       aria-label={label}
       onPointerDown={onStart}
       onClick={(e) => {

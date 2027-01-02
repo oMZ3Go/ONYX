@@ -78,3 +78,52 @@ export function rabbitFeedback(enter: boolean) {
     })
     .catch(() => {});
 }
+
+let pop: AudioBuffer | undefined;
+export function soundOn() {
+  return enabled();
+}
+export function changeSound(value: boolean) {
+  try {
+    localStorage.setItem("onyx-rabbit-sound-v1", value ? "on" : "off");
+  } catch {
+    /* Session only */
+  }
+  if (value) unlockRabbitAudio();
+  else if (audio && playing) playing.gain.setTargetAtTime(0, audio.currentTime, 0.004);
+}
+// A single original, non-musical 124 ms pressure pulse and filtered air tail.
+export function stepSound(complete = false) {
+  const ctx = audio;
+  if (!ctx || ctx.state !== "running" || document.hidden || !enabled() || playing) return;
+  if (!pop) {
+    pop = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * 0.124), ctx.sampleRate);
+    const data = pop.getChannelData(0);
+    let air = 0;
+    for (let i = 0; i < data.length; i++) {
+      const t = i / ctx.sampleRate;
+      air = air * 0.72 + (Math.random() - 0.5) * 0.28;
+      data[i] =
+        (1 - Math.exp(-t * 630)) *
+        (0.095 * Math.exp(-t * 56) * Math.sin(2 * Math.PI * t * (600 - 1950 * t)) +
+          0.05 * Math.exp(-t * 31) * air) *
+        (1 - t / 0.124);
+    }
+  }
+  const source = ctx.createBufferSource(),
+    gain = ctx.createGain();
+  playing = gain;
+  source.buffer = pop;
+  if (complete) {
+    source.playbackRate.value = 1.24;
+    gain.gain.value = 0.9;
+  }
+  source.connect(gain);
+  gain.connect(ctx.destination);
+  source.onended = () => {
+    source.disconnect();
+    gain.disconnect();
+    if (playing === gain) playing = undefined;
+  };
+  source.start();
+}

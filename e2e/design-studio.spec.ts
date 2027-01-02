@@ -71,7 +71,7 @@ for (const [locale, copy] of [
       scene.getByRole("button", { name: copy.tools.artwork, exact: true }),
     ).toHaveAttribute("aria-pressed", "false");
     await imageTool.focus();
-    const tooltip = page.locator("#studio-tool-image");
+    const tooltip = page.getByRole("tooltip");
     await expect(tooltip).toBeHidden();
     await imageTool.hover();
     await expect(tooltip).toBeVisible();
@@ -80,7 +80,7 @@ for (const [locale, copy] of [
     await expect(tooltip).toBeHidden();
     await expect(imageTool).toBeFocused();
     await expect(scene).toHaveAttribute("data-active-artwork", "crown");
-    await expect(tooltip).toHaveText(copy.tools.image);
+    await expect(imageTool).toHaveAttribute("data-tooltip", copy.tools.image);
     await expect(page.locator(".studio-availability")).toHaveCount(0);
     await expect(page.locator("#design-studio")).not.toContainText(
       locale === "en" ? "Full editor coming soon" : "الاستوديو الكامل قريبًا",

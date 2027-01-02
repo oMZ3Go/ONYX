@@ -16,7 +16,7 @@ export async function mountRuntime(container, {
   front, back, logo=true, lite = innerWidth<=820 || matchMedia('(pointer:coarse)').matches ||
     navigator.hardwareConcurrency<=4 || navigator.deviceMemory<=4 || !!navigator.connection?.saveData,
   size = lite ? 512 : 1024, observe = true,
-  baseURL = new URL('./',import.meta.url),
+  baseURL = import.meta.url,
   modelURL = new URL(lite?'ONYX-Mobile.glb':'ONYX-Desktop.glb',baseURL),
   onError = console.error, onState=()=>{}, paused=matchMedia('(prefers-reduced-motion: reduce)').matches,
   fps, delay=64, pixelRatio = lite ? 1.35 : 1.65,
@@ -61,8 +61,9 @@ export async function mountRuntime(container, {
       const width=Math.max(1,Math.floor(w*ratio)),height=Math.max(1,Math.floor(h*ratio));
       if (canvas.width!==width || canvas.height!==height) renderer.setSize(width,height,false);
       const head=framing==='portrait';
-      const center=head?4.65:3.36;
-      const half = head?Math.max(2.46,2.08*h/w):Math.max(3.72,2.38*h/w);
+      const instructor=framing==='guide';
+      const center=instructor?3.98:head?4.65:3.36;
+      const half = instructor?3.05:head?Math.max(2.46,2.08*h/w):Math.max(3.72,2.38*h/w);
       camera.top=half;camera.bottom=-half;camera.right=half*w/h;camera.left=-camera.right;
       camera.updateProjectionMatrix();
       camera.position.set(18*Math.sin(angle),center,18*Math.cos(angle));
@@ -106,7 +107,7 @@ export async function mountRuntime(container, {
   return {
     model,renderer,design,motion,render:invalidate,mode:lite?'mobile':'desktop',
     setState:motion.setState,setSpeechLevel:motion.setSpeechLevel,setGaze:motion.setGaze,
-    setFraming(value){framing=value;dirtyView=true;invalidate()},
+    setFraming(value){if(value!==framing){framing=value;fit()}},
     play:motion.play,setHood:motion.setHood,setPaused:motion.setPaused,
     update(changes){
       revision++;preparing=false;design.finishChange();

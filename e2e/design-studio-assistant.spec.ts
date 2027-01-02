@@ -146,7 +146,8 @@ test("short memory survives refresh with language preferences, while clearing me
   await expect(log(page)).toContainText("بالمؤنث");
   await chat(page).getByRole("button", { name: "Clear conversation" }).click();
   await chat(page).getByRole("button", { name: "Confirm clear" }).click();
-  await expect(log(page).locator("p")).toHaveCount(1);
+  await expect(log(page).locator("p")).toHaveCount(0);
+  await expect(chat(page).locator(".ds-chat-welcome")).toBeVisible();
   await send(page, "thanks");
   await expect(log(page)).toContainText("أهلين");
   await send(page, "امسح ذاكرتك");

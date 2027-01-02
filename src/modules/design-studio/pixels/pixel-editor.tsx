@@ -526,7 +526,7 @@ export function PixelEditor({
           <div className="ds-pixel-modes" role="group" aria-label={t.viewTools}>
             <label
               className="ds-grid-choice"
-              title={t.previewBackground}
+              data-tooltip={t.previewBackground}
               data-check={choice === "auto" ? tone : choice}
               data-surface={bg}
             >
@@ -565,7 +565,7 @@ export function PixelEditor({
                   type="button"
                   key={m}
                   data-bg={m}
-                  title={t[m]}
+                  data-tooltip={t[m]}
                   aria-label={t[m]}
                   aria-pressed={bg === m}
                   onClick={() => {
@@ -586,7 +586,7 @@ export function PixelEditor({
                 <button
                   type="button"
                   key={k}
-                  title={k === "undo" ? t.sessionUndo : t.sessionRedo}
+                  data-tooltip={k === "undo" ? t.sessionUndo : t.sessionRedo}
                   aria-label={k === "undo" ? t.sessionUndo : t.sessionRedo}
                   disabled={!(k === "undo" ? history.past : history.future).length}
                   onClick={() => move(k === "undo")}

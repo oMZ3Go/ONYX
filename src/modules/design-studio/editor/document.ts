@@ -85,6 +85,7 @@ interface ObjectBase {
   readonly garmentPart?: GarmentPart;
   readonly id: string;
   readonly name: string;
+  readonly customName?: true;
   readonly visible: boolean;
   readonly locked: boolean;
   readonly opacity: number;

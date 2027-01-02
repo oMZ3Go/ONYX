@@ -31,7 +31,7 @@ export function StudioOverlayHeading({
             : "ds-overlay-close ds-dismiss"
         }
         type="button"
-        title={closeLabel}
+        data-tooltip={closeLabel}
         aria-label={closeLabel}
         onClick={onClose}
       >

@@ -380,6 +380,28 @@ export class EditorController {
     });
     return true;
   }
+  renameLayer(id: string, next: string) {
+    const { project, activeSide: side, selection } = this.state;
+    const doc = project.sides[side],
+      o = doc.objectsById[id];
+    const name = next.trim();
+    if (
+      !o ||
+      this.gesture ||
+      selection[side].length !== 1 ||
+      selection[side][0] !== id ||
+      !name ||
+      name === o.name ||
+      name.length > 256 ||
+      /[\p{Cc}\u202A-\u202E\u2066-\u2069]/u.test(name)
+    )
+      return false;
+    this.commit(side, {
+      ...doc,
+      objectsById: { ...doc.objectsById, [id]: { ...o, name, customName: true } },
+    });
+    return true;
+  }
   setGarmentPart(part: GarmentPart | undefined, wrap = false) {
     const { activeSide: side, project, selection } = this.state;
     const object = this.editable()[0];
@@ -560,7 +582,6 @@ export class EditorController {
       layerOrder: order.reverse(),
     });
     this.select(side, [id]);
-    this.setHoodView(hood ? "natural" : "hidden");
     return true;
   }
   canStepOrder(direction: "forward" | "backward") {
@@ -1042,6 +1063,7 @@ export class EditorController {
     this.commitText(this.state.activeSide, {
       ...o,
       ...textFields(values),
+      ...(o.customName && { name: o.name }),
       transform: {
         ...o.transform,
         ...size,
@@ -1619,8 +1641,12 @@ export class EditorController {
     );
   }
   history(direction: "undo" | "redo") {
+    // A manipulation is provisional. Undo consumes it before the last command.
+    if (this.gesture) {
+      this.cancel();
+      return;
+    }
     this.clearVectorPreview();
-    this.cancel();
     const from = direction === "undo" ? this.past : this.future,
       to = direction === "undo" ? this.future : this.past,
       entry = from.at(-1);

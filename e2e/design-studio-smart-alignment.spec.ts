@@ -1,4 +1,4 @@
-import { openTool } from "./studio-panels";
+import { openTool, editSelection } from "./studio-panels";
 import { setStudioView, selectMobileTab, showEditingTools } from "./studio-controls";
 import { expect, test } from "./browser-test";
 import en from "../messages/en.json";
@@ -112,6 +112,7 @@ for (const locale of ["en", "ar"] as const) {
       await smart.click();
       await expect(smart).toHaveAttribute("aria-pressed", "true");
       expect(await revision()).toBe(initial);
+      await editSelection(page);
       const input = page.getByRole("spinbutton", { name: copy.editor.centerX, exact: true });
       await input.fill("1000");
       await input.press("Enter");

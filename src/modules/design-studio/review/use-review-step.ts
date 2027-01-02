@@ -8,9 +8,19 @@ export function useReviewStep() {
   const [entered, setEntered] = useState(false);
   const wasReviewing = useRef(false);
   useEffect(() => {
-    if (wasReviewing.current && !reviewing)
-      document.querySelector<HTMLElement>(".ds-continue")?.focus({ preventScroll: true });
+    const returning = wasReviewing.current && !reviewing;
     wasReviewing.current = reviewing;
+    if (!returning) return;
+    // The footer is still visibility:hidden at time zero of its return transition.
+    const button = document.querySelector<HTMLElement>(".ds-continue");
+    const until = performance.now() + 600;
+    function restore() {
+      if (!button?.isConnected || document.activeElement !== document.body) return;
+      if (getComputedStyle(button).visibility === "visible") button.focus({ preventScroll: true });
+      else if (performance.now() < until) frame = requestAnimationFrame(restore);
+    }
+    let frame = requestAnimationFrame(restore);
+    return () => cancelAnimationFrame(frame);
   }, [reviewing]);
   const review = () => {
     if (new URL(location.href).searchParams.get("step") === "review") return;

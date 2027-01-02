@@ -1,4 +1,4 @@
-import { hoodTarget, hoodViewFor, isHood } from "../editor/hood-view";
+import { hoodTarget, hoodViewFor } from "../editor/hood-view";
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { LocalizedStudioProps, Side } from "../types";
 import type { DesignObject } from "../editor/document";
@@ -54,7 +54,11 @@ function PartSelect({
       <option value="">{labels.entire}</option>
       {parts.map((key) => (
         <option key={key} value={key}>
-          {labels.parts[key]}
+          {side === "back" && key === "torso-full"
+            ? locale === "ar"
+              ? "الباقي"
+              : "Rest"
+            : labels.parts[key]}
         </option>
       ))}
     </select>
@@ -198,7 +202,13 @@ export function PartPickerContent({
               {copy.workspace[side]} · {labels.show}
             </span>
             <strong aria-live="polite">
-              {current ? labels.parts[logicalRegion(current)] : labels.entire}
+              {side === "back" && current === "torso-full"
+                ? locale === "ar"
+                  ? "الباقي"
+                  : "Rest"
+                : current
+                  ? labels.parts[logicalRegion(current)]
+                  : labels.entire}
             </strong>
           </div>
           <PartSelect
@@ -394,12 +404,7 @@ export function GarmentPartControl({
           side={editor.state.activeSide}
           value={part}
           onChange={(value) => {
-            if (
-              editor.controller.setGarmentPart(value) &&
-              isHood(value) &&
-              hoodViewFor(editor.state, editor.state.activeSide) === "hidden"
-            )
-              editor.controller.setHoodView("natural");
+            editor.controller.setGarmentPart(value);
           }}
         />
       </div>

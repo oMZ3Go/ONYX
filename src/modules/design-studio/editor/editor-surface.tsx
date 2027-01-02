@@ -1,5 +1,6 @@
 "use client";
 import { hoodOffset, hoodViewFor, projectedParts, shiftTransform } from "./hood-view";
+import { pressIntent, withinFrame } from "./gesture-intent";
 import { wrapToolsAvailable } from "./availability";
 
 import {
@@ -198,6 +199,54 @@ export default function EditorSurface({
     lines: SnapLines;
     rotationPoint?: { x: number; y: number; bypass: boolean };
   } | null>(null);
+  const pending = useRef<{
+    intent: ReturnType<typeof pressIntent>;
+    start: Pick<PointerEvent, "clientX" | "clientY" | "pointerId" | "timeStamp">;
+    id?: string;
+    additive: boolean;
+    move: boolean;
+    operation: "move" | "rotate" | ResizeHandle | ShapeHandle;
+    revision: number;
+    selection: readonly string[];
+  } | null>(null);
+  useEffect(() => {
+    function reset() {
+      const g = gesture.current;
+      const pointer = pending.current?.intent.pointer ?? g?.pointer;
+      pending.current?.intent.end();
+      pending.current = null;
+      gesture.current = null;
+      if (g && g.id === controller.getGesture()?.id) controller.cancel();
+      if (pointer !== undefined && host.current?.hasPointerCapture(pointer))
+        host.current.releasePointerCapture(pointer);
+    }
+    const second = (e: globalThis.PointerEvent) => {
+      const owner = pending.current?.intent.pointer ?? gesture.current?.pointer;
+      if (owner !== undefined && e.pointerId !== owner) reset();
+    };
+    const key = (e: KeyboardEvent) => {
+      if (e.key === "Escape") reset();
+    };
+    const hidden = () => {
+      if (document.hidden) reset();
+    };
+    const unsubscribe = controller.subscribe(() => {
+      const active = gesture.current;
+      if (active && controller.getGesture()?.id !== active.id) reset();
+    });
+    window.addEventListener("pointerdown", second, true);
+    window.addEventListener("keydown", key, true);
+    window.addEventListener("blur", reset);
+    document.addEventListener("visibilitychange", hidden);
+    return () => {
+      unsubscribe();
+      window.removeEventListener("pointerdown", second, true);
+      window.removeEventListener("keydown", key, true);
+      window.removeEventListener("blur", reset);
+      document.removeEventListener("visibilitychange", hidden);
+      reset();
+    };
+  }, [controller, interactive]);
   const frame = useRef(0),
     sample = useRef<{ x: number; y: number; bypass: boolean } | null>(null);
   useEffect(() => {
@@ -538,32 +587,75 @@ export default function EditorSurface({
     id?: string,
     operation: "move" | "rotate" | ResizeHandle | ShapeHandle = "move",
   ) => {
-    if (!interactive || event.button !== 0) return;
-    if (id && doc.objectsById[id]?.kind === "text" && !event.shiftKey) {
+    if (
+      !interactive ||
+      event.button !== 0 ||
+      !event.isPrimary ||
+      pending.current ||
+      gesture.current
+    )
+      return;
+    const rect = host.current!.getBoundingClientRect();
+    const hit = clientToPreview({ x: event.clientX, y: event.clientY }, rect, doc.space);
+    const owned = selected.some(
+      (o) =>
+        withinFrame(o.transform, hit) &&
+        (!vector ||
+          !o.garmentPart ||
+          onDecorationSurface(side, hit.x, hit.y, true, o.garmentPart, exposed)),
+    );
+    const additive = event.shiftKey || event.metaKey || event.ctrlKey;
+    pending.current = {
+      intent: pressIntent(event, owned ? host.current! : undefined),
+      id,
+      additive,
+      operation,
+      move: !id || (!additive && (owned || !state.selection[side].length)),
+      revision: state.project.revision,
+      selection: state.selection[side],
+      start: {
+        pointerId: event.pointerId,
+        clientX: event.clientX,
+        clientY: event.clientY,
+        timeStamp: event.timeStamp,
+      },
+    };
+    event.preventDefault();
+    host.current!.focus({ preventScroll: true });
+    host.current!.setPointerCapture(event.pointerId);
+  };
+  const resolvePress = (event: PointerEvent, released: boolean) => {
+    const press = pending.current;
+    if (!press || event.pointerId !== press.intent.pointer) return;
+    const moved = press.intent.cross(event.clientX, event.clientY);
+    if (!released && !moved) return;
+    const { id, operation, start: origin } = press;
+    const click = press.intent.click;
+    press.intent.end();
+    pending.current = null;
+    const now = controller.getSnapshot();
+    if (press.revision !== now.project.revision || press.selection !== now.selection[side]) return;
+    if (click && id) {
       const previous = lastTextPress.current;
-      lastTextPress.current = { id, time: event.timeStamp, x: event.clientX, y: event.clientY };
-      if (
-        previous?.id === id &&
-        event.timeStamp - previous.time < 400 &&
-        Math.hypot(event.clientX - previous.x, event.clientY - previous.y) < 7
-      ) {
-        lastTextPress.current = null;
-        event.preventDefault();
-        event.stopPropagation();
-        controller.beginTextEdit(id);
-        return;
-      }
-    } else lastTextPress.current = null;
-    if (id) {
-      if (event.shiftKey) {
-        controller.select(side, [id], true);
-
-        return;
-      }
-      if (selected.length !== state.selection[side].length || !state.selection[side].includes(id))
-        controller.select(side, [id]);
-      else controller.setSide(side);
-    } else controller.setSide(side);
+      if (doc.objectsById[id]?.kind === "text" && !press.additive) {
+        if (
+          previous?.id === id &&
+          event.timeStamp - previous.time < 400 &&
+          Math.hypot(event.clientX - previous.x, event.clientY - previous.y) < 7
+        ) {
+          lastTextPress.current = null;
+          controller.beginTextEdit(id);
+          return;
+        }
+        lastTextPress.current = { id, time: event.timeStamp, x: event.clientX, y: event.clientY };
+      } else lastTextPress.current = null;
+      controller.select(side, [id], press.additive);
+      return;
+    }
+    lastTextPress.current = null;
+    if (!moved || !press.move) return;
+    if (id && !press.selection.length) controller.select(side, [id]);
+    else if (now.activeSide !== side) controller.setSide(side);
     if (!controller.begin(typeof operation === "object" ? selectedShape?.id : undefined)) return;
     host.current?.removeAttribute("data-snap-x");
     host.current?.removeAttribute("data-snap-y");
@@ -579,8 +671,8 @@ export default function EditorSurface({
     gesture.current = {
       id: controller.getGesture()!.id,
       pointer: event.pointerId,
-      startedAt: event.timeStamp,
-      start: clientToPreview({ x: event.clientX, y: event.clientY }, rect, doc.space),
+      startedAt: origin.timeStamp,
+      start: clientToPreview({ x: origin.clientX, y: origin.clientY }, rect, doc.space),
       before,
       box: !id && box ? box : selectionFrame(Object.values(before)),
       operation,
@@ -596,7 +688,6 @@ export default function EditorSurface({
           : undefined,
       lines: noSnapLines,
     };
-    host.current!.setPointerCapture(event.pointerId);
   };
   const pointerGesture = (event: PointerEvent) => {
     const active = gesture.current;
@@ -606,6 +697,10 @@ export default function EditorSurface({
       : null;
   };
   const cancel = (event: PointerEvent) => {
+    if (pending.current?.intent.pointer === event.pointerId) {
+      pending.current.intent.end();
+      pending.current = null;
+    }
     const active = pointerGesture(event);
     if (!active) return;
     gesture.current = null;
@@ -640,11 +735,13 @@ export default function EditorSurface({
           : undefined
       }
       onPointerMove={(event) => {
+        resolvePress(event, false);
         if (!pointerGesture(event)) return;
         sample.current = { x: event.clientX, y: event.clientY, bypass: event.altKey };
         if (!frame.current) frame.current = requestAnimationFrame(flush);
       }}
       onPointerUp={(event) => {
+        resolvePress(event, true);
         const active = pointerGesture(event);
         if (!active) return;
         sample.current = { x: event.clientX, y: event.clientY, bypass: event.altKey };
@@ -761,12 +858,15 @@ export default function EditorSurface({
             const name =
               copy.editor.select +
               ": " +
-              (object.kind === "artwork"
-                ? (editor.catalog.artworks.find((a) => a.id === object.artwork.id)?.name[locale] ??
-                  object.name)
-                : object.kind === "shape" || object.kind === "sticker"
-                  ? vectorName(object, locale)
-                  : object.name);
+              (object.customName
+                ? object.name
+                : object.kind === "artwork"
+                  ? (editor.catalog.artworks.find((a) => a.id === object.artwork.id)?.name[
+                      locale
+                    ] ?? object.name)
+                  : object.kind === "shape" || object.kind === "sticker"
+                    ? vectorName(object, locale)
+                    : object.name);
             const mask =
               object.kind === "image" || object.kind === "artwork"
                 ? object.imageEdit?.mask
@@ -906,7 +1006,7 @@ export default function EditorSurface({
                     data-geometry={handle.property}
                     data-corner={handle.corner}
                     aria-label={label}
-                    title={label}
+                    data-tooltip={label}
                     onPointerDown={(event) => start(event, undefined, handle)}
                   />
                 </span>
@@ -954,7 +1054,7 @@ export default function EditorSurface({
               key={id}
               className="ds-selected-wrap"
               role="img"
-              title={copy.seams.enabled}
+              data-tooltip={copy.seams.enabled}
               aria-label={copy.seams.enabled}
               data-wrap-source={id}
               style={{

@@ -30,6 +30,7 @@ async function mounted(p: Page, side: "front" | "back") {
   await setStudioView(p, side);
   await openTool(p, "artwork");
   await p.locator(".ds-artwork").first().click();
+  await p.locator(".ds-placement .ds-part-field select:visible").selectOption("");
   await p
     .locator(".ds-properties")
     .getByRole("button", { name: copy.properties.add, exact: true })
@@ -171,6 +172,7 @@ for (const dpr of [1, 2, 3])
         mimeType: "image/" + format,
         buffer: await pattern(format),
       });
+      await page.locator(".ds-image-preview:modal .ds-part-field select:visible").selectOption("");
       await page.locator(".ds-image-preview:modal .ds-preview-add").click();
       await editSelection(page);
       await spin(page, copy.editor.width, 640);
@@ -219,6 +221,7 @@ test("registered exterior paint survives vertical gutters, diagonal panning and 
   await setStudioView(page, "back");
   await openTool(page, "artwork");
   await page.locator(".ds-artwork").first().click();
+  await page.locator(".ds-placement .ds-part-field select:visible").selectOption("");
   await page
     .locator(".ds-properties")
     .getByRole("button", { name: copy.properties.add, exact: true })
@@ -419,6 +422,7 @@ it("shaped text, its outline and its shadow keep their registered pixels on the 
   const labels = copy.textTools;
   async function addText() {
     await lib.locator("textarea").fill("MMM\nMMM");
+    await page.locator(".ds-text-library:visible .ds-part-field select:visible").selectOption("");
     await lib.locator(".ds-text-add").click();
     await editSelection(page);
     const ink = async (name: string, value: string) => {

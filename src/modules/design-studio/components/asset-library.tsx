@@ -132,7 +132,7 @@ export function AssetLibrary({
               {section === "garment" && swatch && (
                 <i
                   className="ds-library-color"
-                  title={colorName}
+                  data-tooltip={colorName}
                   role="img"
                   aria-label={colorName}
                   style={{ backgroundColor: swatch }}
@@ -201,7 +201,7 @@ export function AssetLibrary({
                                     ref={destination("artwork")}
                                     type="button"
                                     aria-label={`${compact ? copy.imagePreview.open : copy.library.inspect}: ${name}`}
-                                    title={`${compact ? copy.imagePreview.open : copy.library.inspect}: ${name}`}
+                                    data-tooltip={`${compact ? copy.imagePreview.open : copy.library.inspect}: ${name}`}
                                     aria-pressed={compact ? undefined : inspected}
                                     aria-haspopup={compact ? "dialog" : undefined}
                                     onClick={() =>
@@ -231,7 +231,7 @@ export function AssetLibrary({
                                     aria-label={`${copy.imagePreview.open} · ${name}`}
                                     aria-haspopup="dialog"
                                     onClick={() => previewArtwork(artwork)}
-                                    title={copy.imagePreview.open}
+                                    data-tooltip={copy.imagePreview.open}
                                   >
                                     <StudioIcon name="previewImage" />
                                   </button>
@@ -242,7 +242,7 @@ export function AssetLibrary({
                                     onClick={(event) =>
                                       onPlace({ kind: "artwork", id: artwork.id }, side, event)
                                     }
-                                    title={addLabel}
+                                    data-tooltip={addLabel}
                                     aria-label={addLabel}
                                     aria-describedby="ds-library-rights"
                                   >

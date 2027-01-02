@@ -289,6 +289,7 @@ test("Both keeps mirror on the active garment, honors lock, and explains a mixed
     .locator(".ds-element-actions")
     .getByRole("button", { name: copy.editor.duplicate, exact: true })
     .click();
+  await editSelection(page);
   await number(page, copy.editor.rotationDeg, 10);
   await showLayers(page);
   await page.locator(".ds-editor-layer input").last().check();
@@ -309,7 +310,7 @@ test("the rotation grip remains reachable at quarter and half turns near the sel
   await page.getByRole("button", { name: copy.properties.add, exact: true }).click();
   await editSelection(page);
   const surface = surfaceFor(page, "back");
-  await expect(page.locator(".ds-context-toolbar button")).toHaveCount(7);
+  await expect(page.locator(".ds-context-toolbar button:visible")).toHaveCount(8);
   for (const degrees of [90, 180, -90, 0]) {
     if (degrees === -90) {
       const viewport = (await page.locator(".ds-viewport").boundingBox())!,

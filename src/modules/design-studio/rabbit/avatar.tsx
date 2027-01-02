@@ -1,9 +1,8 @@
 import { orbit } from "./orbit";
 import { useCallback, useLayoutEffect, useEffect, useEffectEvent, useRef, useState } from "react";
-import type { Chat, ChatState, Viewer } from "../../../../vendor/onyx-v8/onyx";
+import type { ChatState, Viewer } from "../../../../vendor/onyx-v8/onyx";
 import type { EditorController } from "../editor/controller";
 import { followDesign } from "./texture";
-type Fold = typeof import("../../../../vendor/onyx-v8/onyx");
 export type Motion = { name: ChatState | "praise"; id: number };
 type Props = {
   controller: EditorController;
@@ -13,23 +12,33 @@ type Props = {
   paused: boolean;
   hood: boolean;
   visible: boolean;
+  teaching?: boolean;
 };
-function animate(chat: Chat, view: Viewer, name: ChatState) {
+function animate(view: Viewer, name: ChatState) {
   if (view.mode === "poster" || view.motion.paused) return;
   if (name === "answering" || name === "present" || name === "success") {
-    chat.setState("listening");
+    view.setState("listening");
     view.play(name === "answering" ? "Answering" : name === "success" ? "Cheer" : "Present", {
       once: true,
       returnTo: "Waiting",
     });
   } else if (name !== "open") {
-    chat.setState(name);
+    view.setState(name);
     if (name === "listening" && view.motion.name !== "Waiting") view.play("Waiting");
   }
 }
-export function Avatar({ controller, quality, motion, paused, hood, visible, front }: Props) {
+export function Avatar({
+  controller,
+  quality,
+  motion,
+  paused,
+  hood,
+  visible,
+  front,
+  teaching,
+}: Props) {
   const node = useRef<HTMLDivElement>(null),
-    chat = useRef<Chat | null>(null);
+    live = useRef<Viewer | null>(null);
   const [viewer, setViewer] = useState<Viewer | "poster">();
   const mode = viewer === "poster" ? "poster" : (viewer?.mode ?? "loading");
   const [lite] = useState(() => {
@@ -53,8 +62,20 @@ export function Avatar({ controller, quality, motion, paused, hood, visible, fro
   const pinch = useRef(false);
   const [inView, setInView] = useState(false);
   const [hidden, setHidden] = useState(document.hidden);
-  const active = visible && inView && !hidden;
-  const mounted = visible && (active || !!viewer);
+  const [collapsed, setCollapsed] = useState(false);
+  const active = visible && inView && !hidden && !(teaching && collapsed);
+  useLayoutEffect(() => {
+    if (!teaching) return;
+    const card = node.current!.closest(".ds-rabbit-wrap")?.querySelector<HTMLElement>(".ds-tour");
+    if (!card) return;
+    const update = () =>
+      setCollapsed(card.dataset.small === "true" || card.dataset.menu === "true");
+    const observer = new MutationObserver(update);
+    observer.observe(card, { attributes: true, attributeFilter: ["data-small", "data-menu"] });
+    update();
+    return () => observer.disconnect();
+  }, [teaching]);
+  // The host survives transitions between chat and training. Pause the loop in place.
   useLayoutEffect(() => {
     const seen = new IntersectionObserver(([entry]) => setInView(!!entry?.isIntersecting));
     seen.observe(node.current!.parentElement!);
@@ -79,11 +100,13 @@ export function Avatar({ controller, quality, motion, paused, hood, visible, fro
     view.play(clip, { once: true, returnTo: "Waiting", fade: 0.18 });
   }, []);
 
-  const sync = useEffectEvent((api: Chat, view: Viewer) => {
+  const sync = useEffectEvent((view: Viewer) => {
     if (!visible) {
       queued.current = null;
       lastMotion.current = motion.id;
-      api.close();
+      view.setSpeechLevel(null);
+      view.setGaze(null);
+      view.setPaused(true);
       return;
     }
     if (view.mode === "poster") return;
@@ -98,35 +121,36 @@ export function Avatar({ controller, quality, motion, paused, hood, visible, fro
       view.setHood(hood);
       if (paused) view.motion.seek(1);
     }
-    view.setPaused(paused || document.hidden || pinch.current);
+    const freeze = paused || document.hidden || pinch.current;
+    if (view.motion.paused !== freeze) view.setPaused(freeze);
     if (pinch.current) return;
     if (!paused && !document.hidden && lastMotion.current !== motion.id) {
       lastMotion.current = motion.id;
       if (motion.name === "praise") {
         react(view, "Cheer");
-      } else if (!["Cheer", "HoodieChange"].includes(view.motion.name))
-        animate(api, view, motion.name);
+      } else if (!["Cheer", "HoodieChange"].includes(view.motion.name)) animate(view, motion.name);
     }
   });
   useEffect(() => {
     const el = node.current!;
     const lifetime = new AbortController();
     const signal = lifetime.signal;
-    const source = "/onyx/v8/onyx.js";
     let failed = false;
     function fallback() {
       if (signal.aborted) return;
       failed = true;
-      chat.current?.dispose();
-      chat.current = null;
+      live.current?.dispose();
+      live.current = null;
       el.dataset.ready = "false";
       setViewer("poster");
     }
     const timeout = window.setTimeout(fallback, 18000);
     async function load() {
-      const fold: Fold = await import(/* webpackIgnore: true */ /* turbopackIgnore: true */ source);
+      // Bundle the supplied source lazily so the avatar and hoodie share Three.
+      const { mountRuntime } = await import("../../../../vendor/onyx-v8/src/onyx-embed.js");
       if (signal.aborted || failed) return;
-      const api = fold.createOnyxChat(el, {
+      const view = await mountRuntime(el, {
+        baseURL: new URL("/onyx/v8/", location.origin),
         framing: "full",
         interactive: true,
         logo: false,
@@ -153,7 +177,7 @@ export function Avatar({ controller, quality, motion, paused, hood, visible, fro
               const pending = queued.current;
               queued.current = null;
               queueMicrotask(() => {
-                const current = chat.current?.view;
+                const current = live.current;
                 if (!signal.aborted && current) react(current, pending);
               });
             }
@@ -163,31 +187,31 @@ export function Avatar({ controller, quality, motion, paused, hood, visible, fro
         },
         onError: () => {},
       });
-      chat.current = api;
-      const view = await api.open();
       clearTimeout(timeout);
-      if (signal.aborted || !view || chat.current !== api) return;
+      if (signal.aborted || failed) {
+        view.dispose();
+        return;
+      }
+      live.current = view;
+      view.setSpeechLevel(null);
+      view.setState("open");
       setViewer(view);
-      sync(api, view);
+      sync(view);
     }
-    if (mounted) void load().catch(fallback);
-    else clearTimeout(timeout);
+    void load().catch(fallback);
     const pressure = () => fallback();
     el.addEventListener("webglcontextlost", pressure, true);
     return () => {
       clearTimeout(timeout);
       el.removeEventListener("webglcontextlost", pressure, true);
-      chat.current?.close();
       lifetime.abort();
-      chat.current?.dispose();
-      chat.current = null;
+      live.current?.dispose();
+      live.current = null;
     };
-  }, [lite, baseQuality, mounted, react]);
+  }, [lite, baseQuality, react]);
   useEffect(() => {
-    const api = chat.current;
-    if (!api) return;
     const refresh = () => {
-      if (api.view) sync(api, api.view);
+      if (live.current) sync(live.current);
     };
     refresh();
 
@@ -202,7 +226,7 @@ export function Avatar({ controller, quality, motion, paused, hood, visible, fro
     };
   }, [motion, paused, hood, active, mode]);
   useEffect(() => {
-    const view = chat.current?.view;
+    const view = live.current;
     if (!view || view.mode === "poster" || !active) return;
     const controls = orbit(node.current!, view);
     turn.current = controls;
@@ -214,12 +238,44 @@ export function Avatar({ controller, quality, motion, paused, hood, visible, fro
   useEffect(() => turn.current?.front(paused), [front, paused]);
 
   useLayoutEffect(() => {
+    if (!viewer || viewer === "poster") return;
+    viewer.setFraming(teaching ? "guide" : "full");
+    if (!teaching) return;
+    const host = node.current!.closest<HTMLElement>(".ds-rabbit-wrap")!;
+    let frame = 0,
+      angle = 0;
+    function direct() {
+      if (!viewer || viewer === "poster") return;
+      const side = host.dataset.facing === "right" ? 1 : host.dataset.facing === "left" ? -1 : 0;
+      const from = angle,
+        to = -side * 14;
+      viewer.setGaze(side * 0.5, 0);
+      cancelAnimationFrame(frame);
+      const start = performance.now();
+      const turnTo = (now: number) => {
+        const t = paused ? 1 : Math.max(0, Math.min(1, (now - start) / 260));
+        angle = to + (from - to) * (1 - t) ** 3;
+        viewer.setAngle(angle);
+        if (t < 1) frame = requestAnimationFrame(turnTo);
+      };
+      turnTo(start);
+    }
+    const observer = new MutationObserver(direct);
+    observer.observe(host, { attributes: true, attributeFilter: ["data-facing"] });
+    direct();
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+      viewer.setGaze(null);
+      viewer.setAngle(0);
+    };
+  }, [viewer, teaching, paused]);
+  useLayoutEffect(() => {
     const el = node.current!,
-      view = chat.current?.view;
-    el.dataset.ready = "false";
-    if (!active || !view || view.mode === "poster" || mode === "loading") return;
+      view = live.current;
+    if (!view || !visible || view.mode === "poster" || mode === "loading") return;
     return followDesign(el, controller, view, lite, () => react(view, "HoodieChange"));
-  }, [active, mode, controller, lite, viewer, react]);
+  }, [mode, controller, lite, viewer, react, visible]);
   return (
     <div className="ds-fold-frame">
       <div className="ds-fold" data-viewer={mode} aria-hidden="true" ref={node} />

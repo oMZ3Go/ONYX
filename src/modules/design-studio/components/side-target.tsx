@@ -16,7 +16,7 @@ export function SideTarget({
           type="button"
           key={side}
           aria-label={copy.workspace[side] + " · " + label}
-          title={copy.workspace[side] + " · " + label}
+          data-tooltip={copy.workspace[side] + " · " + label}
           aria-pressed={editor.state.activeSide === side}
           onClick={() => {
             if (editor.state.view === "both") editor.controller.setSide(side);

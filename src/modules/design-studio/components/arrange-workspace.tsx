@@ -26,6 +26,7 @@ interface Props extends LocalizedStudioProps {
   open: boolean;
   onClosed: () => void;
   onboarding: boolean;
+  onStarted?: () => void;
   theme: WorkspaceTheme;
   onTheme: (theme: WorkspaceTheme) => void;
   clip: boolean;
@@ -45,6 +46,7 @@ export function ArrangeWorkspace({
   open,
   onClosed,
   onboarding,
+  onStarted,
   theme,
   onTheme,
   clip,
@@ -79,6 +81,7 @@ export function ArrangeWorkspace({
     ["snap", copy.workspace.snap, <StudioIcon key="snap" name="magnet" />],
   ] as const;
   function close(confirm = false) {
+    if (confirm && onboarding) onStarted?.();
     if (!confirm || !onboarding) onPreview(null);
     if (onboarding)
       setDismissed(confirm && draft !== layout ? draft : { ...layout, followLocale: true });

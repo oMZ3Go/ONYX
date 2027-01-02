@@ -3,7 +3,7 @@ import { focusDialogButton } from "../components/use-studio-dialog";
 import { lazy, Suspense } from "react";
 import Image from "next/image";
 import { createPortal } from "react-dom";
-import { useState, type ComponentProps, type MouseEventHandler } from "react";
+import { useRef, useState, type ComponentProps, type MouseEventHandler } from "react";
 import { MobileMenu, type MobileMenuItem } from "../components/mobile-menu";
 import { StudioIcon } from "../components/studio-icon";
 import { TextInspector } from "../components/text-inspector";
@@ -32,6 +32,7 @@ function Numeric({
   value,
   unit,
   visibleLabel = label,
+  exercise,
   disabled,
   onCommit,
 }: {
@@ -39,6 +40,7 @@ function Numeric({
   value: number;
   unit: string;
   visibleLabel?: string;
+  exercise?: string;
   disabled: boolean;
   onCommit: (value: number) => void;
 }) {
@@ -56,8 +58,9 @@ function Numeric({
       <span>{visibleLabel}</span>
       <span className="ds-coordinate-input" dir="ltr">
         <input
+          data-exercise={exercise}
           aria-label={label}
-          title={label}
+          data-tooltip={label}
           type="number"
           dir="ltr"
           step="any"
@@ -104,7 +107,7 @@ function Action({
       type="button"
       className="ds-element-action"
       aria-label={label}
-      title={label}
+      data-tooltip={label}
       aria-pressed={pressed}
       disabled={disabled}
       data-danger={danger || undefined}
@@ -176,6 +179,7 @@ export function TransformControls({
     );
   const opacity = object && (
     <Numeric
+      exercise="opacity"
       key={object.id + "-opacity"}
       label={labels.opacity}
       value={object.opacity * 100}
@@ -188,9 +192,11 @@ export function TransformControls({
     />
   );
   const vector = object?.kind === "shape" || object?.kind === "sticker" ? object : undefined;
-  const name = vector
-    ? vectorName(vector, locale)
-    : (artwork?.name[locale] ?? object?.name ?? labels.selection);
+  const name = object?.customName
+    ? object.name
+    : vector
+      ? vectorName(vector, locale)
+      : (artwork?.name[locale] ?? object?.name ?? labels.selection);
   const uploaded =
     object?.kind === "image" ? editor.controller.uploads.resolve(object.assetId) : undefined;
   const raster = rasterLayer(editor, object);
@@ -284,7 +290,16 @@ export function TransformControls({
             {object ? objectType : copy.layers.title} <span aria-hidden="true">·</span>{" "}
             {copy.workspace[side]}
           </p>
-          <h3 dir="auto">{name}</h3>
+          {object ? (
+            <LayerName
+              key={object.id}
+              name={name}
+              ar={locale === "ar"}
+              save={(value) => controller.renameLayer(object.id, value)}
+            />
+          ) : (
+            <h3 dir="auto">{name}</h3>
+          )}
           {uploaded && (
             <small dir="ltr">
               {uploaded.record.pixels.width} × {uploaded.record.pixels.height} px
@@ -467,7 +482,7 @@ export function TransformControls({
               className="ds-aspect-note ds-element-action"
               aria-label={labels.proportional}
               aria-pressed={linkedSize}
-              title={labels.resizeHint}
+              data-tooltip={labels.resizeHint}
               disabled={!editable}
               onClick={() => controller.setLinkDimensions(!linkedSize)}
             >
@@ -587,5 +602,74 @@ export function TransformControls({
           actionDock,
         )}
     </section>
+  );
+}
+
+function LayerName({
+  name,
+  ar,
+  save,
+}: {
+  name: string;
+  ar: boolean;
+  save: (value: string) => boolean;
+}) {
+  const [draft, setDraft] = useState<string>();
+  const pencil = useRef<HTMLButtonElement>(null);
+  const label = ar ? "إعادة تسمية الطبقة" : "Rename layer";
+  function finish(commit: boolean) {
+    if (commit && draft?.trim() !== name && !save(draft ?? "")) return;
+    setDraft(undefined);
+    requestAnimationFrame(() => pencil.current?.focus({ preventScroll: true }));
+  }
+  return (
+    <div className="ds-layer-title">
+      {draft === undefined ? (
+        <>
+          <h3 dir="auto">{name}</h3>
+          <button
+            type="button"
+            ref={pencil}
+            aria-label={label}
+            data-tooltip={label}
+            onClick={() => setDraft(name)}
+          >
+            <StudioIcon name="pencil" />
+          </button>
+        </>
+      ) : (
+        <>
+          <input
+            autoFocus
+            dir="auto"
+            maxLength={256}
+            aria-label={label}
+            aria-invalid={!draft.trim()}
+            value={draft}
+            onFocus={(e) => e.currentTarget.select()}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.nativeEvent.isComposing) return;
+              if (e.key === "Escape" || e.key === "Enter") {
+                e.preventDefault();
+                e.stopPropagation();
+                finish(e.key === "Enter");
+              }
+            }}
+          />
+          <button
+            type="button"
+            aria-label={ar ? "حفظ الاسم" : "Save name"}
+            disabled={!draft.trim()}
+            onClick={() => finish(true)}
+          >
+            <StudioIcon name="check" />
+          </button>
+          <button type="button" aria-label={ar ? "إلغاء" : "Cancel"} onClick={() => finish(false)}>
+            <StudioIcon name="closePreview" />
+          </button>
+        </>
+      )}
+    </div>
   );
 }

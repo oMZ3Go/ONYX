@@ -1,5 +1,4 @@
 import { isHood } from "./hood-view";
-import { fullyClippedFrame } from "./decoration-surface";
 import { destination } from "../rabbit/guide";
 import { wrapToolsAvailable } from "./availability";
 import { rasterLayer } from "./raster-source";
@@ -279,25 +278,10 @@ export function LayerControls({
     },
   });
   const grouped = side === "back" && state.project.garment.registration === vectorRegistration;
-  const reveal = (ids: readonly string[]) => {
-    if (!grouped) return;
-    const items = ids.map((id) => doc.objectsById[id]!).filter((o) => o.visible && !o.locked);
-    const hood = items.some((o) => isHood(o.garmentPart));
-    const under = items.some(
-      (o) =>
-        (o.garmentPart === "torso" || o.garmentPart === "torso-full") &&
-        !fullyClippedFrame(side, o.transform, true, "hood") &&
-        !fullyClippedFrame(side, o.transform, true, o.garmentPart, true),
-    );
-    if (hood && (state.hoodView === "hidden" || under)) controller.setHoodView("natural");
-    else if (under && state.hoodView === "natural") controller.setHoodView("hidden");
-  };
   const selectLayer = (side: Side, ids: string[], add: boolean) => {
     controller.select(side, ids, add);
-    reveal(controller.getSnapshot().selection[side]);
   };
   const inspect = () => {
-    reveal(state.selection[side]);
     onInspect?.();
     requestAnimationFrame(() => {
       if (document.activeElement === document.body)
@@ -327,7 +311,11 @@ export function LayerControls({
               ? editor.catalog.artworks.find((a) => a.id === object.artwork.id)
               : undefined;
           const vector = object.kind === "shape" || object.kind === "sticker" ? object : undefined;
-          const name = vector ? vectorName(vector, locale) : (artwork?.name[locale] ?? object.name);
+          const name = object.customName
+            ? object.name
+            : vector
+              ? vectorName(vector, locale)
+              : (artwork?.name[locale] ?? object.name);
           const raster = rasterLayer(editor, object);
           const upload =
             object.kind === "image" ? controller.uploads.resolve(object.assetId) : undefined;
@@ -393,7 +381,7 @@ export function LayerControls({
                   <StudioIcon name="grip" />
                 </div>
               )}
-              <label className="ds-layer-select" title={copy.editor.multiHint}>
+              <label className="ds-layer-select" data-tooltip={copy.editor.multiHint}>
                 <input
                   type="checkbox"
                   checked={selected}
@@ -406,7 +394,7 @@ export function LayerControls({
               <button
                 type="button"
                 className="ds-layer-name"
-                title={`${copy.editor.select} · ${name}`}
+                data-tooltip={`${copy.editor.select} · ${name}`}
                 aria-label={name}
                 aria-pressed={selected}
                 onClick={(event) =>
@@ -418,14 +406,18 @@ export function LayerControls({
                   <bdi>{name}</bdi>
                   {object.garmentPart && (
                     <small className="ds-layer-part">
-                      {garmentPartCopy[locale].parts[logicalRegion(object.garmentPart)]}
+                      {side === "back" && object.garmentPart === "torso-full"
+                        ? locale === "ar"
+                          ? "الباقي"
+                          : "Rest"
+                        : garmentPartCopy[locale].parts[logicalRegion(object.garmentPart)]}
                     </small>
                   )}
                   {wrapToolsAvailable && object.seamWrap && (
                     <span
                       className="ds-seam-badge"
                       role="img"
-                      title={copy.seams.enabled}
+                      data-tooltip={copy.seams.enabled}
                       aria-label={copy.seams.enabled}
                     >
                       <StudioIcon name="seamWrap" />
@@ -436,8 +428,9 @@ export function LayerControls({
               <button
                 className="ds-layer-button"
                 type="button"
+                data-exercise="lock"
                 aria-label={lock}
-                title={lock}
+                data-tooltip={lock}
                 aria-pressed={object.locked}
                 onClick={() => controller.flag(id, "locked")}
               >
@@ -446,8 +439,9 @@ export function LayerControls({
               <button
                 className="ds-layer-button"
                 type="button"
+                data-exercise="visible"
                 aria-label={visibility}
-                title={visibility}
+                data-tooltip={visibility}
                 aria-pressed={object.visible}
                 disabled={object.locked}
                 onClick={() => controller.flag(id, "visible")}
@@ -458,7 +452,7 @@ export function LayerControls({
                 className="ds-layer-button ds-layer-grip"
                 type="button"
                 aria-label={reorder}
-                title={reorder}
+                data-tooltip={reorder}
                 aria-keyshortcuts="ArrowUp ArrowDown Home End"
                 disabled={object.locked || !object.visible || (!grouped && rows.length < 2)}
                 {...handleEvents(id)}
@@ -506,7 +500,7 @@ export function LayerControls({
               className="ds-layer-edit ds-layer-button"
               type="button"
               onClick={inspect}
-              title={title}
+              data-tooltip={title}
               aria-label={title}
             >
               <StudioIcon name="pencil" /> {locale === "ar" ? "تعديل" : "Edit"}
@@ -515,7 +509,7 @@ export function LayerControls({
         {grouped && focused && (
           <button
             className="ds-layer-move"
-            title={moveLabel}
+
             aria-label={moveLabel}
             data-tooltip={moveLabel}
             type="button"
@@ -554,7 +548,7 @@ export function LayerControls({
                 data-group={hood ? "hood" : "body"}
                 open
               >
-                <summary title={title} aria-label={title}>
+                <summary data-tooltip={title} aria-label={title}>
                   {hood ? title : locale === "ar" ? "الباقي" : "Rest"}
                   <span>{items.length.toLocaleString(locale)}</span>
                 </summary>

@@ -97,8 +97,9 @@ for (const locale of ["en", "ar"] as const) {
       await showLayers(page);
       const selected = page.locator('.ds-editor-layer[data-selected="true"]');
       await selected.locator('button[aria-label^="' + copy.editor.lock + '"]').click();
-      await page.locator(".ds-layer-edit").click();
-      await expect(props.locator("select[data-font]")).toBeDisabled();
+      await expect(page.locator(".ds-layer-edit")).toHaveCount(0);
+      await expect(toolbar.locator("[data-action=pencil]")).toBeDisabled();
+      await expect(props.locator("select[data-font]")).toHaveCount(0);
       await showLayers(page);
       await selected.locator('button[aria-label^="' + copy.editor.unlock + '"]').click();
       await toolbar.getByRole("button", { name: copy.editor.delete, exact: true }).click();

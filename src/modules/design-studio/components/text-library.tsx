@@ -319,7 +319,7 @@ export function TextLibrary({
         type="button"
         key={key}
         aria-label={name}
-        title={name}
+        data-tooltip={name}
         aria-pressed={preset === key}
         onClick={() => choosePreset(key)}
       >

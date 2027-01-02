@@ -90,6 +90,7 @@ for (const dpr of [1, 2])
         await page.goto(`/${locale}/design-studio`);
         await openTool(page, "artwork");
         await page.locator(".ds-artwork").first().click();
+        await page.locator(".ds-placement .ds-part-field select:visible").selectOption("");
         await page.getByRole("button", { name: copy.properties.add, exact: true }).click();
         await editSelection(page);
         await expect(page.locator(".ds-garments canvas")).toHaveCount(1);
@@ -193,6 +194,7 @@ for (const dpr of [1, 2])
         await page.goto(`/${locale}/design-studio`);
         await openTool(page, "artwork");
         await page.locator(".ds-artwork").first().click();
+        await page.locator(".ds-placement .ds-part-field select:visible").selectOption("");
         await page.getByRole("button", { name: copy.properties.add, exact: true }).click();
         await editSelection(page);
         await numeric(page, copy.editor.width, 250);
@@ -301,6 +303,7 @@ test("Both view keeps unclipped artwork visible over the neighboring mockup", as
   await setStudioView(page, "front");
   await openTool(page, "artwork");
   await page.locator(".ds-artwork").first().click();
+  await page.locator(".ds-placement .ds-part-field select:visible").selectOption("");
   await page.getByRole("button", { name: copy.properties.add, exact: true }).click();
   await editSelection(page);
   await setStudioView(page, "both");
@@ -329,20 +332,22 @@ for (const locale of ["en", "ar"] as const)
     await expect(page.locator(".ds-context-toolbar")).toHaveCount(0);
     await openTool(page, "artwork");
     await page.locator(".ds-artwork").first().click();
+    await page.locator(".ds-placement .ds-part-field select:visible").selectOption("");
     await page.getByRole("button", { name: copy.properties.add, exact: true }).click();
     const toolbar = page.getByRole("toolbar", { name: copy.editor.contextActions });
-    await expect(toolbar.getByRole("button")).toHaveCount(8);
+    await expect(toolbar.getByRole("button")).toHaveCount(9);
     await page.locator(".ds-viewport").click({ position: { x: 5, y: 5 } });
     await expect(toolbar).toHaveCount(0);
     await page.locator(".ds-garments .ds-object-hit").click();
     await expect(toolbar).toBeVisible();
     await expect(toolbar).toBeInViewport({ ratio: 1 });
-    await expect(toolbar).toHaveText("");
+    await expect(toolbar).toHaveText("", { useInnerText: true });
     expect((await toolbar.boundingBox())!.width).toBeLessThan(60);
     expect((await toolbar.boundingBox())!.height).toBeGreaterThan(300);
     await expect(
       toolbar.getByRole("button", { name: copy.editor.forward, exact: true }),
     ).toBeDisabled();
+    await editSelection(page);
     await numeric(page, copy.editor.centerX, 50);
     await toolbar.getByRole("button", { name: copy.editor.center, exact: true }).click();
     await expect(
@@ -357,6 +362,7 @@ for (const locale of ["en", "ar"] as const)
     );
     const wrap = toolbar.getByRole("button", { name: copy.seams.toggle, exact: true });
     await wrap.click();
+    await editSelection(page);
     await expect(wrap).toHaveAttribute("aria-pressed", "true");
     await page
       .locator(".ds-element-actions")

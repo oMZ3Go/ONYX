@@ -229,32 +229,6 @@
     display: none;
   }
 }
-.ds-tool-tooltip {
-  position: fixed;
-  z-index: 120;
-  max-inline-size: min(265px, calc(100vw - 12px));
-  width: max-content;
-  pointer-events: none;
-  padding: 6px 9px;
-  color: var(--ds-text);
-  background: var(--ds-chrome-surface);
-  border: 1px solid var(--ds-chrome-edge);
-  border-radius: var(--ds-tool-radius);
-  box-shadow: 0 4px 14px var(--ds-shadow);
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1.4;
-}
-.ds-tool-tooltip kbd {
-  display: inline-block;
-  margin-inline-start: 6px;
-  padding-inline: 4px;
-  border-radius: 3px;
-  background: var(--ds-chrome-hover);
-  color: var(--ds-muted);
-  font-size: 11px;
-  font-weight: 500;
-}
 /* A landscape phone has two useful columns and too little vertical room to
    stack a floating palette, the garment and both rows of workspace controls. */
 @media (min-width: 700px) and (max-width: 999px) and (max-height: 500px) {

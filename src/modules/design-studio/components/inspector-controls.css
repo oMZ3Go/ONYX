@@ -337,3 +337,46 @@
     }
   }
 }
+
+.ds-page .ds-layer-title {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+.ds-page .ds-layer-title button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  background: none;
+  border: 0;
+  color: var(--ds-accent);
+  border-radius: 9px;
+}
+.ds-page .ds-layer-title button:hover {
+  background: var(--ds-hover);
+}
+.ds-layer-title svg {
+  width: 17px;
+  height: 17px;
+}
+.ds-page .ds-layer-title input {
+  width: 100%;
+  min-width: 0;
+  flex: 1;
+  font-size: 16px;
+  padding: 4px 6px;
+  min-height: 44px;
+  background: var(--ds-control);
+  color: inherit;
+  border: 1px solid var(--ds-line);
+  border-radius: 8px;
+}
+.ds-page .ds-layer-title h3 {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

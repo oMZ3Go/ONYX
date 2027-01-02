@@ -192,15 +192,20 @@ export function resolve(
     ids: items.map((o) => o.id),
     label: items
       .slice(0, 3)
-      .map((o) => o.name.slice(0, 32) + " №" + (doc.layerOrder.indexOf(o.id) + 1))
+      .map(
+        (o) =>
+          o.name.slice(0, 32) +
+          (ar ? " · طبقة " : " · Layer ") +
+          (doc.layerOrder.indexOf(o.id) + 1),
+      )
       .join(" · "),
   });
   if (!group && list.length > 1 && (kind || explicit || named.length || position)) {
     const choices = list.map((o) => make([o]));
     const names = choices
       .slice(0, 4)
-      .map((c, j) => j + 1 + ") " + c.label)
-      .join("، ");
+      .map((c, j) => "\n" + (j + 1) + ") " + c.label)
+      .join("");
     return { issue: (ar ? "أي طبقة تقصد؟ " : "Which layer? ") + names, choices };
   }
   if (edit.op !== "select" && list.some((o) => o.locked))

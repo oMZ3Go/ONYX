@@ -144,7 +144,7 @@ export function Inspector({
                           type="button"
                           data-hoodie-color={color}
                           aria-label={garmentPartCopy[locale].colors[color]}
-                          title={garmentPartCopy[locale].colors[color]}
+                          data-tooltip={garmentPartCopy[locale].colors[color]}
                           tabIndex={garment.color === color ? 0 : -1}
                           aria-pressed={garment.color === color}
                           onPointerEnter={() => preloadDye(color, garment)}
@@ -190,7 +190,7 @@ export function Inspector({
                       <button
                         key={item.id}
                         type="button"
-                        title={item.name[locale]}
+                        data-tooltip={item.name[locale]}
                         aria-pressed={variant.id === item.id}
                         onClick={() => onVariant(item.id)}
                       >

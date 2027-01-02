@@ -52,7 +52,7 @@ export function ProductCard({
                 {product.colors?.length ? (
                   <ul className="product-colors" aria-label={labels.colors}>
                     {product.colors.map((color) => (
-                      <li key={color.id} title={color.label[locale]}>
+                      <li key={color.id} data-tooltip={color.label[locale]}>
                         <span style={{ backgroundColor: color.hex }} />
                         <span className="sr-only">{color.label[locale]}</span>
                       </li>

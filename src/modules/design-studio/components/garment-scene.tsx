@@ -1,4 +1,5 @@
-import { hoodLift, hoodViewFor, workingBack, workingHood } from "../editor/hood-view";
+import { useHoodFold } from "./hood-fold";
+import { hoodLift, workingBack, workingHood } from "../editor/hood-view";
 import { garmentOutlinePath, exposedOutline, unfoldedOutline } from "../editor/vector-hoodie";
 import { useLayoutEffect, useRef, useState } from "react";
 import { GarmentImage } from "./garment-image";
@@ -18,6 +19,7 @@ export function GarmentScene({
   editor,
   resizingColumns,
   interactive,
+  concealed,
   snapStep,
   view,
   variant,
@@ -32,6 +34,7 @@ export function GarmentScene({
   editor: Editor;
   resizingColumns: boolean;
   interactive: boolean;
+  concealed?: boolean;
   snapStep?: number;
   view: ViewMode;
   variant: AvailableVariant;
@@ -106,12 +109,13 @@ export function GarmentScene({
     };
   }, [view, transition.previous]);
 
+  const fold = useHoodFold(editor, !concealed && view !== "front", guides.outline);
   const group = (mode: ViewMode, exiting: boolean) => {
     const sides = mode === "both" ? (["front", "back"] as const) : [mode];
     const stacked = Boolean(
       focus && viewport && viewport.height > viewport.width && sides.length > 1,
     );
-    const hood = hoodViewFor(editor.state, "back");
+    const hood = fold.display;
     const unfolded = mode !== "front" && hood === "unfold";
     const fitted = viewport
       ? fitViewport(
@@ -216,13 +220,18 @@ export function GarmentScene({
                 viewportFrame={
                   fitted && viewport ? artworkViewport(viewport, fitted, index, camera) : undefined
                 }
-                editor={editor}
+                editor={
+                  side === "back" && hood !== editor.state.hoodView
+                    ? { ...editor, state: { ...editor.state, hoodView: hood } }
+                    : editor
+                }
                 side={side}
-                interactive={interactive && !exiting}
+                interactive={interactive && !exiting && !(side === "back" && fold.moving)}
                 zoom={zoom}
                 locale={locale}
                 copy={copy}
               />
+              {side === "back" && !exiting && fold.overlay}
             </div>
             <figcaption>{copy.workspace[side]}</figcaption>
           </figure>

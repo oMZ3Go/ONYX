@@ -21,7 +21,7 @@ export function HoodToggle({
       className={"ds-hood-view ds-hood-" + (shown ? "natural" : "hidden")}
       aria-label={ar ? "عرض الطاقية" : "Hood visibility"}
       aria-pressed={shown}
-      title={hint}
+
       data-tooltip={hint}
       onClick={() => onChange(shown ? "hidden" : "natural")}
     >

@@ -67,7 +67,10 @@ export const siteGuides = {
     "Drag the grip to the insertion line. Higher rows paint in front on the same surface.",
   ],
   fit: ["اضغط لعرض القطعة كاملة ضمن المساحة.", "Fit the entire garment in the workspace here."],
-  viewSide: ["اختَر الأمام أو الخلف أو الجهتين.", "Choose Front, Back or Both."],
+  viewSide: [
+    "من «العرض» اختر الأمام أو الخلف أو الجهتين أو 3D. اسحب بالزر الأيمن للتدوير وبالأيسر لتحريك القطعة أو الرسم المحدد. على الهاتف دوّر بإصبع وحرّك بإصبعين. اختيار الرسم يوقف المشي أو التموّج مؤقتًا.",
+    "In View, choose Front, Back, Both or 3D. Right drag to orbit, left drag to pan or move the selected design. On touch, orbit with one finger and pan with two. Selecting artwork pauses Walk or Wave.",
+  ],
   saveDesign: ["احفظ نسخة على هذا الجهاز من هنا.", "Save a copy on this device here."],
 } as const;
 
@@ -247,6 +250,12 @@ export function siteHelp(
   )
     return item ? guide("stack") : guide("layers");
   if (/ملاءمه|كامل القطعه|fit (?:to |the )?(?:screen|garment|view)/.test(q)) return guide("fit");
+  if (
+    /(?:^| )(?:[23] ?d|three dimensional|walk cycle|hanger pose|t pose|ثلاثي الابعاد|وضعيه المشي|وضعيه الهودي)(?: |$)/.test(
+      q,
+    )
+  )
+    return guide("viewSide");
   if (/كيف.*(?:الجهه|الخلف|الوجهين)|switch sides|show both sides|see the back/.test(q))
     return guide("viewSide");
   if (/كيف.*(?:احفظ|بحفظ)|how.*save/.test(q)) return guide("saveDesign");

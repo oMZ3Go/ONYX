@@ -1,3 +1,4 @@
+import { Tooltips } from "@/components/tooltips";
 import type { ReactNode } from "react";
 import localFont from "next/font/local";
 import { notFound } from "next/navigation";
@@ -74,6 +75,7 @@ export default async function LocaleLayout({
     >
       <body>
         <NativeScrollActivity />
+        <Tooltips />
         <StudioEntrance locale={locale} />
         <a className="skip-link" href="#main-content">
           {messages.common.skip}

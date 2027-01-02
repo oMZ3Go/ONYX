@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { propertyGuides, siteGuides } from "./rabbit/site-help";
-import { isHood, hoodViewFor, hoodOffset, shiftTransform } from "./editor/hood-view";
+import { hoodViewFor, hoodOffset, shiftTransform } from "./editor/hood-view";
 import Link from "next/link";
 import {
   useEffect,
@@ -43,6 +43,10 @@ import { ReviewScreen } from "./review/review-screen";
 import { ReviewProgress, MissingDesign } from "./review/review-progress";
 import { useReviewStep } from "./review/use-review-step";
 import { unlockRabbitAudio } from "./rabbit/sound";
+import { course } from "./rabbit/lessons";
+import { Practice, selected } from "./rabbit/practice";
+import { useModelView } from "./three/view-menu";
+import type { EditorState } from "./editor/controller";
 import { RabbitChat } from "./rabbit/chat";
 import { WorkflowBar } from "./components/workflow-bar";
 import { StudioIcon } from "./components/studio-icon";
@@ -83,7 +87,13 @@ export function StudioShell({
   const { locale, copy, toggle, switchLanguage } = useStudioLanguage(dictionaries);
   useStudioFileDrops();
   const compact = useCompactLayout();
-  const { reviewing, entered, review, edit } = useReviewStep();
+  const route = useReviewStep();
+  const { entered } = route;
+  const [practiceReview, setPracticeReview] = useState(false);
+  const [invitation, invite] = useState(false);
+  const [announcement, setAnnouncement] = useState(false);
+  const realModel = useModelView(),
+    practiceModel = useModelView();
   const [gridHost, setGridHost] = useState<HTMLDivElement | null>(null);
   const { mode, quality, setMode } = usePerformance();
   const [rabbitOpen, setRabbitOpen] = useState(false);
@@ -97,7 +107,8 @@ export function StudioShell({
   const [placementAnnouncement, announcePlacement] = useState("");
   const entering = useEntering();
   const [focus, setFocus] = useState(false);
-  const { savedSize, fullscreen, pinned, toggleFullscreen, togglePin } = usePanelPreferences();
+  const sheets = usePanelPreferences();
+  const [trainingPanel, changePanel] = useState({ pinned: false, fullscreen: false });
   const main = useRef<HTMLElement>(null);
   const [mainSize, setMainSize] = useState({
     width: 1200,
@@ -109,10 +120,46 @@ export function StudioShell({
     260,
     Math.min(320, Math.round(mainSize.viewportWidth * 0.26)),
   );
-  const [desktop, setDesktop, needsLayout, previewDesktop, savedDesktop] = useDesktopLayout(
+  const [baseLayout, persistLayout, needsLayout, previewLayout, savedDesktop] = useDesktopLayout(
     defaultColumnWidth,
     locale,
   );
+  const [tour, setTour] = useState<{
+    at: number;
+    practice: Practice;
+    before: EditorState;
+    original: WorkspaceState;
+    playing: boolean;
+    focus: boolean;
+    color: boolean;
+    camera: Camera;
+    previous: boolean;
+    layout: typeof baseLayout;
+    generation: number;
+  } | null>(null);
+  const practice = tour?.practice;
+  const { pinned, fullscreen } = practice ? trainingPanel : sheets;
+  const savedSize = practice ? null : sheets.savedSize;
+  const reviewing = practice ? practiceReview : route.reviewing;
+  const review = practice ? () => setPracticeReview(true) : route.review;
+  const edit = practice ? () => setPracticeReview(false) : route.edit;
+  const desktop = tour?.layout ?? baseLayout;
+  const previewDesktop: typeof previewLayout = tour
+    ? (next) => {
+        if (next)
+          setTour((old) =>
+            old
+              ? {
+                  ...old,
+                  layout: typeof next === "function" ? (next(old.layout) ?? old.layout) : next,
+                }
+              : old,
+          );
+      }
+    : previewLayout;
+  const setDesktop: typeof persistLayout = tour
+    ? (change) => setTour((old) => (old ? { ...old, layout: change(old.layout) } : old))
+    : persistLayout;
   const [showPalette, setShowPalette] = useState(false);
   useEffect(() => {
     if (!compact || !needsLayout) return;
@@ -215,7 +262,7 @@ export function StudioShell({
   }, []);
   useEffect(() => initializeLogoMotion(), []);
   const variants = availableVariants(product);
-  const editor = useEditor(catalog, product.id, variants[0]!.id, initialView);
+  const editor = useEditor(catalog, product.id, variants[0]!.id, initialView, practice?.controller);
   const [workspaceState, setWorkspace] = useState<WorkspaceState>(() =>
     initialWorkspace(catalog.categories[0]?.id ?? ""),
   );
@@ -254,7 +301,10 @@ export function StudioShell({
   const selectionKey = editor.state.activeSide + ":" + selectedIds;
   const [lastSelection, setLastSelection] = useState(selectionKey);
   if (lastSelection !== selectionKey) setLastSelection(selectionKey);
-  if ((!selectedIds || lastSelection !== selectionKey) && workspace.inspectorTab === "element") {
+  if (
+    (!selectedIds || (lastSelection !== selectionKey && !practice)) &&
+    workspace.inspectorTab === "element"
+  ) {
     setWorkspace({ ...workspaceState, inspectorTab: "layers" });
   }
   const restorePanelFocus = useRef<string | null>(null);
@@ -301,6 +351,181 @@ export function StudioShell({
   );
   const update = (patch: Partial<WorkspaceState>) =>
     setWorkspace((current) => ({ ...current, ...patch }));
+  const [fileEvent, fileChanged] = useState(0);
+  const activePractice = useRef<Practice | null>(null);
+  useEffect(
+    () => () => {
+      activePractice.current?.dispose();
+    },
+    [],
+  );
+  function rememberChoice() {
+    invite(false);
+    setAnnouncement(false);
+    try {
+      localStorage.setItem("onyx-tour-choice", "seen");
+    } catch {
+      /* Session only */
+    }
+  }
+  function visit(at: number | null, replay = false, restored?: Practice) {
+    rememberChoice();
+    if (at === null) {
+      if (!tour) return;
+      setWorkspace(tour.original);
+      setLastSelection(
+        editor.source.state.activeSide +
+          ":" +
+          editor.source.state.selection[editor.source.state.activeSide].join(","),
+      );
+      setColorOpen(tour.color);
+      setCamera(tour.camera);
+      setFocus(tour.focus);
+      realModel.play(tour.playing);
+      pendingPlacement.current = null;
+      setPracticeReview(false);
+      tour.practice.record("");
+      activePractice.current = null;
+      setTour(null);
+      requestAnimationFrame(() => {
+        tour.practice.dispose();
+        document
+          .querySelector<HTMLElement>(".ds-rabbit,.ds-rabbit-return")
+          ?.focus({ preventScroll: true });
+      });
+      return;
+    }
+    const next = course[at];
+    if (!next) return;
+    const {
+      lesson,
+      exercise: { panel, task },
+    } = next;
+    const restart = !tour || replay || next.index !== course[tour.at]!.index;
+    const lab =
+      restored ?? (restart ? new Practice(catalog, product.id, variants[0]!.id) : tour.practice);
+    if (restart) {
+      const last = activePractice.current;
+      if (last) {
+        last.record("");
+        requestAnimationFrame(() => last.dispose());
+      }
+      activePractice.current = lab;
+      changePanel({ pinned: false, fullscreen: false });
+      setCamera(initialCamera);
+      practiceModel.change(false);
+      practiceModel.play(false);
+      practiceModel.setPose("relaxed");
+      practiceModel.choose(true);
+      practiceModel.setPhysics(false);
+      practiceModel.camera.updated?.(100);
+      Object.assign(practiceModel.camera, {
+        phase: 0,
+        wave: 0,
+        panX: 0,
+        panY: 0,
+        yaw: 0,
+        pitch: 0.045,
+        zoom: 1,
+      });
+      if (!tour && task === "intro" && realModel.active) {
+        practiceModel.change(true);
+        practiceModel.setPose(realModel.pose);
+        practiceModel.play(realModel.playing);
+        practiceModel.setPhysics(realModel.physics);
+      }
+      if (restored && ["model", "motion"].includes(lesson.id) && task !== "3d") {
+        practiceModel.change(true);
+        if (["pause", "resume", "wave", "stop"].includes(task)) {
+          practiceModel.setPose(task === "stop" ? "wave" : "walk");
+          practiceModel.play(task !== "resume");
+        }
+      }
+      if (
+        !restored &&
+        ["model", "motion", "surfaces", "files", "review", "save"].includes(lesson.id)
+      )
+        lab.controller.addShape("front", "rectangle");
+    }
+    if (task === "pan" && practiceModel.active) practiceModel.change(false);
+    const ctrl = lab.controller;
+    if (task === "back" && lesson.id === "surfaces") ctrl.setView("front");
+    if (task === "select" || task === "move" || task === "deselect") ctrl.cancel();
+    if (task === "move" && !selected(ctrl.getSnapshot())) {
+      const s = ctrl.getSnapshot(),
+        id = s.project.sides[s.activeSide].layerOrder[0];
+      if (id) ctrl.select(s.activeSide, [id]);
+    }
+    if (task === "stack") ctrl.select("front", []);
+    if (task === "order" && ctrl.getSnapshot().project.sides.front.layerOrder.length < 2)
+      ctrl.duplicate();
+    lab.record("");
+    const library =
+      panel === "library" ||
+      panel === "home" ||
+      panel === "upload" ||
+      panel === "text" ||
+      panel === "shapes" ||
+      panel === "saved";
+    const inspector = panel === "layers" || panel === "edit" || panel === "color";
+    const name = library || panel === "color" ? "library" : "layers";
+    const layout = tour?.layout ?? baseLayout;
+    const showDock = !!panel && panel !== "review";
+    setColorOpen(panel === "color");
+    setPracticeReview(panel === "review");
+    setTour({
+      at,
+      practice: lab,
+      before: ctrl.getSnapshot(),
+      original: tour?.original ?? workspaceState,
+      focus: tour?.focus ?? focus,
+      playing: tour?.playing ?? realModel.playing,
+      color: tour?.color ?? colorOpen,
+      camera: tour?.camera ?? camera,
+      previous: !!tour && at < tour.at,
+      layout: showDock ? { ...layout, collapsed: { ...layout.collapsed, [name]: false } } : layout,
+      generation: (tour?.generation ?? 0) + 1,
+    });
+    setRabbitOpen(false);
+    setFocus(false);
+    update({
+      panel: library ? "library" : inspector ? "inspector" : null,
+      section:
+        panel === "library"
+          ? "artwork"
+          : panel === "text" || panel === "shapes" || panel === "upload" || panel === "saved"
+            ? panel
+            : null,
+      inspectedArtworkId: null,
+      inspectorTab:
+        panel === "color"
+          ? "garment"
+          : panel === "edit" && selected(ctrl.getSnapshot())
+            ? "element"
+            : "layers",
+    });
+  }
+  function fileAction(action: "save" | "open" | "import" | "export" | "recovery") {
+    if (!practice || practice.result === "preparing") return;
+    fileChanged((v) => v + 1);
+    void practice
+      .storage(action)
+      .then(() => {
+        if (!practice.job.signal.aborted && practice.result === action) {
+          fileChanged((v) => v + 1);
+          if (action !== "save" && action !== "export") update({ panel: null, section: null });
+        }
+      })
+      .catch((reason: unknown) => {
+        if (
+          !practice.job.signal.aborted &&
+          !(reason instanceof DOMException && reason.name === "AbortError")
+        ) {
+          practice.record("error");
+          fileChanged((v) => v + 1);
+        }
+      });
+  }
   const openPanel = (panel: Exclude<Panel, null>) => {
     if (compact) {
       setReturnToChat(false);
@@ -343,10 +568,10 @@ export function StudioShell({
     setReturnToChat(false);
     update({ panel: null });
   };
-  const projects = useProjectWorkspace(
-    editor,
+  const installed = useProjectWorkspace(
+    editor.source,
     locale,
-    workspace.section === "saved" && (!compact || workspace.panel === "library"),
+    !practice && workspace.section === "saved" && (!compact || workspace.panel === "library"),
     () => {
       setCamera(initialCamera);
       pendingPlacement.current = null;
@@ -360,6 +585,46 @@ export function StudioShell({
       });
     },
   );
+  const projects = practice
+    ? {
+        ...installed,
+        save: () => fileAction("save"),
+        practice: { saved: !!practice.saved, archive: !!practice.file, act: fileAction },
+        status: practice.saved ? ("saved" as const) : ("unsaved" as const),
+      }
+    : installed;
+  useEffect(() => {
+    if (
+      !announcement ||
+      !installed.ready ||
+      installed.restored ||
+      installed.prompt ||
+      reviewing ||
+      arrangePresent ||
+      entering ||
+      tour
+    )
+      return;
+    try {
+      if (localStorage.getItem("onyx-tour-choice")) return;
+    } catch {
+      /* Local settings unavailable */
+    }
+    const timer = setTimeout(() => {
+      setMetRabbit(true);
+      invite(true);
+    }, 320);
+    return () => clearTimeout(timer);
+  }, [
+    announcement,
+    installed.ready,
+    installed.restored,
+    installed.prompt,
+    reviewing,
+    arrangePresent,
+    entering,
+    tour,
+  ]);
   const firstVisit =
     projects.ready &&
     needsLayout &&
@@ -476,7 +741,6 @@ export function StudioShell({
     const { controller } = editor;
     try {
       const object = insertDraft(controller, draft, side);
-      if (side === "back" && isHood(object.garmentPart)) controller.setHoodView("natural");
       if (editor.state.view !== "both" && editor.state.view !== side) controller.setView(side);
       if (trigger) lastTrigger.current = { button: trigger, at: now };
       const transform = shiftTransform(
@@ -605,6 +869,7 @@ export function StudioShell({
   }
   function inspectorTitle() {
     if (selectedIds.includes(",")) return copy.navigation.multiple;
+    if (selectedObject?.customName) return selectedObject.name;
     switch (selectedObject?.kind) {
       case "text":
         return copy.library.text;
@@ -626,6 +891,7 @@ export function StudioShell({
         className="ds-page"
         inert={entering || !projects.ready}
         data-restoring={!projects.ready}
+        data-practice={practice ? "true" : undefined}
         onClickCapture={(event) => {
           if (
             showPalette &&
@@ -696,7 +962,7 @@ export function StudioShell({
                 className="ds-home-link"
                 href={`/${locale}`}
                 aria-label={copy.backHome}
-                title={copy.backHome}
+                data-tooltip={copy.backHome}
               >
                 <Icon name="home" />
                 <span>{copy.navigation.home}</span>
@@ -749,7 +1015,11 @@ export function StudioShell({
           <WelcomeAppearance
             theme={theme}
             copy={copy}
-            onTheme={setTheme}
+            onTheme={(theme) => {
+              setTheme(theme);
+              dismissPalette();
+              setAnnouncement(true);
+            }}
             onClose={dismissPalette}
             closeLabel={projects.copy.close}
           />
@@ -765,7 +1035,7 @@ export function StudioShell({
           onTransitionEnd={compact ? trackSheetResize : undefined}
           style={
             {
-              "--ds-sheet-height": `${snaps[panelSize]}px`,
+              "--ds-sheet-height": `${practice && workspace.inspectorTab === "element" ? Math.max(206, snaps[panelSize]) : snaps[panelSize]}px`,
             } as CSSProperties
           }
         >
@@ -827,6 +1097,10 @@ export function StudioShell({
             aria-label={focus ? copy.fullscreen : undefined}
           >
             <Workspace
+              key={practice?.controller.getSnapshot().project.id ?? "installed"}
+              controls={practice ? practiceModel : realModel}
+              practice={!!practice}
+              reviewing={reviewing}
               layout={desktop.preset}
               dockSide={desktop.side}
               onCanvasTap={
@@ -869,8 +1143,16 @@ export function StudioShell({
               onTab={selectMobileTab}
               pinned={pinned}
               fullscreen={fullscreen}
-              onPin={togglePin}
-              onFullscreen={toggleFullscreen}
+              onPin={
+                practice
+                  ? () => changePanel((s) => ({ ...s, pinned: !s.pinned }))
+                  : sheets.togglePin
+              }
+              onFullscreen={
+                practice
+                  ? () => changePanel((s) => ({ ...s, fullscreen: !s.fullscreen }))
+                  : sheets.toggleFullscreen
+              }
               onChat={
                 returnToChat && !focus && !reviewing
                   ? () => {
@@ -898,9 +1180,10 @@ export function StudioShell({
             performanceQuality={quality}
             onPerformanceMode={setMode}
             onClosed={() => setArrangePresent(false)}
-            layout={savedDesktop}
+            layout={tour?.layout ?? savedDesktop}
             onPreview={previewDesktop}
             onChange={setDesktop}
+            onStarted={() => setAnnouncement(true)}
             locale={locale}
             copy={copy}
             onClose={() => setArranging(false)}
@@ -911,12 +1194,14 @@ export function StudioShell({
             rabbitOpen={rabbitOpen}
             onRabbit={() => {
               unlockRabbitAudio();
+              if (tour) visit(null);
+              rememberChoice();
               setMetRabbit(true);
               setRabbitOpen((v) => !v);
             }}
             onReview={() => {
               if (editor.controller.getGesture() || projects.busy) return;
-              if (projects.restored || (projects.notice && !projects.noticeIssue))
+              if (!practice && (projects.restored || (projects.notice && !projects.noticeIssue)))
                 projects.dismiss();
               review();
             }}
@@ -930,6 +1215,40 @@ export function StudioShell({
         )}
         {metRabbit && (
           <RabbitChat
+            startTour={() => visit(0)}
+            guideProps={
+              tour || invitation
+                ? {
+                    invite: !tour,
+                    at: tour?.at ?? 0,
+                    previous: !!tour?.previous,
+                    generation: tour?.generation ?? 0,
+                    editor,
+                    practice,
+                    openLibrary: () => update({ panel: "library", section: null }),
+                    resizePanel: () =>
+                      setDesktop((d) => {
+                        const grow = (n: number) => (n > 340 ? n - 50 : n + 50);
+                        return d.preset === "stacked"
+                          ? { ...d, stackWidth: grow(d.stackWidth) }
+                          : { ...d, widths: { ...d.widths, library: grow(d.widths.library) } };
+                      }),
+                    moveCamera: () =>
+                      setCamera((old) => ({ ...old, x: old.x + 45, y: old.y - 13 })),
+                    fileAction,
+                    before: tour?.before ?? editor.state,
+                    compact,
+                    go: visit,
+                    model: practiceModel,
+                    artwork: artworks[0]?.id,
+                    workspace,
+                    layout: desktop,
+                    camera,
+                    fileEvent,
+                    reviewing,
+                  }
+                : undefined
+            }
             switchLanguage={switchLanguage}
             setTheme={setTheme}
             activeTool={
@@ -946,7 +1265,7 @@ export function StudioShell({
             open={rabbitOpen}
             setOpen={setRabbitOpen}
             locale={locale}
-            controller={editor.controller}
+            controller={editor.source.controller}
             bar={!compact || workspace.panel === null}
             hidden={reviewing || focus || arrangePresent}
             quality={quality}
@@ -1002,6 +1321,14 @@ export function StudioShell({
           (entered || project.revision || projects.session.saved || projects.session.recovered ? (
             <ReviewScreen
               key={project.id}
+              practiceOrder={
+                practice
+                  ? () => {
+                      practice.record("orderPreview");
+                      fileChanged((v) => v + 1);
+                    }
+                  : undefined
+              }
               locale={locale}
               copy={copy}
               editor={editor}

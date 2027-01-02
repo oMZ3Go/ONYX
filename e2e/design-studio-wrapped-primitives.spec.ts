@@ -73,6 +73,7 @@ async function place(page: Page, shape: "circle" | "line" | "star", side: Side) 
   const library = page.locator(".ds-vector-library:visible");
   await library.getByRole("button", { name: copy.vectors.shapes, exact: true }).click();
   await library.locator('[data-vector-id="' + shape + '"]').click();
+  await library.locator(".ds-part-field select:visible").selectOption("");
   await library.locator(".ds-vector-add").click();
   await editSelection(page);
   await setStudioView(page, "both");
@@ -196,6 +197,7 @@ for (const side of ["front", "back"] as const) {
       await setStudioView(page, side);
       await openTool(page, "artwork");
       await page.locator(".ds-artwork").first().click();
+      await page.locator(".ds-placement .ds-part-field select:visible").selectOption("");
       await page
         .locator(".ds-properties")
         .getByRole("button", { name: copy.properties.add, exact: true })

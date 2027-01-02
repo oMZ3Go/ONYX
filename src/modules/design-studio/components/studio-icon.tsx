@@ -13,6 +13,8 @@ const highlightedPlanes = {
 };
 
 const paths = {
+  wave: "M2 12h2c2 0 2-7 4-7s2 14 4 14 2-14 4-14 2 7 4 7h2",
+  modelOptions: "M3 9V6l8-4 8 4v3M3 6l8 4 8-4M11 10v3M3 13v5l6 3M14 15h8M14 20h8M17 13v4M20 18v4",
   cube: "m12 2 9 5v10l-9 5-9-5V7Zm-9 5 9 5 9-5M12 12v10",
   palette:
     "M21.5 11a9.5 9.5 0 1 0-10 10.5c2.6.1 3.2-1.6 2.3-3.1-1.4-2.4.3-4.1 2.5-4.1H18a3.3 3.3 0 0 0 3.5-3.3ZM7 10h.2M10.4 6.7h.2M15.2 7.5h.2M6.9 14.6h.2",
@@ -24,6 +26,7 @@ const paths = {
   placementMark: hoodie + " M9 13h6m-3-3v6",
   garmentOutline: hoodie,
   playMotion: "M6 4v16l13-8Z",
+  stopMotion: "M6 6h12v12H6Z",
   pauseMotion: "M8 5v14M16 5v14",
   minimize: "M5 12h14",
   privacy: "M12 3 4 6v5c0 5 4 8 8 10 4-2 8-5 8-10V6ZM9 12l2 2 4-4",

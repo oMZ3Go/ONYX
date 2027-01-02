@@ -37,7 +37,7 @@ export function WorkflowBar({
           type="button"
           className="ds-rabbit"
           aria-label={locale === "ar" ? "مساعد أونيكس" : "ONYX assistant"}
-          title={locale === "ar" ? "مساعد أونيكس" : "ONYX assistant"}
+          data-tooltip={locale === "ar" ? "مساعد أونيكس" : "ONYX assistant"}
           aria-expanded={rabbitOpen}
           aria-controls={rabbitOpen ? "ds-conversation" : undefined}
           onClick={onRabbit}

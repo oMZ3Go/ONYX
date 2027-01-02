@@ -50,6 +50,7 @@ for (const locale of ["en", "ar"] as const) {
     await showLayers(page);
     await expect(layers).toHaveCount(1);
     await hit.click();
+    await editSelection(page);
     await expect(controls.locator("h3")).toHaveText(name);
     const width = controls.getByRole("spinbutton", { name: copy.editor.width, exact: true });
     await width.focus();
@@ -156,7 +157,8 @@ for (const locale of ["en", "ar"] as const) {
     await setStudioTheme(page, locale === "en" ? "light" : "dark");
     const panel = page.locator(".ds-panel-dialog");
     await selectMobileTab(page, "layers");
-    await expect(panel.getByRole("heading", { name: copy.layers.empty })).toBeVisible();
+    await expect(panel.locator(".ds-back-group summary")).toHaveCount(2);
+    await expect(panel.locator(".ds-editor-layer")).toHaveCount(0);
     await selectMobileTab(page, "properties");
     await expect(panel.locator("[data-hoodie-color]")).toHaveCount(3);
     await expect(panel.locator('[data-hoodie-color="black"]')).toHaveAttribute(

@@ -1,3 +1,7 @@
+import { Playback, ModelOptions, ViewMenu, useModelView } from "../three/view-menu";
+import { PreviewMode } from "../three/preview";
+import type { Editor } from "../editor/use-editor";
+import { useHoodFold } from "../components/hood-fold";
 import { HoodToggle } from "../components/hood-view-menu";
 import { hoodLift, hoodScale, type HoodView } from "../editor/hood-view";
 import Image from "next/image";
@@ -17,6 +21,7 @@ import type { Proof } from "./use-review-proof";
 
 const sides = ["front", "back"] as const;
 type Props = LocalizedStudioProps & {
+  editor: Editor;
   view: ViewMode;
   setView: (view: ViewMode) => void;
   proof?: Proof;
@@ -59,6 +64,7 @@ function layout(box: PreviewBox, both: boolean) {
 }
 
 export function ReviewStage({
+  editor,
   view,
   setView,
   proof,
@@ -72,32 +78,36 @@ export function ReviewStage({
 }: Props) {
   const w = copy.workspace,
     r = reviewCopy[locale];
+  const controls = useModelView(),
+    model = controls.active;
   const [entry] = useState(view);
-  const [hood, setHood] = useState<HoodView>("natural");
-  const [inspection, setInspection] = useState<{ mode: HoodView; src: string; proof: Proof }>();
-  const request = useRef(0);
-  const inspectMode = (mode: HoodView) => {
-    const token = ++request.current;
-    setHood(mode);
-    if (mode === "natural" || !proof?.inspectBack) return;
+  const [outline, setOutline] = useState(false);
+  const hood = editor.state.hoodView;
+  const [inspection, setInspection] = useState<{ mode: "hidden"; src: string; proof: Proof }>();
+  const fold = useHoodFold(editor, !model && view !== "front" && !!inspection, outline);
+  useLayoutEffect(() => {
+    if (!proof?.inspectBack || garment.registration !== vectorRegistration) return;
+    let live = true;
     void proof
-      .inspectBack(mode)
-      .then((src) => {
-        if (token === request.current) setInspection({ mode, src, proof });
+      .inspectBack("hidden")
+      .then(async (src) => {
+        const img = new window.Image();
+        img.src = src;
+        await img.decode();
+        if (live) setInspection({ mode: "hidden", src, proof });
       })
       .catch(() => {
-        if (token === request.current) setHood("natural");
+        if (live) setInspection(undefined);
       });
-  };
-  const working =
-    hood !== "natural" && inspection?.mode === hood && inspection.proof === proof
-      ? inspection
-      : undefined;
+    return () => {
+      live = false;
+    };
+  }, [proof, garment.registration]);
+  const working = fold.display === "hidden" && inspection?.proof === proof ? inspection : undefined;
   const [painted, setPainted] = useState(false);
   const [arrived, setArrived] = useState(false);
   const [switched, setSwitched] = useState(false);
   const settle = useCallback(() => setArrived(true), []);
-  const [outline, setOutline] = useState(false);
   const [camera, setCamera] = useState(initialCamera);
   const [box, setBox] = useState({ width: 0, height: 0, fitWidth: 0, fitHeight: 0, dx: 0, dy: 0 });
   const preview = useRef<HTMLDivElement>(null);
@@ -201,7 +211,7 @@ export function ReviewStage({
             className="ds-proof-mark"
             onClick={inspect}
             aria-label={r.overview + " · " + print}
-            title={r.overview}
+            data-tooltip={r.overview}
           >
             <StudioIcon name="layers" />
             <span>{print}</span>
@@ -209,14 +219,19 @@ export function ReviewStage({
           </button>
         )}
         <div role="group" dir="ltr" aria-label={w.zoom}>
-          {view !== "front" &&
+          {(model || view !== "front") &&
             garment.registration === vectorRegistration &&
-            proof?.inspectBack && (
-              <HoodToggle review ar={locale === "ar"} value={hood} onChange={inspectMode} />
+            (model || proof?.inspectBack) && (
+              <HoodToggle
+                review
+                ar={locale === "ar"}
+                value={hood}
+                onChange={(mode) => editor.controller.setHoodView(mode)}
+              />
             )}
           <button
             type="button"
-            title={r.outline}
+            data-tooltip={r.outline}
             aria-label={r.outline}
             aria-pressed={outline}
             onClick={() => setOutline(!outline)}
@@ -225,22 +240,27 @@ export function ReviewStage({
           </button>
           <button
             type="button"
-            title={w.zoomOut}
+            data-tooltip={w.zoomOut}
             aria-label={w.zoomOut}
-            disabled={camera.zoom <= g.minimum}
-            onClick={() => zoom(0.8)}
+            disabled={model ? controls.scale <= 60 : camera.zoom <= g.minimum}
+            onClick={() => (model ? controls.camera.action?.("out") : zoom(0.8))}
           >
             <StudioIcon name="minus" />
           </button>
-          <button type="button" title={w.fit} aria-label={w.fit} onClick={fit}>
+          <button
+            type="button"
+            data-tooltip={w.fit}
+            aria-label={w.fit}
+            onClick={model ? () => controls.camera.action?.("fit") : fit}
+          >
             <StudioIcon name="fit" />
           </button>
           <button
             type="button"
-            title={w.zoomIn}
+            data-tooltip={w.zoomIn}
             aria-label={w.zoomIn}
-            disabled={camera.zoom >= g.maximum || !proof?.urls}
-            onClick={() => zoom(1.25)}
+            disabled={model ? controls.scale >= 600 : camera.zoom >= g.maximum || !proof?.urls}
+            onClick={() => (model ? controls.camera.action?.("in") : zoom(1.25))}
           >
             <StudioIcon name="plus" />
           </button>
@@ -248,6 +268,15 @@ export function ReviewStage({
       </div>
       <div className="ds-review-fit" ref={fitArea} aria-hidden="true" />
       <div className="ds-review-window" data-stacked={stacked}>
+        <PreviewMode
+          review
+          guides={{ outline, smart: false, rotation: false }}
+          editor={editor}
+          side={view === "both" ? editor.state.activeSide : view}
+          controls={controls}
+          copy={copy}
+          locale={locale}
+        />
         <div
           className="ds-review-preview"
           dir="ltr"
@@ -317,6 +346,7 @@ export function ReviewStage({
                       vector={garment.registration === vectorRegistration}
                     />
                   )}
+                  {side === "back" && fold.overlay}
                 </figure>
               ))}
             </div>
@@ -347,40 +377,51 @@ export function ReviewStage({
           </div>
         )}
       </div>
+      <Playback controls={controls} locale={locale} />
       <div className="ds-review-controls" role="group" aria-label={w.view}>
-        {([...sides, "both"] as const).map((side) => {
-          const label = side === "both" ? w.bothShort : w[side];
-          return (
-            <button
-              type="button"
-              key={side}
-              aria-pressed={view === side}
-              data-face={side}
-              title={label}
-              aria-label={label}
-              onClick={() => change(side)}
-            >
-              {side === "both" ? (
-                <StudioIcon name="both" />
-              ) : (
-                <>
-                  <StudioIcon className="ds-face-icon" name={side} />
-                  {proof?.urls && (
-                    <Image
-                      unoptimized
-                      draggable={false}
-                      width={58}
-                      height={29}
-                      alt=""
-                      src={proof.urls[side]}
-                    />
-                  )}
-                  <span>{label}</span>
-                </>
-              )}
-            </button>
-          );
-        })}
+        <ViewMenu
+          controls={controls}
+          locale={locale}
+          copy={copy}
+          view={view}
+          onView={change}
+          review
+        />
+        <ModelOptions controls={controls} locale={locale} review />
+        {!model &&
+          ([...sides, "both"] as const).map((side) => {
+            const label = side === "both" ? w.bothShort : w[side];
+            return (
+              <button
+                type="button"
+                key={side}
+                aria-pressed={view === side}
+                data-face={side}
+                data-tooltip={label}
+                aria-label={label}
+                onClick={() => change(side)}
+              >
+                {side === "both" ? (
+                  <StudioIcon name="both" />
+                ) : (
+                  <>
+                    <StudioIcon className="ds-face-icon" name={side} />
+                    {proof?.urls && (
+                      <Image
+                        unoptimized
+                        draggable={false}
+                        width={58}
+                        height={29}
+                        alt=""
+                        src={proof.urls[side]}
+                      />
+                    )}
+                    <span>{label}</span>
+                  </>
+                )}
+              </button>
+            );
+          })}
       </div>
     </section>
   );

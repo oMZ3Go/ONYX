@@ -70,7 +70,7 @@ test("raw drafts, placement, range validation and safe switching", async ({ page
   const b = library.locator(".ds-scale-fields button").last();
   await input.focus();
   const start = await b.boundingBox();
-  for (const val of ["-495", "600", "601", "", "-", "1.5.2"]) {
+  for (const val of ["-495", "1001", "1600", "", "-", "1.5.2"]) {
     await input.fill(val);
     await input.press("Enter");
     await expect(input).toHaveAttribute("aria-invalid", "true");
@@ -82,6 +82,8 @@ test("raw drafts, placement, range validation and safe switching", async ({ page
   for (const [raw, expected] of [
     ["10", "10"],
     ["500", "500"],
+    ["600", "600"],
+    ["1000", "1000"],
     ["١٢٥٫٥", "125.5"],
     ["123,4", "123.4"],
   ] as const) {

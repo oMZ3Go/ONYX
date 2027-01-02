@@ -45,7 +45,7 @@ function SwatchRow({
           type="button"
           key={pending ? "draft" : color}
           aria-label={label + " " + color}
-          title={color}
+          data-tooltip={color}
           aria-pressed={color === value.toLowerCase()}
           onClick={() => choose(color)}
         >

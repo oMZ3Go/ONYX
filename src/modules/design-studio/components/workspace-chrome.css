@@ -464,3 +464,21 @@
   width: 20px;
   height: 20px;
 }
+
+.ds-hood-fold {
+  position: absolute;
+  z-index: 5;
+  left: 37.1477%;
+  top: 0;
+  width: 25.7046%;
+  height: 34.0474%;
+  transform-origin: 50% 49%;
+  pointer-events: none;
+  color: var(--onyx-blue);
+  filter: drop-shadow(0 3px 4px #01081154);
+}
+.ds-hood-fold canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}

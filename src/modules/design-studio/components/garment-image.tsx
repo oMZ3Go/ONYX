@@ -1,4 +1,4 @@
-﻿import Image from "next/image";
+import Image from "next/image";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ImageAsset } from "../types";
 import { activeResources, embeddedURL } from "../projects/active-resources";
@@ -43,6 +43,7 @@ export function GarmentImage({
       !from ||
       !material ||
       from === material ||
+      from.includes("/hood-workspace/") !== material.includes("/hood-workspace/") ||
       !host ||
       !current ||
       matchMedia("(prefers-reduced-motion: reduce)").matches

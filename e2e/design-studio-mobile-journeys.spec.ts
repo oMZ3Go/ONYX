@@ -208,7 +208,8 @@ test("panel pin distinguishes completed artwork taps from touch edits, cancellat
   await page.touchscreen.tap(blank.x, blank.y);
   await expect(object).toHaveAttribute("aria-pressed", "false");
   await expect(panel).toBeVisible();
-  await expect(panel.locator(".ds-garment-settings")).toBeVisible();
+  await expect(panel).toHaveAttribute("data-tab", "layers");
+  await expect(panel.locator(".ds-transform-controls")).toHaveCount(0);
   await pin.tap();
   await object.tap();
   await expect(object).toHaveAttribute("aria-pressed", "true");

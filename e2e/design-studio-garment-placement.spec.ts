@@ -17,6 +17,12 @@ const edits =
 const surface = (page: Page, side: "front" | "back") =>
   page.locator(`.ds-garments [data-editor-side="${side}"]`);
 
+async function openPosition(page: Page) {
+  await page.locator("#ds-object-more").click();
+  await page.locator("[data-item=garmentPlacement]").click();
+  await expect(page.locator(".ds-place-position")).toBeVisible();
+}
+
 test("numbered sleeve and torso pixels follow both hoodie mirror axes through Undo and Redo", async ({
   page,
 }) => {
@@ -27,6 +33,7 @@ test("numbered sleeve and torso pixels follow both hoodie mirror axes through Un
   await page
     .locator(".ds-upload-library input")
     .setInputFiles("e2e/fixtures/wrap-registration.png");
+  await page.locator(".ds-image-preview:modal .ds-part-field select:visible").selectOption("");
   await page.locator(".ds-image-preview:modal .ds-preview-add").click();
   await editSelection(page);
   await page.getByRole("button", { name: c.elementPanel.proportional, exact: true }).click();
@@ -89,7 +96,7 @@ test("numbered sleeve and torso pixels follow both hoodie mirror axes through Un
       }
     }
     await checkPixels(false);
-    await page.locator('[data-action="garmentPlacement"]').click();
+    await openPosition(page);
     await page
       .getByRole("button", { name: "Mirror selection · " + direction, exact: true })
       .click();
@@ -108,7 +115,7 @@ test("numbered sleeve and torso pixels follow both hoodie mirror axes through Un
     expect(await transform()).toEqual(start);
     await page.getByRole("button", { name: c.workspace.redo, exact: true }).click();
     expect(await transform()).toEqual(end);
-    await page.locator('[data-action="garmentPlacement"]').click();
+    await openPosition(page);
     await page
       .getByRole("button", { name: "Mirror selection · " + direction, exact: true })
       .click();
@@ -238,6 +245,7 @@ test("a wide clipped strip leaves empty space available for camera gestures in f
   await openTool(page, "artwork");
   await page.locator(".ds-library-add").first().click();
   await editSelection(page);
+  await page.locator(".ds-part-control select").selectOption("");
   await expect(page.locator(".ds-project-notice")).toHaveCount(0);
   await page.getByRole("button", { name: c.elementPanel.proportional, exact: true }).click();
   await number(page, c.editor.width, 2800);
@@ -296,13 +304,14 @@ test("sleeve artwork reflects its painted pixels and copies across registered ga
   page,
 }, info) => {
   const c = en.designStudio,
-    open = async () => page.locator('[data-action="garmentPlacement"]').click();
+    open = async () => openPosition(page);
   await mkdir(directory, { recursive: true });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/en/design-studio");
   await openTool(page, "artwork");
   await page.locator(".ds-library-add").first().click();
   await editSelection(page);
+  await page.locator(".ds-part-control select").selectOption("");
   await number(page, c.editor.width, 195);
   await number(page, c.editor.rotationDeg, 23);
   await number(page, c.editor.centerX, 320);
@@ -385,6 +394,7 @@ for (const mobile of [false, true])
       await page.locator(".ds-library-add").first().click();
       if (mobile) await selectMobileTab(page, "properties");
       else await editSelection(page);
+      await page.locator(".ds-part-control select:visible").selectOption("");
       await number(page, c.editor.width, 110);
       await number(page, c.editor.centerX, 600);
       await number(page, c.editor.centerY, 200);

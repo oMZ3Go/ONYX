@@ -317,7 +317,7 @@ export function StudioToast({
         <button
           type="button"
           className="ds-dismiss"
-          title={close}
+          data-tooltip={close}
           aria-label={close}
           onClick={dismiss}
         >

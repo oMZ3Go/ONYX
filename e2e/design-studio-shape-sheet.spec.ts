@@ -161,7 +161,7 @@ test("a failed mobile placement retains the edited preview and a double tap retr
   await shape.tap();
   const preview = page.locator(".ds-image-preview:modal");
   await preview.locator(".ds-preview-target select").selectOption("front");
-  await preview.getByTitle("#1a3651", { exact: true }).tap();
+  await preview.locator('[data-tooltip="#1a3651"]').tap();
   const history = page.locator(".ds-page");
   // Exercise a failed identifier allocation at the browser boundary, before any model commit.
   await page.evaluate(() => {

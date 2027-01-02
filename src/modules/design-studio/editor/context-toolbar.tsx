@@ -157,7 +157,7 @@ export function ContextToolbar({
       type="button"
       key={action.icon}
       aria-label={action.name}
-      title={action.name}
+      data-tooltip={action.name}
       data-action={action.icon}
       aria-keyshortcuts={
         action.icon === "duplicate"

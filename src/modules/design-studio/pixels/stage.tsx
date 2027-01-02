@@ -518,13 +518,13 @@ export function PixelStage({
         </button>
         <button
           type="button"
-          title={t.zoomOut}
+          data-tooltip={t.zoomOut}
           aria-label={t.zoomOut}
           onClick={() => changeZoom(zoom / 1.5)}
         >
           −
         </button>
-        <button type="button" onClick={() => changeZoom(1)} title={t.fit} aria-label={t.fit}>
+        <button type="button" onClick={() => changeZoom(1)} data-tooltip={t.fit} aria-label={t.fit}>
           <StudioIcon name="expand" />
         </button>
         <button type="button" dir="ltr" onClick={() => changeZoom(1 / fit, true)}>
@@ -532,7 +532,7 @@ export function PixelStage({
         </button>
         <button
           type="button"
-          title={t.zoomIn}
+          data-tooltip={t.zoomIn}
           aria-label={t.zoomIn}
           onClick={() => changeZoom(zoom * 1.5)}
         >

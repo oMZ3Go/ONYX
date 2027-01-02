@@ -180,6 +180,8 @@ for (const locale of ["en", "ar"] as const) {
             const stage = rect(".ds-stage"),
               rail = rect(".ds-view-control,#ds-view-menu"),
               bar = canvas.querySelector<HTMLElement>(".ds-workspace-actions")!;
+            const hood = rect("#ds-hood-view");
+            const widthOfPair = rail.width + (Math.abs(hood.y - rail.y) < 1 ? hood.width : 0);
             const magnet = mobile ? null : rect(".ds-smart-toggle"),
               mainRail = mobile ? null : rect(".ds-command-bank");
             const pointer = rect(".ds-select-tool,.ds-mode-toggle"),
@@ -201,8 +203,8 @@ for (const locale of ["en", "ar"] as const) {
                   ? canvas.querySelector(".ds-view-control") === null &&
                     bar.contains(canvas.querySelector("#ds-view-menu")) &&
                     Math.abs(
-                      rail.x +
-                        rail.width / 2 -
+                      (widthOfPair === rail.width ? rail.x : Math.min(hood.x, rail.x)) +
+                        widthOfPair / 2 -
                         (bar.getBoundingClientRect().x + bar.getBoundingClientRect().width / 2),
                     ) < 1
                   : mainRail !== null && rail.left >= mainRail.left && rail.right <= mainRail.right,
@@ -230,8 +232,8 @@ for (const locale of ["en", "ar"] as const) {
           expect(state.overflow).toBeLessThanOrEqual(1);
           expect(Math.max(...state.iconOffset)).toBeLessThan(1);
           if (!mobile) expect(state.magnetGap).toBeCloseTo(4, 1);
-          expect(state.editingCount).toBe(mobile ? 0 : 4);
-          expect(state.actions.length).toBe(mobile ? 7 : 10);
+          expect(state.editingCount).toBe(mobile ? 0 : 5);
+          expect(state.actions.length).toBe(mobile ? 8 : 11);
           for (const action of state.actions) {
             expect(action.reachable, width + " " + action.name).toBe(true);
             expect(action.size, width + " " + action.name).toBeGreaterThanOrEqual(44);
@@ -283,14 +285,19 @@ for (const locale of ["en", "ar"] as const) {
       expect(JSON.parse((await hit.getAttribute("data-transform"))!).centerX).toBe(
         JSON.parse(transform!).centerX + 10,
       );
+      const fit = page.locator(".ds-fit");
+      const pointerShadow = await fit.evaluate((el) => getComputedStyle(el).boxShadow);
       await page.keyboard.press("Tab");
       await surface.focus();
       await expect(surface).toBeFocused();
       expect(
         await surface.evaluate(
-          (el) => el.matches(":focus-visible") && getComputedStyle(el).outlineStyle !== "none",
+          (el) => el.matches(":focus-visible") && !el.hasAttribute("data-pointer-focus"),
         ),
       ).toBe(true);
+      // V7 signals keyboard focus on Fit so the artwork stays unobstructed.
+      await expect(fit).not.toHaveCSS("box-shadow", pointerShadow);
+      await expect(fit).toHaveCSS("box-shadow", /inset/);
     },
   );
 }
@@ -315,7 +322,7 @@ test("docked phone panels preserve seven direct editing commands and the View me
       .poll(async () => (await garment.boundingBox())?.height ?? 0)
       .toBeGreaterThanOrEqual(44);
     const targets = page.locator(".ds-mobile-commands button:visible");
-    expect(await targets.count()).toBe(7);
+    expect(await targets.count()).toBe(8);
     for (const target of await targets.all()) {
       await expect
         .poll(() =>

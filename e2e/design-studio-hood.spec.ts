@@ -93,6 +93,8 @@ test("back hood and concealed print retain their own coordinates through Review,
   await hood.locator("summary").click();
   const target = (await crown.boundingBox())!;
   await hood.locator(".ds-layer-name").click();
+  await expect(page.locator("#ds-hood-view")).toHaveClass(/ds-hood-hidden/);
+  await mode(page, "natural");
   await expect(page.locator("#ds-hood-view")).toHaveClass(/ds-hood-natural/);
   const design = await bothSurfaces(page);
   await expect(crown).toHaveCount(0);
@@ -108,6 +110,8 @@ test("back hood and concealed print retain their own coordinates through Review,
     ),
   ).not.toBe("torso-full");
   await body.locator(".ds-layer-name").click();
+  await expect(page.locator("#ds-hood-view")).toHaveClass(/ds-hood-natural/);
+  await mode(page, "hidden");
   await expect(page.locator("#ds-hood-view")).toHaveClass(/ds-hood-hidden/);
   await mode(page, "natural");
   expect(await bothSurfaces(page)).toEqual(design);

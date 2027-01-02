@@ -1,6 +1,6 @@
 export type Clip = 'Idle'|'HoodieChange'|'Waiting'|'Answering'|'Thinking'|'HoodUp'|'HoodDown'|'Wave'|'Present'|'Cheer'
 export type ChatState = 'idle'|'open'|'listening'|'waiting'|'thinking'|'answering'|'present'|'success'
-export type Framing = 'full'|'portrait'
+export type Framing = 'full'|'portrait'|'guide'
 export type Artwork = string | SVGSVGElement
 export interface Design { front?: Artwork; back?: Artwork }
 export interface MotionState { name: Clip; raised: boolean; paused: boolean }

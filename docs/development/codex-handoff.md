@@ -1,5 +1,13 @@
 # ONYX Codex handoff
 
+## Studio V7.5 checkpoint · January 2, 2027
+
+Use `checkpoint/studio-v7.5-complete` for the Studio snapshot. The [V7 log](studio-v7.md), [15 practice lessons](studio-v7-5-lessons.md) and [Blender export guide](../../authoring/studio-3d/README.md) describe the implementation. The editor document is shared by the 2D and 3D adapters and Review. Practice uses an isolated controller. The first tap following a quick card drag is covered in Arabic and English in `design-studio-v75.spec.ts`. On narrow phones the hood toggle sits above the other seven commands.
+
+Start with Node 24.22.0, npm 11.19.1, `npm ci`, then `npm run studio:models`. The current script installs the pinned MODNet conversion and the ONNX WASM runtime. This supersedes older dual-model notes. The public V6 garment binary reproduced byte for byte from the V7.5 Blender scene. Older sculpt iterations, private weights, local origins and browser evidence stay on the development machine. The V6 checkpoint already contains the artwork, typefaces, translations and older project fixtures.
+
+Use `npm run check` and the production Playwright suite on the portable configuration. For legacy wrap checks explicitly choose the entire garment. The normal Back placement now targets Rest, keeping the resting hood independent. Manual hardware-GPU, physical iPhone and Android testing, calibrated print placement, supplier availability, pricing approval and checkout remain open.
+
 ## Studio image editing, local review December 25, 2026
 
 Resume on `feat/studio-image-editing` at `7955e64`. Keep `checkpoint/studio-before-image-filters`, the owner's local `next.config.ts` and all uncommitted changes intact. No publication was requested. See the [pixel engineering note](../phase-03/studio-pixel-editing.md), [portable format](../phase-03/ox-format.md) and local `.cache/studio-image-editing/index.html` for current evidence. The preview origin is `http://127.0.0.1:3143`. Use a fresh browser context for fixture imports.

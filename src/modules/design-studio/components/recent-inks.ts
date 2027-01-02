@@ -32,6 +32,7 @@ function colors(raw: string): string[] {
 }
 
 export function rememberInk(value: string) {
+  if (typeof document !== "undefined" && document.querySelector(".ds-page[data-practice]")) return;
   if (!isInk(value)) return;
   const ink = value.toLowerCase();
   const current = colors(readStorage());

@@ -24,7 +24,7 @@ export function ReviewProgress({ locale, copy, edit }: Props) {
             type="button"
             className="ds-review-edit"
             aria-label={copy.title}
-            title={copy.title}
+            data-tooltip={copy.title}
             onClick={edit}
           >
             <i>
@@ -54,7 +54,7 @@ export function ReviewProgress({ locale, copy, edit }: Props) {
           className="ds-review-order"
           aria-label={step.order}
           aria-disabled="true"
-          title={reviewCopy[locale].pending}
+          data-tooltip={reviewCopy[locale].pending}
         >
           <StudioIcon name="chevron" />
           <i>3</i>

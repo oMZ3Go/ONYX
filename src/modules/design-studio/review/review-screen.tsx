@@ -21,13 +21,22 @@ import "./details.css";
 
 const faces = ["front", "back"] as const;
 interface ReviewProps extends LocalizedStudioProps {
+  practiceOrder?: () => void;
   editor: Editor;
   product: GarmentProduct;
   projects: ProjectWorkspace;
   onEdit: (side?: Side, id?: string) => void;
 }
 
-export function ReviewScreen({ editor, product, projects, copy, locale, onEdit }: ReviewProps) {
+export function ReviewScreen({
+  editor,
+  product,
+  projects,
+  copy,
+  locale,
+  onEdit,
+  practiceOrder,
+}: ReviewProps) {
   const {
     controller,
     state: { project },
@@ -50,11 +59,11 @@ export function ReviewScreen({ editor, product, projects, copy, locale, onEdit }
       (side) => proof?.ink?.[side].layers || proof?.ink?.[side].incoming,
     );
     const quote =
-      config && proof?.ink
+      !practiceOrder && config && proof?.ink
         ? calculateQuote(reviewSnapshot(project, config, lines, printed, proof.ink), config)
         : null;
     return { config, lines, printed, quote };
-  }, [project, catalog, proof]);
+  }, [project, catalog, proof, practiceOrder]);
   const sizes = reviewSizes(project, locale, editor.catalog).map((s) => ({
     ...s,
     available: lineLimit(config, s.id) > 0,
@@ -154,6 +163,7 @@ export function ReviewScreen({ editor, product, projects, copy, locale, onEdit }
       return;
     }
     if (action === "save") projects.save(false, view);
+    else if (practiceOrder) practiceOrder();
     else setDialog("order");
   }
   const blocked = locked || !proof?.urls || invalid || !!overLimit;
@@ -176,6 +186,7 @@ export function ReviewScreen({ editor, product, projects, copy, locale, onEdit }
         {inspectOnly ? r.size : r.face}
       </button>
       <ReviewStage
+        editor={editor}
         view={view}
         setView={setView}
         proof={proof}
@@ -201,7 +212,7 @@ export function ReviewScreen({ editor, product, projects, copy, locale, onEdit }
               className="ds-edit-design"
               disabled={locked}
               aria-label={r.edit}
-              title={r.edit}
+              data-tooltip={r.edit}
               onClick={() => onEdit()}
             >
               <StudioIcon name="pencil" />
@@ -214,7 +225,7 @@ export function ReviewScreen({ editor, product, projects, copy, locale, onEdit }
               ref={save}
               onClickCapture={focusDialogButton}
               aria-label={r.save}
-              title={r.save}
+              data-tooltip={r.save}
               disabled={blocked}
               onClick={() => proceed("save")}
             >
@@ -229,7 +240,7 @@ export function ReviewScreen({ editor, product, projects, copy, locale, onEdit }
                 type="button"
                 className="ds-size-guide"
                 aria-label={r.guide}
-                title={r.guide}
+                data-tooltip={r.guide}
                 aria-haspopup="dialog"
                 disabled={locked}
                 onClick={() => setDialog("guide")}
@@ -249,7 +260,7 @@ export function ReviewScreen({ editor, product, projects, copy, locale, onEdit }
               {sizes.map((size) => {
                 const n = count(size.id);
                 return (
-                  <label key={size.id} title={size.available ? size.label : r.unavailable}>
+                  <label key={size.id} data-tooltip={size.available ? size.label : r.unavailable}>
                     <input
                       type="radio"
                       name="review-size"
@@ -344,7 +355,7 @@ export function ReviewScreen({ editor, product, projects, copy, locale, onEdit }
                 type="button"
                 className="ds-remove-size"
                 disabled={!selected || locked}
-                title={r.remove}
+                data-tooltip={r.remove}
                 aria-label={r.remove + " " + (selected?.label ?? "")}
                 onClick={() => {
                   update(validLines.slice(1));
@@ -375,7 +386,7 @@ export function ReviewScreen({ editor, product, projects, copy, locale, onEdit }
               type="button"
               className="ds-add-size"
               disabled={!canAdd || locked || invalid}
-              title={remaining.length ? r.another : r.all}
+              data-tooltip={remaining.length ? r.another : r.all}
               aria-haspopup="dialog"
               onClick={() => setDialog("add")}
             >
@@ -387,11 +398,12 @@ export function ReviewScreen({ editor, product, projects, copy, locale, onEdit }
             <button
               type="button"
               className="ds-review-bill"
+              hidden={!!practiceOrder}
               aria-haspopup="dialog"
-              title={r.prices}
+              data-tooltip={r.prices}
               onClick={() => setDialog("price")}
             >
-              <Costs {...costs} compact />
+              {!practiceOrder && <Costs {...costs} compact />}
             </button>
             <div className="ds-review-summary ds-accessible-help" role="status" aria-atomic="true">
               <bdi dir="ltr">

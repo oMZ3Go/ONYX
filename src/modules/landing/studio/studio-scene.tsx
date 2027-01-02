@@ -129,13 +129,10 @@ export function StudioScene({ copy, locale }: { copy: Copy; locale: Locale }) {
                 aria-label={copy.tools[key]}
                 aria-pressed={key === "image"}
                 aria-disabled={key !== "image" || undefined}
-                aria-describedby={`studio-tool-${key}`}
+                data-tooltip={copy.tools[key]}
               >
                 <Icon name={icon} />
               </button>
-              <span className="studio-tooltip" id={`studio-tool-${key}`} role="tooltip">
-                {copy.tools[key]}
-              </span>
             </div>
           ))}
         </div>

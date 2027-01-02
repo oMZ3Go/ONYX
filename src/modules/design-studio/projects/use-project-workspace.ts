@@ -45,7 +45,7 @@ function download(blob: Blob, name: string) {
 type Prompt = { key: number; question: ProjectQuestion; answer: (answer: ProjectAnswer) => void };
 
 export function useProjectWorkspace(
-  editor: ReturnType<typeof useEditor>,
+  editor: ReturnType<typeof useEditor>["source"],
   locale: LocalizedStudioProps["locale"],
   libraryOpen: boolean,
   onProjectOpened: () => void,
@@ -240,7 +240,9 @@ export function useProjectWorkspace(
       e.preventDefault();
       if (!e.isComposing && !document.querySelector("dialog:modal")) {
         if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
-        requestSave.current();
+        if (document.querySelector(".ds-page[data-practice]"))
+          document.querySelector<HTMLButtonElement>(".ds-save")?.click();
+        else requestSave.current();
       }
     };
     window.addEventListener("keydown", key);
@@ -644,4 +646,10 @@ export function useProjectWorkspace(
     cancel: () => operation.current?.abort(),
   };
 }
-export type ProjectWorkspace = ReturnType<typeof useProjectWorkspace>;
+export type ProjectWorkspace = ReturnType<typeof useProjectWorkspace> & {
+  practice?: {
+    saved: boolean;
+    archive: boolean;
+    act: (name: "open" | "save" | "import" | "export" | "recovery") => void;
+  };
+};
